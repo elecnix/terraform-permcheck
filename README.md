@@ -1403,7 +1403,7 @@ release tag:
     terraform show -json plan.tfplan > plan.json
 
 - name: Check IAM permissions
-  uses: elecnix/terraform-permcheck@v0.11.2
+  uses: elecnix/terraform-permcheck@v0.12.0
   with:
     plan-file: plan.json
     policy-file: deploy_policy.json
