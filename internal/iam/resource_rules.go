@@ -42,7 +42,7 @@ type resourceRule struct {
 	// that grant against the value the plan shows.
 	conditionKeys []conditionKeyRule
 	// valueRequirements lists the actions AWS checks on the caller, in
-	// another service, when an attribute holds a value.
+	// another service, when an attribute holds a value or is set.
 	valueRequirements []valueRequirement
 	// everyResource lists, per operation, the actions IAM authorizes on
 	// Resource "*" whatever the resource's ARN, such as a call the provider
@@ -137,6 +137,15 @@ var resourceRules = map[string]resourceRule{
 		{action: "inspector2:ListAccountPermissions", attribute: "scan_type", value: "ENHANCED"},
 	}},
 
+	// Access logging makes API Gateway create a CloudWatch Logs delivery to
+	// the destination group, and the resource policy that lets it write
+	// there, on the caller's behalf. The provider sends AccessLogSettings to
+	// CreateStage when the stage sets it and to UpdateStage when it changes.
+	// The API Gateway Developer Guide, "Configure logging for HTTP APIs",
+	// lists these actions on Resource "*", and the service authorization
+	// reference gives none of them a resource type (#229).
+	"aws_apigatewayv2_stage": {valueRequirements: logDeliveryRequirements("access_log_settings")},
+
 	// Enabling Inspector creates its service-linked role.
 	"aws_inspector2_enabler": {serviceLinkedRoles: []string{"inspector2.amazonaws.com"}},
 
@@ -172,4 +181,24 @@ var resourceRules = map[string]resourceRule{
 			"aws_verifiedaccess_instance": {service: "ec2"},
 		},
 	}},
+}
+
+// logDeliveryRequirements returns the CloudWatch Logs delivery actions AWS
+// checks on the caller when a service delivers logs for the resource while
+// attribute is set. IAM authorizes each one on Resource "*".
+func logDeliveryRequirements(attribute string) []valueRequirement {
+	actions := []string{
+		"logs:CreateLogDelivery",
+		"logs:GetLogDelivery",
+		"logs:UpdateLogDelivery",
+		"logs:DeleteLogDelivery",
+		"logs:ListLogDeliveries",
+		"logs:PutResourcePolicy",
+		"logs:DescribeResourcePolicies",
+	}
+	reqs := make([]valueRequirement, len(actions))
+	for i, a := range actions {
+		reqs[i] = valueRequirement{action: a, attribute: attribute, everyResource: true}
+	}
+	return reqs
 }

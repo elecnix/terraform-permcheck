@@ -287,6 +287,14 @@ rather than only the action name:
   because enhanced scanning is Inspector scanning and AWS checks the action on
   the caller. `BASIC` needs no Inspector action, and neither does a delete. A
   `scan_type` the plan cannot show stays required.
+- The CloudWatch Logs delivery actions `logs:CreateLogDelivery`,
+  `GetLogDelivery`, `UpdateLogDelivery`, `DeleteLogDelivery`,
+  `ListLogDeliveries`, `PutResourcePolicy` and `DescribeResourcePolicies` are
+  required for an `aws_apigatewayv2_stage` that sets `access_log_settings`,
+  because API Gateway sets up the log delivery on the caller's behalf. A create
+  needs them when the stage sets the block, and an update when it sets the
+  block and changes it. IAM authorizes these actions on `"*"`, so only a grant
+  on every resource covers them, and a grant on the log group's ARN does not.
 - `secretsmanager:` actions are required on the secret a service creates for a
   resource. An `aws_cloudwatch_event_connection` makes EventBridge create
   `events!connection/<name>/<id>`: a create needs `CreateSecret`,
