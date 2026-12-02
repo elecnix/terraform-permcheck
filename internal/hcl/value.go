@@ -203,38 +203,6 @@ func (v value) writeFingerprint(b *strings.Builder) {
 	}
 }
 
-// describe renders a value for a person, in a phrase such as "null" or
-// "an empty list".
-func (v value) describe() string {
-	switch v.kind {
-	case kNull:
-		return "null"
-	case kBool:
-		return strconv.FormatBool(v.b)
-	case kNumber:
-		return strconv.FormatFloat(v.num, 'g', -1, 64)
-	case kString:
-		return strconv.Quote(v.str)
-	case kList:
-		if v.length == 0 {
-			return "an empty list"
-		}
-		if v.length > 0 {
-			return "a list of " + strconv.Itoa(v.length)
-		}
-		return "a list"
-	case kObject:
-		if v.length == 0 {
-			return "an empty object"
-		}
-		if v.length > 0 {
-			return "an object of " + strconv.Itoa(v.length) + " keys"
-		}
-		return "an object"
-	}
-	return "an unknown value"
-}
-
 // varBinding is one variable of a module instance: its value and, when the
 // value is null, a clause that says why.
 type varBinding struct {
