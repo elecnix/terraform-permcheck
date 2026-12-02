@@ -17,20 +17,32 @@ var staticMutationOps = []string{"create", "update", "delete"}
 // entry per block and operation. Each entry carries its own block's
 // attributes, so a permission gated on an attribute that only one block of a
 // type sets is checked, and reported on that block. Data blocks only read, so
-// they are skipped. It returns the changes and the number of distinct
-// resource types checked, which is not len(changes).
+// they are skipped.
+//
+// A block that creates no instance, because its count or for_each is zero for
+// every module call, contributes no change and is returned instead as
+// Skipped, with the reason the parser worked out. It is not checked and does
+// not count.
 //
 // A type the resolver does not know gets one create entry per block, so
 // validation reports every address of it as unresolved. It does not count as
 // checked. A failed lookup (iam.ErrLookupFailed) is returned as an error.
-func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.ResourceChange, int, error) {
+//
+// It returns the changes, the number of distinct resource types checked
+// (which is not len(changes)), and the blocks no call creates.
+func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.ResourceChange, int, []Skipped, error) {
 	var changes []*plan.ResourceChange
+	var skipped []Skipped
 	checked := 0
 
 	opsByType := make(map[string][]string)
 	unresolved := make(map[string]bool)
 	for _, b := range blocks {
 		if b.Mode == "data" {
+			continue
+		}
+		if b.Absent != "" {
+			skipped = append(skipped, Skipped{Resource: b.Type + "." + b.Name, File: b.DisplayPath, Line: b.Line, Reason: b.Absent})
 			continue
 		}
 		if unresolved[b.Type] {
@@ -41,7 +53,7 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 		if !seen {
 			schema, err := resolver.Resolve(b.Type)
 			if errors.Is(err, iam.ErrLookupFailed) {
-				return nil, 0, err
+				return nil, 0, nil, err
 			}
 			if err != nil {
 				unresolved[b.Type] = true
@@ -76,7 +88,7 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 		}
 	}
 
-	return changes, checked, nil
+	return changes, checked, skipped, nil
 }
 
 // staticOpsFor picks the mutation operations a schema makes worth checking.

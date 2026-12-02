@@ -3,18 +3,23 @@
 // plan. This enables permission validation in environments without AWS
 // credentials (fork PRs, cold-check, etc.).
 //
-// The parser deliberately over-approximates: it includes every resource type
-// referenced in the code regardless of count, for_each, or whether the
-// resource would actually be created. For IAM validation this is the correct
-// default — the deploy role's policy should cover everything it *could*
-// manage, not just everything it happens to be changing right now.
+// The parser over-approximates: a resource type referenced in the code is
+// included even when the plan would not create an instance, so the deploy
+// role's policy covers everything it *could* manage. The one exception is a
+// block that the files themselves gate to zero: a count or for_each that
+// evaluates to zero for every module call in the tree cannot create an
+// instance under this configuration, and gating.go marks it absent with the
+// reason. A variable of the root module, a resource attribute and a computed
+// value are unknown, so a block that depends on one stays checked.
 package hcl
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -27,6 +32,14 @@ type ResourceBlock struct {
 	Filename   string   // path to the .tf file (populated by ParseDir)
 	Line       int      // 1-based line number of the resource declaration
 	Attributes []string // top-level attribute names set in the resource body
+	// DisplayPath is Filename relative to the directory ParseDir walked,
+	// for messages such as the reason a block is skipped. It is populated by
+	// ParseDir.
+	DisplayPath string
+	// Absent is the reason the block creates no instance, such as a count
+	// that is zero for every module call. It is empty when the block may
+	// create one, and when the files do not settle the question.
+	Absent string
 }
 
 // readFile is the single place ParseDir reads a .tf file from disk. It is a
@@ -89,18 +102,29 @@ func readFileAt(path string) ([]byte, error) {
 	return read(path)
 }
 
-// resourceRE matches resource and data block declarations in terraform .tf files.
-// Captures: resource "aws_backup_vault" "this" { ... }
-var resourceRE = regexp.MustCompile(`(resource|data)\s+"(aws_[^"]+)"\s+"([^"]+)"`)
-
 // ParseDir walks a directory recursively, parses all .tf files, and extracts
-// every resource and data block of known cloud types (aws_*). No module
-// resolution or variable evaluation is performed — this is an intentional
-// over-approximation. Skips hidden directories (including .terraform).
+// every resource and data block of known cloud types (aws_*). Modules that a
+// local module "source" names are parsed too, whether they sit inside the
+// walked tree or beside it, because a call is the only thing that decides
+// whether their resources are created.
+//
+// A variable of the root module is unknown: a -var, a tfvars file or TF_VAR
+// can set it. A block whose count or for_each is zero for every call that
+// reaches its module cannot create an instance, and ParseDir marks it absent
+// with the reason, so a check can skip it and say why.
+//
+// A local module source that does not exist is not followed, rather than
+// failing the parse: a static check may run on a partial tree.
 func ParseDir(dir string) ([]ResourceBlock, error) {
+	root, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve terraform root %q: %w", dir, err)
+	}
+
+	configs := map[string]*dirConfig{}
 	var blocks []ResourceBlock
 
-	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -120,170 +144,149 @@ func ParseDir(dir string) ([]ResourceBlock, error) {
 			return fmt.Errorf("read %s: %w", path, err)
 		}
 
-		fileBlocks, err := parseFile(path, string(src))
-		if err != nil {
-			return fmt.Errorf("parse %s: %w", path, err)
-		}
-
-		blocks = append(blocks, fileBlocks...)
+		fileBlocks := scanBlocks(path, tokenize(string(src)))
+		blocks = append(blocks, resourcesOf(fileBlocks)...)
+		configAt(configs, filepath.Dir(path)).absorb(fileBlocks)
 		return nil
 	})
-
 	if err != nil {
 		return nil, err
+	}
+
+	extra, err := followModules(configs)
+	if err != nil {
+		return nil, err
+	}
+	blocks = append(blocks, extra...)
+
+	reasons := gate(configs, root)
+	for i := range blocks {
+		if reason, ok := reasons[keyOf(blocks[i].Filename, blocks[i].Line)]; ok {
+			blocks[i].Absent = reason
+		}
+		blocks[i].DisplayPath = relPath(root, blocks[i].Filename)
 	}
 
 	return blocks, nil
 }
 
 // parseFile extracts resource and data block types from a single .tf file's
-// content. It strips comments and then matches resource/data declarations
-// line-by-line to capture accurate line numbers. The filename parameter is
-// stored on every ResourceBlock so clients can correlate resources to sources.
+// content. The filename parameter is stored on every ResourceBlock so clients
+// can correlate resources to sources.
 func parseFile(filename, src string) ([]ResourceBlock, error) {
-	lines := strings.Split(src, "\n")
-	inBlockComment := false
+	return resourcesOf(scanBlocks(filename, tokenize(src))), nil
+}
 
-	var blocks []ResourceBlock
-	for i, line := range lines {
-		// Track block comments (/* ... */) which can span lines.
-		// We still do line-level matching for resource declarations, so
-		// block-commented resources are skipped correctly.
-		if inBlockComment {
-			if idx := strings.Index(line, "*/"); idx >= 0 {
-				inBlockComment = false
-			}
+// configAt returns the module of a directory, creating it when the walk
+// reaches the directory for the first time.
+func configAt(configs map[string]*dirConfig, dir string) *dirConfig {
+	if cfg, ok := configs[dir]; ok {
+		return cfg
+	}
+	cfg := newDirConfig(dir)
+	configs[dir] = cfg
+	return cfg
+}
+
+// resourcesOf projects the blocks of a file to the view a check reads,
+// keeping the aws_ types in the order they appear.
+func resourcesOf(blocks []*bodyBlock) []ResourceBlock {
+	var out []ResourceBlock
+	for _, b := range blocks {
+		if b.kind != "resource" && b.kind != "data" {
 			continue
 		}
-		if idx := strings.Index(line, "/*"); idx >= 0 {
-			// Block comment starts on this line; only skip if it doesn't end same line.
-			if endIdx := strings.Index(line, "*/"); endIdx < 0 || endIdx < idx {
-				// Check if there's content before the comment
-				// (unlikely for resource blocks, but handle it)
-				if endIdx := strings.Index(line, "*/"); endIdx < 0 {
-					inBlockComment = true
+		if !strings.HasPrefix(b.typ, "aws_") {
+			continue
+		}
+		attrs := make([]string, 0, len(b.attrs))
+		for _, a := range b.attrs {
+			attrs = append(attrs, a.name)
+		}
+		out = append(out, ResourceBlock{
+			Mode:       b.kind,
+			Type:       b.typ,
+			Name:       b.name,
+			Filename:   b.file,
+			Line:       b.line,
+			Attributes: attrs,
+		})
+	}
+	return out
+}
+
+// keyOf keys a block by its position.
+func keyOf(file string, line int) string {
+	return file + ":" + fmt.Sprint(line)
+}
+
+// followModules reads every local module directory that a call in the tree
+// names and the walk did not reach, along with the calls of those modules in
+// turn. It returns the resource blocks of the directories it read.
+//
+// A module directory that is not there is not followed, because a static
+// check may run on a partial tree. A file that is there and cannot be read
+// is an error: dropping it would drop resources from the check.
+func followModules(configs map[string]*dirConfig) ([]ResourceBlock, error) {
+	visited := map[string]bool{}
+	var extra []ResourceBlock
+	for {
+		var next []string
+		for _, cfg := range configs {
+			for _, call := range cfg.calls {
+				if call.dir == "" || visited[call.dir] {
 					continue
 				}
+				if _, ok := configs[call.dir]; ok {
+					continue
+				}
+				visited[call.dir] = true
+				next = append(next, call.dir)
 			}
 		}
-
-		// Strip line comments to avoid matching commented-out resources.
-		clean := stripLineComments(line)
-
-		matches := resourceRE.FindStringSubmatch(clean)
-		if len(matches) >= 4 {
-			attrs := parseAttributes(lines, i)
-			blocks = append(blocks, ResourceBlock{
-				Mode:       matches[1],
-				Type:       matches[2],
-				Name:       matches[3],
-				Filename:   filename,
-				Line:       i + 1,
-				Attributes: attrs,
-			})
+		if len(next) == 0 {
+			return extra, nil
+		}
+		slices.Sort(next)
+		for _, dir := range next {
+			fileBlocks, err := readModuleDir(dir)
+			if err != nil {
+				return nil, err
+			}
+			cfg := configAt(configs, dir)
+			cfg.absorb(fileBlocks)
+			extra = append(extra, resourcesOf(fileBlocks)...)
 		}
 	}
-
-	return blocks, nil
 }
 
-// parseAttributes extracts top-level attribute names from a resource block
-// body. It scans lines starting from the block declaration line, tracking
-// brace depth, and collects identifiers followed by = at depth 1 (the
-// top level of the resource body). Sub-blocks (e.g. website { ... }) are
-// at higher depth and their attribute keys are excluded.
-//
-// String contents are tracked to avoid counting braces inside JSON or
-// heredoc expressions as block delimiters. This is a heuristic — fully
-// correct HCL parsing requires a lexer/parser — but handles the vast
-// majority of real-world terraform configurations.
-func parseAttributes(lines []string, blockStartIdx int) []string {
-	if blockStartIdx >= len(lines) {
-		return nil
-	}
-
-	// Find the opening brace for this block.
-	openIdx := -1
-	for i := blockStartIdx; i < len(lines); i++ {
-		clean := stripLineComments(lines[i])
-		if strings.Contains(clean, "{") {
-			openIdx = i
-			break
+// readModuleDir reads the .tf files of a module directory, without
+// descending into its subdirectories: a module is the files of one
+// directory, and a subdirectory joins it only through its own call. A
+// directory that is not there yields no block; any other failure is an
+// error, because dropping a file would drop its resources from the check.
+func readModuleDir(dir string) ([]*bodyBlock, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
 		}
+		return nil, fmt.Errorf("read module directory %s: %w", dir, err)
 	}
-	if openIdx < 0 {
-		return nil
-	}
-
-	depth := 0
-	inString := false
-	var attrs []string
-
-	for i := openIdx; i < len(lines); i++ {
-		clean := stripLineComments(lines[i])
-		prevDepth := depth
-
-		for _, ch := range clean {
-			if ch == '"' {
-				inString = !inString
-				continue
-			}
-			if inString {
-				continue
-			}
-			switch ch {
-			case '{':
-				depth++
-			case '}':
-				depth--
-				if depth <= 0 {
-					return attrs
-				}
-			}
-		}
-
-		if prevDepth == 1 {
-			// At top level of resource body — look for attribute assignments.
-			// An attribute has the form: ident = <value>
-			// We need to find = that is not inside a nested block.
-			eqIdx := strings.Index(clean, "=")
-			if eqIdx > 0 {
-				openBraceIdx := strings.Index(clean[:eqIdx], "{")
-				if openBraceIdx < 0 {
-					name := strings.TrimSpace(clean[:eqIdx])
-					if isIdent(name) {
-						attrs = append(attrs, name)
-					}
-				}
-			}
-		}
-	}
-
-	return attrs
-}
-
-// isIdent reports whether s is a valid terraform identifier (letters,
-// digits, underscores, hyphens) and non-empty.
-func isIdent(s string) bool {
-	if s == "" {
-		return false
-	}
-	for _, ch := range s {
-		if (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
-			(ch >= '0' && ch <= '9') || ch == '_' || ch == '-' {
+	var blocks []*bodyBlock
+	for _, e := range entries {
+		if e.IsDir() || strings.HasPrefix(e.Name(), ".") || !strings.HasSuffix(e.Name(), ".tf") {
 			continue
 		}
-		return false
-	}
-	return true
-}
-
-// stripLineComments removes line comments (// and #) from a single line.
-func stripLineComments(line string) string {
-	for _, marker := range []string{"//", "#"} {
-		if idx := strings.Index(line, marker); idx >= 0 {
-			return line[:idx]
+		path := filepath.Join(dir, e.Name())
+		src, err := readFileAt(path)
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			return nil, fmt.Errorf("read module file %s: %w", path, err)
 		}
+		blocks = append(blocks, scanBlocks(path, tokenize(string(src)))...)
 	}
-	return line
+	return blocks, nil
 }

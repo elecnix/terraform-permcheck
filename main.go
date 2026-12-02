@@ -491,9 +491,10 @@ func printReport(res check.Result, format report.Format, locations report.Locati
 
 // validateStaticHCL runs validation against terraform configuration files
 // directly, without requiring a terraform plan or AWS credentials. It
-// over-approximates: every resource type referenced in .tf files is included
-// regardless of count, for_each, or whether the resource would actually be
-// created.
+// over-approximates: a resource type referenced in .tf files is included
+// whether or not the plan would create an instance, except a block whose
+// count or for_each is zero for every module call that reaches it, which the
+// report lists as skipped with the reason.
 func validateStaticHCL(terraformRoot string, policySource check.PolicySource, opts check.Options, format report.Format, exitZero bool, locations report.Locations, showExcluded bool) error {
 	blocks, err := hcl.ParseDir(terraformRoot)
 	if err != nil {

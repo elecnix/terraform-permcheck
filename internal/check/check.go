@@ -152,8 +152,9 @@ func (in Input) WithDataSources(data []plan.DataSource) Input {
 }
 
 // FromHCL returns the input for static HCL mode. Static mode does not know
-// count, for_each or what terraform would change, so it checks every
-// resource type it finds.
+// what terraform would change, so it checks every resource type it finds,
+// except a block that creates no instance: hcl.ParseDir marks a block whose
+// count or for_each is zero for every module call absent, with the reason.
 func FromHCL(blocks []hcl.ResourceBlock) Input {
 	return Input{blocks: blocks, static: true}
 }
@@ -247,6 +248,24 @@ type Result struct {
 	// so it checked the needs of mapped principals only and not the
 	// plan's resources.
 	PlanResourcesSkipped bool
+	// Skipped are the resource blocks of a static run that create no
+	// instance, because their count or for_each is zero for every module
+	// call that reaches them. Each carries the reason, and none of them
+	// needs a permission to create.
+	Skipped []Skipped
+}
+
+// Skipped is a resource block that no module call creates.
+type Skipped struct {
+	// Resource is the block's type and name, such as aws_iam_role.reader.
+	Resource string
+	// File is the path of the block's file, relative to the terraform root,
+	// and Line is where the block starts.
+	File string
+	Line int
+	// Reason is why the block creates no instance, worked out from the
+	// module calls and the variable values they pass.
+	Reason string
 }
 
 // PrincipalSources is a mapped principal and the policy sources that may
@@ -418,7 +437,7 @@ func checkPolicy(in Input, loadPolicy func() ([]byte, error), needs []iam.Need, 
 	changes := in.changes
 	res.Checked = countResources(changes)
 	if in.static {
-		changes, res.Checked, err = staticChanges(in.blocks, resolver)
+		changes, res.Checked, res.Skipped, err = staticChanges(in.blocks, resolver)
 		if err != nil {
 			return nil, err
 		}

@@ -119,6 +119,11 @@ type Report struct {
 	// resourcesSkipped reports that the run checked mapped needs only,
 	// without a --policy-* source.
 	resourcesSkipped bool
+
+	// skipped are the static-mode resource blocks that create no instance,
+	// with the reason. They are reported in every format: a reader of the
+	// report must be able to see what the check left out.
+	skipped []check.Skipped
 }
 
 // New builds the report of res. locations gives the file and line of each
@@ -126,7 +131,7 @@ type Report struct {
 // when showExcluded is set.
 func New(res check.Result, locations Locations, showExcluded bool) *Report {
 	r := &Report{checked: res.Checked, label: res.Label, needs: res.Needs, unresolvedAllowed: res.UnresolvedAllowed, hasGaps: res.HasGaps(),
-		principals: res.Principals, resourcesSkipped: res.PlanResourcesSkipped}
+		principals: res.Principals, resourcesSkipped: res.PlanResourcesSkipped, skipped: res.Skipped}
 	locate := func(m iam.MissingAction) finding {
 		f := finding{MissingAction: m}
 		if loc, ok := locations.Of(m); ok {
@@ -201,6 +206,7 @@ func (r *Report) Write(f Format, stdout, stderr io.Writer) {
 			}
 		}
 		fmt.Fprint(stdout, r.excludedAnnotations())
+		fmt.Fprint(stdout, r.skippedAnnotations())
 	default:
 		if r.allCovered() {
 			fmt.Fprintln(stdout, r.allClear())
@@ -211,6 +217,7 @@ func (r *Report) Write(f Format, stdout, stderr io.Writer) {
 			fmt.Fprintln(stderr, r.summary())
 		}
 		fmt.Fprint(stderr, r.excludedText())
+		fmt.Fprint(stderr, r.skippedText())
 	}
 }
 
