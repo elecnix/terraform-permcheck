@@ -14,6 +14,10 @@ type JSONResult struct {
 	Label    string         `json:"label"`              // human-readable label for checked resources
 	Missing  []JSONMissing  `json:"missing"`            // empty when status=ok
 	Excluded []JSONExcluded `json:"excluded,omitempty"` // config-suppressed findings (only when --show-excluded)
+	// Skipped lists the static-mode resource blocks that create no
+	// instance, because their count or for_each is zero for every module
+	// call. The check needed no permission for them.
+	Skipped []JSONSkipped `json:"skipped,omitempty"`
 	// UnresolvedTypes lists the resource types no schema source knows, one
 	// entry per type. The tool did not check them. They set status to
 	// gaps_found unless allowed.
@@ -33,6 +37,20 @@ type JSONResult struct {
 	// principal's needs counts as allowing without reading them (see
 	// notEvaluated). It is absent when the run checked no mapped need.
 	NotEvaluated []string `json:"not_evaluated,omitempty"`
+}
+
+// JSONSkipped is a resource block that creates no instance, and why.
+type JSONSkipped struct {
+	// Resource is the block's type and name, such as aws_iam_role.reader.
+	Resource string `json:"resource"`
+	// File is the path of the block's file relative to the terraform root,
+	// and Line is where the block starts. File is absent when the parser
+	// had no path.
+	File string `json:"file,omitempty"`
+	Line int    `json:"line,omitempty"`
+	// Reason is why the block creates no instance, worked out from the
+	// module calls and the variable values they pass.
+	Reason string `json:"reason"`
 }
 
 // notEvaluated lists the kinds of policy that the check of a mapped
@@ -275,6 +293,10 @@ func (r *Report) json() string {
 		result.UnresolvedTypes = append(result.UnresolvedTypes, u)
 	}
 	result.UnresolvedAllowed = r.allowedUnresolved()
+
+	for _, s := range r.skipped {
+		result.Skipped = append(result.Skipped, JSONSkipped{Resource: s.Resource, File: s.File, Line: s.Line, Reason: s.Reason})
+	}
 
 	if r.hasGaps {
 		result.Status = "gaps_found"

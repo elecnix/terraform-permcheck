@@ -94,3 +94,29 @@ func (r *Report) excludedText() string {
 	}
 	return b.String()
 }
+
+// skippedText renders the resource blocks that create no instance, one
+// entry each, with the reason the parser worked out. It is empty when no
+// block was skipped.
+func (r *Report) skippedText() string {
+	if len(r.skipped) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	if len(r.skipped) == 1 {
+		b.WriteString("Skipped, no instance is created (1):\n")
+	} else {
+		fmt.Fprintf(&b, "Skipped, no instance is created (%d):\n", len(r.skipped))
+	}
+	for _, s := range r.skipped {
+		where := ""
+		if s.File != "" {
+			where = fmt.Sprintf(" [%s:%d]", s.File, s.Line)
+		}
+		fmt.Fprintf(&b, "  %s%s\n", s.Resource, where)
+		if s.Reason != "" {
+			fmt.Fprintf(&b, "    reason: %s\n", s.Reason)
+		}
+	}
+	return b.String()
+}

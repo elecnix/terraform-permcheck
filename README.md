@@ -91,6 +91,60 @@ PermCheck checks each managed resource change in the plan by its action:
 
 Each finding gives the full resource address, with its module and its `count` or `for_each` index: `module.prod.aws_sqs_queue.q[0] (delete)`. In `json` the module is in `module_address`, absent for the root module.
 
+### Resources an input gates to zero
+
+A module often creates a group of resources only when its caller passes an
+input. A shared module, for example, may declare an optional `reader_role`
+object whose default is `null`, and gate a trust policy document, an
+`aws_iam_role` and an `aws_iam_role_policy` on it:
+
+```hcl
+variable "reader_role" {
+  type    = object({ name = string })
+  default = null
+}
+
+resource "aws_iam_role" "reader" {
+  count = var.reader_role == null ? 0 : 1
+  name  = var.reader_role.name
+}
+```
+
+An environment that omits the input creates none of those resources, so the
+deploy role needs none of the actions that would create them. Static HCL mode
+works that out. It follows the local `source` of every module call, binds the
+variables of the called module from the arguments of the call, and evaluates
+`count` and `for_each` for every call that reaches the module. A block whose
+gate is zero for every call creates no instance, so the check skips it, and
+the report says why, naming the call and the input that decided it.
+
+The report lists each skipped block in every format. The text report names the
+file, the line and the reason:
+
+```
+Skipped, no instance is created (1):
+  aws_iam_role.reader [modules/reader/main.tf:6]
+    reason: count = var.reader_role == null ? 0 : 1 is 0 for module "reader" (envs/app/main.tf:1), which passes no reader_role, so it takes the default null
+```
+
+The json report carries the same facts in `skipped`, and the
+github-annotations report writes one notice per block.
+
+A run over a tree that holds several environments keeps a block as soon as one
+call creates it. The evaluator reads literals, comparisons, the conditional
+operator, `length`, `tolist`, `toset`, `tomap`, `concat`, `coalesce`, `try`,
+`can`, and the variables and locals they read. Anything else, such as a
+resource attribute or a value the provider computes, is unknown, and a block
+with an unknown gate stays checked, because the configuration does not rule it
+out. A variable of the root module is unknown too: `-var`, a tfvars file and
+`TF_VAR` can set it, and none of them is in the tree.
+
+A module call that is itself gated by `count = 0` or an empty `for_each`
+creates no instance of its module, so nothing inside that module is checked.
+Static mode follows a local module source that sits outside `--terraform-root`,
+and leaves a source that names no directory in the tree, such as a registry
+module, alone.
+
 ### Conditional & side-effect permissions
 
 Some permissions are only needed when a particular attribute is set. The AWS
@@ -1246,7 +1300,7 @@ principals' needs may omit it (see
 
 | Format | stdout | stderr |
 |--------|--------|--------|
-| `text` | The all-clear line | Findings, the summary line, and the notices of a run with mapped principals |
+| `text` | The all-clear line | Findings, the summary line, the notices of a run with mapped principals, and the blocks no call creates |
 | `github-annotations` | Annotations, the summary line and the all-clear line | The notices of a run with mapped principals |
 | `json` | The JSON report | Nothing |
 

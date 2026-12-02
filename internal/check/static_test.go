@@ -53,7 +53,7 @@ func TestStaticChanges_OnlyEmitsOperationsWithDistinctPermissions(t *testing.T) 
 		},
 	}
 
-	changes, checked, _ := staticChanges(blocks, resolver)
+	changes, checked, _, _ := staticChanges(blocks, resolver)
 
 	want := []string{"aws_kms_key.create", "aws_kms_key.update", "aws_kms_key.delete"}
 	got := staticOpChanges(changes)
@@ -81,7 +81,7 @@ func TestStaticChanges_SkipsOperationsCoveredByCreate(t *testing.T) {
 		},
 	}
 
-	changes, checked, _ := staticChanges(blocks, resolver)
+	changes, checked, _, _ := staticChanges(blocks, resolver)
 
 	if got, want := staticOpChanges(changes), "aws_s3_bucket.create"; strings.Join(got, ",") != want {
 		t.Errorf("changes = %v, want [%s]", got, want)
@@ -106,7 +106,7 @@ func TestStaticChanges_KeepsUnresolvableTypes(t *testing.T) {
 		"aws_s3_bucket": {"create": {"s3:CreateBucket"}},
 	}
 
-	changes, checked, err := staticChanges(blocks, resolver)
+	changes, checked, _, err := staticChanges(blocks, resolver)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestStaticChanges_KeepsUnresolvableTypes(t *testing.T) {
 // mode with the error instead of dropping the type.
 func TestStaticChanges_LookupFailure(t *testing.T) {
 	blocks := []hcl.ResourceBlock{{Type: "aws_s3_bucket", Name: "a"}}
-	_, _, err := staticChanges(blocks, failingResolver{})
+	_, _, _, err := staticChanges(blocks, failingResolver{})
 	if !errors.Is(err, iam.ErrLookupFailed) {
 		t.Fatalf("err = %v, want ErrLookupFailed", err)
 	}
@@ -147,7 +147,7 @@ func TestStaticChanges_CarriesParsedAttributes(t *testing.T) {
 		},
 	}
 
-	changes, _, _ := staticChanges(blocks, resolver)
+	changes, _, _, _ := staticChanges(blocks, resolver)
 
 	if len(changes) != 2 {
 		t.Fatalf("changes = %v, want 2 entries", staticOpChanges(changes))
@@ -170,7 +170,7 @@ func TestStaticChanges_EachBlockKeepsItsAttributes(t *testing.T) {
 	}
 	resolver := fakePermResolver{"aws_api_gateway_rest_api": {"create": {"apigateway:POST"}}}
 
-	changes, checked, err := staticChanges(blocks, resolver)
+	changes, checked, _, err := staticChanges(blocks, resolver)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +195,7 @@ func TestStaticChanges_SkipsDataBlocks(t *testing.T) {
 	}
 	resolver := fakePermResolver{"aws_s3_bucket": {"create": {"s3:CreateBucket"}}}
 
-	changes, checked, err := staticChanges(blocks, resolver)
+	changes, checked, _, err := staticChanges(blocks, resolver)
 	if err != nil {
 		t.Fatal(err)
 	}

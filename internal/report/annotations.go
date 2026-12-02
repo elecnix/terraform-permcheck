@@ -162,3 +162,22 @@ func (r *Report) excludedAnnotations() string {
 	}
 	return b.String()
 }
+
+// skippedAnnotations renders the resource blocks that create no instance as
+// ::notice:: workflow commands, one per block. The reason follows the
+// location, so the annotation says what the check left out and why.
+func (r *Report) skippedAnnotations() string {
+	var b strings.Builder
+	for _, s := range r.skipped {
+		where := s.Resource
+		if s.File != "" {
+			where = fmt.Sprintf("%s (%s:%d)", s.Resource, s.File, s.Line)
+		}
+		msg := where + " creates no instance"
+		if s.Reason != "" {
+			msg += ": " + s.Reason
+		}
+		fmt.Fprintf(&b, "%s\n", noticeCommand("Skipped resource", msg))
+	}
+	return b.String()
+}
