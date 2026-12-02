@@ -1,6 +1,7 @@
 package hcl
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -347,6 +348,29 @@ resource "aws_sqs_queue" "events" {
 	}
 	if len(blocks) != 1 || blocks[0].Name != "events" {
 		t.Fatalf("blocks = %+v, want the queue", blocks)
+	}
+}
+
+func TestParseDir_ErrorsOnAnUnreadableModuleFile(t *testing.T) {
+	root := writeTree(t, map[string]string{
+		"env/main.tf": `module "reader" {
+  source = "../modules/reader"
+}
+`,
+		"modules/reader/main.tf": gatedRole,
+	})
+
+	moduleFile := filepath.Join(root, "modules", "reader", "main.tf")
+	restore := swapReadFile(func(path string) ([]byte, error) {
+		if path == moduleFile {
+			return nil, errors.New("boom")
+		}
+		return os.ReadFile(path)
+	})
+	defer restore()
+
+	if _, err := ParseDir(filepath.Join(root, "env")); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("ParseDir error = %v, want the unreadable module file", err)
 	}
 }
 

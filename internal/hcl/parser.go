@@ -14,7 +14,9 @@
 package hcl
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -151,7 +153,11 @@ func ParseDir(dir string) ([]ResourceBlock, error) {
 		return nil, err
 	}
 
-	blocks = append(blocks, followModules(configs)...)
+	extra, err := followModules(configs)
+	if err != nil {
+		return nil, err
+	}
+	blocks = append(blocks, extra...)
 
 	reasons := gate(configs, root)
 	for i := range blocks {
@@ -217,7 +223,11 @@ func keyOf(file string, line int) string {
 // followModules reads every local module directory that a call in the tree
 // names and the walk did not reach, along with the calls of those modules in
 // turn. It returns the resource blocks of the directories it read.
-func followModules(configs map[string]*dirConfig) []ResourceBlock {
+//
+// A module directory that is not there is not followed, because a static
+// check may run on a partial tree. A file that is there and cannot be read
+// is an error: dropping it would drop resources from the check.
+func followModules(configs map[string]*dirConfig) ([]ResourceBlock, error) {
 	visited := map[string]bool{}
 	var extra []ResourceBlock
 	for {
@@ -235,11 +245,14 @@ func followModules(configs map[string]*dirConfig) []ResourceBlock {
 			}
 		}
 		if len(next) == 0 {
-			return extra
+			return extra, nil
 		}
 		slices.Sort(next)
 		for _, dir := range next {
-			fileBlocks := readModuleDir(dir)
+			fileBlocks, err := readModuleDir(dir)
+			if err != nil {
+				return nil, err
+			}
 			cfg := configAt(configs, dir)
 			cfg.absorb(fileBlocks)
 			extra = append(extra, resourcesOf(fileBlocks)...)
@@ -250,11 +263,15 @@ func followModules(configs map[string]*dirConfig) []ResourceBlock {
 // readModuleDir reads the .tf files of a module directory, without
 // descending into its subdirectories: a module is the files of one
 // directory, and a subdirectory joins it only through its own call. A
-// directory that cannot be read yields no block.
-func readModuleDir(dir string) []*bodyBlock {
+// directory that is not there yields no block; any other failure is an
+// error, because dropping a file would drop its resources from the check.
+func readModuleDir(dir string) ([]*bodyBlock, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read module directory %s: %w", dir, err)
 	}
 	var blocks []*bodyBlock
 	for _, e := range entries {
@@ -264,9 +281,12 @@ func readModuleDir(dir string) []*bodyBlock {
 		path := filepath.Join(dir, e.Name())
 		src, err := readFileAt(path)
 		if err != nil {
-			continue
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			return nil, fmt.Errorf("read module file %s: %w", path, err)
 		}
 		blocks = append(blocks, scanBlocks(path, tokenize(string(src)))...)
 	}
-	return blocks
+	return blocks, nil
 }
