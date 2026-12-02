@@ -129,6 +129,21 @@ func TestEvalExpr_ObjectAndListEmptiness(t *testing.T) {
 	}
 }
 
+func TestEvalExpr_TryKeepsAnUnsettledFirstArgument(t *testing.T) {
+	env := newEnv()
+	env.vars["maybe"] = varBinding{v: unknownValue()}
+	env.vars["set"] = varBinding{v: stringValue("x")}
+	if v := evalOf(t, "try(var.maybe, null) == null", env); !indeterminate(v) {
+		t.Errorf("try(var.maybe, null) == null = %s, want a value the files do not settle", v.fingerprint())
+	}
+	if v := evalOf(t, "try(var.set, null) == null", env); v.kind != kBool || v.b {
+		t.Errorf("try(var.set, null) == null = %s, want false", v.fingerprint())
+	}
+	if v := evalOf(t, "try(null, var.maybe) == null", env); v.kind != kBool || !v.b {
+		t.Errorf("try(null, var.maybe) == null = %s, want true", v.fingerprint())
+	}
+}
+
 func TestEvalExpr_Heredoc(t *testing.T) {
 	v := evalOf(t, "<<EOT\n{\"k\": 1}\nEOT", nil)
 	if v.kind != kString || v.str != "{\"k\": 1}\n" {

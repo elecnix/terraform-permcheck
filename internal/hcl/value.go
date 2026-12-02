@@ -707,12 +707,15 @@ func applyFunction(name string, args []value) value {
 		}
 		return unknownValue()
 	case "try":
-		for _, a := range args {
-			if a.kind != kUnknown {
-				return a
-			}
+		// try returns its first argument that does not raise an error. This
+		// evaluator cannot tell an error from a value it does not know, so
+		// the first argument is the answer even when it is unknown: falling
+		// through to a later default would claim a value the files do not
+		// give, and could skip a block that is created.
+		if len(args) == 0 {
+			return unknownValue()
 		}
-		return unknownValue()
+		return args[0]
 	case "can":
 		if len(args) != 1 {
 			return unknownValue()

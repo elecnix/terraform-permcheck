@@ -300,6 +300,23 @@ resource "aws_iam_role" "reader" {
 	wantLive(t, absentReasons(t, root), "aws_iam_role.reader")
 }
 
+func TestParseDir_KeepsABlockGatedOnTryOfAnUnknown(t *testing.T) {
+	root := writeTree(t, map[string]string{"main.tf": `
+variable "role" {
+  default = null
+}
+
+resource "aws_iam_role" "reader" {
+  count = try(var.role, null) == null ? 0 : 1
+  name  = "reader"
+}
+`})
+
+	// var.role is unknown at the root, so try returns it, not the null
+	// default: the block may be created.
+	wantLive(t, absentReasons(t, root), "aws_iam_role.reader")
+}
+
 func TestParseDir_ReadsAModuleBesideTheWalkedRoot(t *testing.T) {
 	root := writeTree(t, map[string]string{
 		"env/main.tf": `module "reader" {
