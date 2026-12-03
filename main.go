@@ -235,6 +235,7 @@ func validateCmd(args []string) error {
 			StrictResources: strict,
 		},
 		Exclusions: cfg.Exclude,
+		OutOfBand:  cfg.OutOfBand,
 		Needs:      cfg.Needs,
 		Principal:  *principal,
 		Principals: cfg.Principals,

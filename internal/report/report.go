@@ -124,6 +124,11 @@ type Report struct {
 	// with the reason. They are reported in every format: a reader of the
 	// report must be able to see what the check left out.
 	skipped []check.Skipped
+
+	// outOfBand are the static-mode create findings a config out_of_band
+	// declaration covered, with the reason. They are reported in every
+	// format, like skipped.
+	outOfBand []iam.ExcludedAction
 }
 
 // New builds the report of res. locations gives the file and line of each
@@ -131,7 +136,8 @@ type Report struct {
 // when showExcluded is set.
 func New(res check.Result, locations Locations, showExcluded bool) *Report {
 	r := &Report{checked: res.Checked, label: res.Label, needs: res.Needs, unresolvedAllowed: res.UnresolvedAllowed, hasGaps: res.HasGaps(),
-		principals: res.Principals, resourcesSkipped: res.PlanResourcesSkipped, skipped: res.Skipped}
+		principals: res.Principals, resourcesSkipped: res.PlanResourcesSkipped, skipped: res.Skipped,
+		outOfBand: res.OutOfBand}
 	locate := func(m iam.MissingAction) finding {
 		f := finding{MissingAction: m}
 		if loc, ok := locations.Of(m); ok {
@@ -207,6 +213,7 @@ func (r *Report) Write(f Format, stdout, stderr io.Writer) {
 		}
 		fmt.Fprint(stdout, r.excludedAnnotations())
 		fmt.Fprint(stdout, r.skippedAnnotations())
+		fmt.Fprint(stdout, r.outOfBandAnnotations())
 	default:
 		if r.allCovered() {
 			fmt.Fprintln(stdout, r.allClear())
@@ -218,6 +225,7 @@ func (r *Report) Write(f Format, stdout, stderr io.Writer) {
 		}
 		fmt.Fprint(stderr, r.excludedText())
 		fmt.Fprint(stderr, r.skippedText())
+		fmt.Fprint(stderr, r.outOfBandText())
 	}
 }
 

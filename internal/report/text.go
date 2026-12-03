@@ -120,3 +120,25 @@ func (r *Report) skippedText() string {
 	}
 	return b.String()
 }
+
+// outOfBandText renders the create findings a config out_of_band declaration
+// covered, one entry each, with the declaration's reason. It is empty when no
+// finding matched.
+func (r *Report) outOfBandText() string {
+	if len(r.outOfBand) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	if len(r.outOfBand) == 1 {
+		b.WriteString("Created outside this principal (1):\n")
+	} else {
+		fmt.Fprintf(&b, "Created outside this principal (%d):\n", len(r.outOfBand))
+	}
+	for _, e := range r.outOfBand {
+		fmt.Fprintf(&b, "  %s on %s (%s)\n", e.Action, e.Address(), e.Change)
+		if e.Reason != "" {
+			fmt.Fprintf(&b, "    reason: %s\n", e.Reason)
+		}
+	}
+	return b.String()
+}

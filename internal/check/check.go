@@ -202,6 +202,10 @@ type Options struct {
 	// Exclusions are the config exclusions. Matching gaps move from
 	// Result.Missing to Result.Excluded.
 	Exclusions []iam.Exclusion
+	// OutOfBand are the config's out_of_band declarations. In static mode a
+	// matching create finding moves from Result.Missing to
+	// Result.OutOfBand.
+	OutOfBand []iam.OutOfBand
 	// Resolver supplies schemas. Nil means ResolverFor(SourceEmbedded): the
 	// embedded provider-source table, then the CloudFormation schema registry.
 	Resolver iam.Resolver
@@ -228,6 +232,9 @@ type Result struct {
 	Missing []iam.MissingAction
 	// Excluded are the gaps a config exclusion matched.
 	Excluded []iam.ExcludedAction
+	// OutOfBand are the create findings a config out_of_band declaration
+	// covered, with its reason. Static mode only.
+	OutOfBand []iam.ExcludedAction
 	// Checked counts the resources with a change in plan mode and distinct
 	// resource types in static mode. Neither count includes an unresolved type.
 	Checked int
@@ -406,6 +413,9 @@ func Run(in Input, loadPolicy func() ([]byte, error), opts Options) (Result, err
 
 	kept, excluded := iam.ApplyExclusions(missing, opts.Exclusions)
 	res.Excluded = excluded
+	if in.static && len(opts.OutOfBand) > 0 {
+		kept, res.OutOfBand = iam.ApplyOutOfBand(kept, opts.OutOfBand)
+	}
 	for _, m := range kept {
 		if m.Unresolved {
 			res.Unresolved = append(res.Unresolved, m)
