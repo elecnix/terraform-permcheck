@@ -25,6 +25,11 @@ type Config struct {
 	// whose label is a key of the map is checked against the policies the
 	// plan attaches to that role, not against the --policy-* document.
 	Principals map[string]principal.Entry `json:"principals,omitempty"`
+	// OutOfBand declares resources the principal never creates, such as a
+	// secret an operator applies by hand. Static HCL mode drops their create
+	// findings and reports them separately, with the reason. Plan mode
+	// ignores the declarations.
+	OutOfBand []iam.OutOfBand `json:"out_of_band,omitempty"`
 	// AllowUnresolvedTypes turns on --allow-unresolved-types: a resource
 	// type no schema source knows is reported but does not fail the run.
 	// The flag, when given, overrides it.
@@ -51,6 +56,9 @@ func parse(raw []byte) (*Config, error) {
 		return nil, fmt.Errorf("parse config: %w", err)
 	}
 	if err := iam.ValidateExclusions(c.Exclude); err != nil {
+		return nil, err
+	}
+	if err := iam.ValidateOutOfBand(c.OutOfBand); err != nil {
 		return nil, err
 	}
 	if err := iam.ValidateNeeds(c.Needs); err != nil {

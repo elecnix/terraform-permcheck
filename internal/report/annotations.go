@@ -181,3 +181,19 @@ func (r *Report) skippedAnnotations() string {
 	}
 	return b.String()
 }
+
+// outOfBandAnnotations renders the create findings a config out_of_band
+// declaration covered as ::notice:: workflow commands, one per finding. The
+// declaration's reason follows, so the annotation says which create the check
+// left out and why.
+func (r *Report) outOfBandAnnotations() string {
+	var b strings.Builder
+	for _, e := range r.outOfBand {
+		msg := fmt.Sprintf("%s on %s (%s)", e.Action, e.Address(), e.Change)
+		if e.Reason != "" {
+			msg += ": " + e.Reason
+		}
+		fmt.Fprintf(&b, "%s\n", noticeCommand("Created outside this principal", msg))
+	}
+	return b.String()
+}

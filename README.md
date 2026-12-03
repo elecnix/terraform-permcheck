@@ -145,6 +145,43 @@ Static mode follows a local module source that sits outside `--terraform-root`,
 and leaves a source that names no directory in the tree, such as a registry
 module, alone.
 
+### Resources created outside the principal
+
+A root can declare a resource that its principal never creates, such as a
+secret an operator applies once by hand. The principal may still read it, and
+its policy may deliberately withhold the write so a pipeline cannot overwrite
+a live credential. Static HCL mode has no state, so it reports the actions the
+resource's create needs as missing, and the only way to pass the run is one
+hand-written exclusion per action.
+
+`out_of_band` names the resource once, with the reason:
+
+```json
+{
+  "out_of_band": [
+    {
+      "resource": "aws_secretsmanager_secret.handoff",
+      "reason": "An operator apply creates this secret; the principal's policy grants no Secrets Manager write."
+    }
+  ]
+}
+```
+
+A matching create finding moves out of `missing` and into `out_of_band`, with
+the declaration's reason, and does not fail the run. The report lists each one
+in every format, and the github-annotations report writes one notice per
+finding, so a reader still sees what the check left out and why. `resource`
+matches a resource type in every module, or a type and name with its module,
+with the same glob rules as an exclusion's `resource`; an address with a
+`count` or `for_each` index matches after the index is stripped. A declaration
+covers creates only: a planned update or delete of the resource stays a
+finding, because the declaration says the principal never creates it, not that
+it never changes it.
+
+Plan mode ignores `out_of_band`. A plan shows when the resource does not exist
+yet, so a create it lists is real, and the declaration would hide a genuine
+gap.
+
 ### Conditional & side-effect permissions
 
 Some permissions are only needed when a particular attribute is set. The AWS

@@ -18,6 +18,10 @@ type JSONResult struct {
 	// instance, because their count or for_each is zero for every module
 	// call. The check needed no permission for them.
 	Skipped []JSONSkipped `json:"skipped,omitempty"`
+	// OutOfBand lists the static-mode create findings that a config
+	// out_of_band declaration covered, with the declaration's reason. The
+	// principal never creates those resources, so they do not fail the run.
+	OutOfBand []JSONExcluded `json:"out_of_band,omitempty"`
 	// UnresolvedTypes lists the resource types no schema source knows, one
 	// entry per type. The tool did not check them. They set status to
 	// gaps_found unless allowed.
@@ -277,6 +281,18 @@ func (r *Report) json() string {
 			ExcludedAction: e.Action,
 			Reason:         e.Reason,
 			Unresolved:     e.Unresolved,
+		})
+	}
+
+	for _, e := range r.outOfBand {
+		result.OutOfBand = append(result.OutOfBand, JSONExcluded{
+			ModuleAddress:  e.ModuleAddress,
+			ResourceType:   e.ResourceType,
+			ResourceName:   e.ResourceName,
+			Change:         e.Change,
+			Principal:      e.Principal,
+			ExcludedAction: e.Action,
+			Reason:         e.Reason,
 		})
 	}
 
