@@ -2,6 +2,18 @@
 
 This file is for coding agents that work in this repository. `CLAUDE.md` is a symlink to it.
 
+## Matchers
+
+A matcher names every form of the construct it reads, and a test covers each
+form: every base a pull request can target, every template a producer can
+emit, the direct path and the symlinked one, the shell wrappers a command
+really arrives in. A matcher tested against one form only is the bug, not the
+edge case.
+
+The caller's guarantee lives in the type, or in a check at the boundary that
+receives the input. A function that takes argv takes a list of tokens; a
+function that prices a month of usage carries the unit in its type.
+
 ## Regenerating the permissions table
 
 `internal/permdata/permissions.json` merges two parses of terraform-provider-aws, one per major version: the refs of `TableProviderRefs` in `internal/provideraws/source.go`. Regenerate it after a parser change, after a change to those refs, and after a rebase onto a branch that changed it:
