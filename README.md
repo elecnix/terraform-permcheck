@@ -88,6 +88,8 @@ PermCheck checks each managed resource change in the plan by its action:
 - A `forget` (a `removed` block with `destroy = false`) drops the object from state without an API call, so PermCheck skips it.
 - A data source read (`data.aws_iam_policy_document.p`) doesn't call a mutating API, so PermCheck skips it in plan mode and static HCL mode.
 - A no-op doesn't need a permission. PermCheck keeps its values so that a change referencing it can derive its target ARN.
+- A delete runs for a resource whose block is gone from the configuration. A plan lists that delete, and PermCheck checks it. Static HCL mode reads only the blocks the configuration declares, so it can't see that delete. Check a change that removes a resource with a plan.
+- In static HCL mode PermCheck checks the delete of each block whose delete needs a call that its create doesn't already need on the same path. The create of an `aws_iam_role` calls `iam:DeleteRole` and `iam:ListInstanceProfilesForRole` only to clean up a failed inline policy, and ignores their errors there. Its delete always calls both, so static mode checks the delete and reports them.
 
 Each finding gives the full resource address, with its module and its `count` or `for_each` index: `module.prod.aws_sqs_queue.q[0] (delete)`. In `json` the module is in `module_address`, absent for the root module.
 

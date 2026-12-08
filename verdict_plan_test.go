@@ -76,6 +76,22 @@ func TestValidate_PlanVerdicts(t *testing.T) {
 			gaps: true,
 			want: []string{"apigateway:PUT [conditional: body]", "aws_api_gateway_rest_api.openapi (create)"},
 		},
+		{
+			// The create of a role lists iam:ListInstanceProfilesForRole and
+			// iam:DeleteRole only on its best-effort cleanup path, which the
+			// filter drops. The delete needs both on every path, so static
+			// mode must still check the delete (#240).
+			name: "static mode checks a delete whose actions create lists only as cleanup",
+			args: []string{"validate", "--terraform-root", dir + "static_role", "--policy-file", dir + "role_policy.json", "--cloud", "aws", "--aws-provider-version", "6"},
+			gaps: true,
+			want: []string{"iam:ListInstanceProfilesForRole [required]\n    → aws_iam_role.r (delete)"},
+		},
+		{
+			name: "static mode checks a role delete on provider 5",
+			args: []string{"validate", "--terraform-root", dir + "static_role", "--policy-file", dir + "role_policy.json", "--cloud", "aws", "--aws-provider-version", "5"},
+			gaps: true,
+			want: []string{"iam:ListInstanceProfilesForRole [required]\n    → aws_iam_role.r (delete)"},
+		},
 	}
 	const real = "testdata/realplan/"
 	realArgs := func(policy string, extra ...string) []string {
