@@ -1,0 +1,1 @@
+{"resource_changes":[{"address":"aws_iam_role.r","mode":"managed","type":"aws_iam_role","name":"r","change":{"actions":["create"],"before":null,"after":{"name":"old-role","path":"/","assume_role_policy":"{}"},"after_unknown":{"arn":true,"id":true}}}]}

@@ -1,0 +1,1 @@
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["iam:DeleteRole","iam:GetRole","iam:ListAttachedRolePolicies","iam:DetachRolePolicy","iam:ListRolePolicies","iam:DeleteRolePolicy","iam:ListInstanceProfilesForRole"],"Resource":"arn:aws:iam::*:role/other-*"}]}

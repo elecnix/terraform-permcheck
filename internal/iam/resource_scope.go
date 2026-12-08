@@ -30,6 +30,20 @@ func resourceTargets(rc *plan.ResourceChange, set *changeSet) [][]string {
 	return targets(rc, set)
 }
 
+// actionTargets returns, for each action of resource change rc, the
+// resources it acts on: those of resourceTargets, or none for an action the
+// type's rule lists in otherResource.
+func actionTargets(rc *plan.ResourceChange, set *changeSet) func(string) [][]string {
+	targets := resourceTargets(rc, set)
+	other := resourceRules[rc.Type].otherResource
+	return func(action string) [][]string {
+		if slices.Contains(other, action) {
+			return nil
+		}
+		return targets
+	}
+}
+
 // resourceConditions returns the condition key values a resource change
 // supplies for an action. A policy may grant an action only when such a key
 // holds a value, and the tool can check that grant against the value the

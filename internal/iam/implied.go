@@ -39,13 +39,13 @@ type targeted struct {
 	dependsOn string
 }
 
-// withTargets pairs each requirement with the same targets, with the
+// withTargets pairs each requirement with the targets of its action, with the
 // condition key values the plan supplies for the requirement's action, and
 // marks the actions everyResource says need a grant on every resource.
-func withTargets(reqs []Requirement, targets [][]string, conditions func(string) policy.Conditions, everyResource func(string) bool) []targeted {
+func withTargets(reqs []Requirement, targets func(string) [][]string, conditions func(string) policy.Conditions, everyResource func(string) bool) []targeted {
 	out := make([]targeted, len(reqs))
 	for i, r := range reqs {
-		out[i] = targeted{Requirement: r, targets: targets, conditions: conditions(r.Action), everyResource: everyResource(r.Action)}
+		out[i] = targeted{Requirement: r, targets: targets(r.Action), conditions: conditions(r.Action), everyResource: everyResource(r.Action)}
 	}
 	return out
 }

@@ -17,6 +17,12 @@ type resourceRule struct {
 	// ARN patterns per resource. Every target must be covered. Nil means the
 	// action alone decides coverage.
 	targets func(rc *plan.ResourceChange, set *changeSet) [][]string
+	// otherResource lists the actions of the type's calls that IAM authorizes
+	// on a resource other than the targets, such as
+	// iam:RemoveRoleFromInstanceProfile, which a role delete calls and IAM
+	// authorizes on the instance profile. The action alone decides their
+	// coverage.
+	otherResource []string
 	// passesRole lists the attributes that carry a role the resource hands
 	// to a service. AWS checks iam:PassRole on that role, though the
 	// provider never calls it.
@@ -61,6 +67,10 @@ var resourceRules = map[string]resourceRule{
 	"aws_secretsmanager_secret_version": {targets: secretVersionTargetARNs},
 	// A secret is its own target. Its name carries into its ARN.
 	"aws_secretsmanager_secret": {targets: ownTarget(secretARNPatterns)},
+	// A role is its own target: IAM authorizes the role actions on
+	// role/<path><name>. The delete detaches the role from each instance
+	// profile it belongs to, and IAM authorizes that detach on the profile.
+	"aws_iam_role": {targets: ownTarget(roleARNPatterns), otherResource: []string{"iam:RemoveRoleFromInstanceProfile"}},
 	// A queue is its own target. The queue name is the last ARN segment.
 	"aws_sqs_queue": {targets: ownTarget(sqsQueueARNPatterns)},
 	// A log group is its own target. The group name carries into its ARN.
