@@ -263,7 +263,7 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 		var boundaryNames []string
 		service, _, _ := strings.Cut(action, ":")
 		service = strings.ToLower(service)
-		required := requiredResourcePolicy[service] && resource != "*"
+		required := requiresResourcePolicy(action) && resource != "*"
 		cross := crossAccount(identity, resource)
 		twoSided := required || cross
 		found := false
@@ -365,7 +365,8 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 }
 
 // requiredResourcePolicy lists the services whose resource policy must allow
-// a request before an identity policy has any effect. For most resources an
+// a request before an identity policy has any effect, with the actions it
+// applies to, or nil for every action of the service. For most resources an
 // Allow in an identity policy or in a resource policy is enough, and "KMS
 // key policies are exceptions to this logic, because they must explicitly
 // allow access for principals"
@@ -409,7 +410,36 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 // control
 // (https://docs.aws.amazon.com/kms/latest/developerguide/iam-policies.html),
 // so the identity policies decide it.
-var requiredResourcePolicy = map[string]bool{"kms": true}
+//
+// A role's trust policy follows the same rule for the actions that start a
+// session of the role. The enforcement-code page names it beside the key
+// policy: "IAM role trust policies and KMS key policies are exceptions to
+// this logic, because they must explicitly allow access for principals"
+// (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html).
+// A trust policy statement for the caller grants by itself, and a statement
+// for the caller's account "delegates authority to the account", whose
+// identity policies then decide
+// (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html).
+// The session actions are those a trust policy allows beside sts:AssumeRole
+// (https://docs.aws.amazon.com/IAM/latest/UserGuide/id_session-tags.html,
+// https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_monitor.html).
+// sts:AssumeRoleWithSAML and sts:AssumeRoleWithWebIdentity take no identity
+// policy, since their caller has no AWS identity, so no need models them.
+// Every role has a trust policy, so a role outside the plan has an unknown
+// one, as a key outside the plan has an unknown key policy.
+var requiredResourcePolicy = map[string][]string{
+	"kms": nil,
+	"sts": {"assumerole", "tagsession", "setsourceidentity", "setcontext"},
+}
+
+// requiresResourcePolicy reports whether the resource policy must allow
+// action before an identity policy has any effect (see
+// requiredResourcePolicy).
+func requiresResourcePolicy(action string) bool {
+	service, name, _ := strings.Cut(strings.ToLower(action), ":")
+	actions, ok := requiredResourcePolicy[service]
+	return ok && (actions == nil || slices.Contains(actions, name))
+}
 
 // crossAccount reports whether a need's resource is in another account than
 // the principal's. That is so when the tool knows both account ids and they

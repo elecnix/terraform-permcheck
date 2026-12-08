@@ -877,6 +877,7 @@ documentation confirms how they combine with identity policies:
 | SNS | `aws_sns_topic_policy`, the `policy` of `aws_sns_topic` | [IAM and Amazon SNS policies together](https://docs.aws.amazon.com/sns/latest/dg/sns-using-identity-based-policies.html#iam-and-sns-policies) |
 | ECR | `aws_ecr_repository_policy` | [Repository policies vs IAM policies](https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policies.html#repository-policy-vs-iam-policy) |
 | KMS | the `policy` of `aws_kms_key`, `aws_kms_key_policy`, `aws_kms_grant`, and `aws_kms_alias` to find a key from an alias | [Key policies](https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html), [grants](https://docs.aws.amazon.com/kms/latest/developerguide/grants.html) |
+| STS | the `assume_role_policy` of `aws_iam_role`, for `sts:AssumeRole`, `sts:TagSession`, `sts:SetSourceIdentity` and `sts:SetContext` | [Enforcement code logic](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html), [Principal element](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html) |
 
 The `policy` attribute of a resource such as `aws_sqs_queue` is a source only
 when the configuration writes it. When the configuration leaves it out, the
@@ -1030,6 +1031,31 @@ PermCheck counts an `aws_kms_grant` of the plan whose grantee may be the role
 as a grant of its operations that it can't check, with the reason `condition`.
 A retiring principal can retire the grant at any time.
 
+###### Role trust policies
+
+A role's trust policy follows the rule of a key policy. The IAM guide says
+"IAM role trust policies and KMS key policies are exceptions to this logic,
+because they must explicitly allow access for principals"
+([enforcement code logic](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html)).
+PermCheck reads the `assume_role_policy` of each `aws_iam_role` in the plan for
+the actions that start a session of the role: `sts:AssumeRole`,
+`sts:TagSession`, `sts:SetSourceIdentity` and `sts:SetContext`. It covers such
+a need on a role when the trust policy allows the caller itself, or when it
+allows the caller's account and an identity policy allows the action too. A
+statement for the account, as `arn:aws:iam::123456789012:root` or
+`123456789012`, "delegates authority to the account"
+([Principal element](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)).
+A trust policy that allows only a service, such as
+`lambda.amazonaws.com`, allows no role or user. A definite `Deny` in the trust
+policy or in an identity policy makes the need missing.
+
+Every role has a trust policy. When the need's ARN matches no role of the
+plan, or terraform computes the trust policy at apply time, the trust policy
+is unknown, as a key policy outside the plan is. PermCheck then counts the
+need as covered by default, and reports it unverified with the reason
+`policy_unknown` under `--strict-resources`. A need on `"*"`, such as
+`sts:GetCallerIdentity`, acts on no role, so the identity policies decide it.
+
 ###### Needs on a resource in another account
 
 AWS evaluates a request across accounts twice, and "The request is allowed
@@ -1048,8 +1074,9 @@ identity grant as well
 When the plan doesn't contain the resource's policy, PermCheck counts the need
 as covered by default and prints a notice for the resource. Under
 `--strict-resources` it reports the need unverified with the reason
-`cross_account`. A resource policy that PermCheck doesn't read, such as a
-role's trust policy for `sts:AssumeRole`, gets the `cross_account` reason too:
+`cross_account`. A resource policy that PermCheck doesn't read, such as the
+policy of a DynamoDB table, or the trust policy of a role outside the plan,
+gets the `cross_account` reason too:
 
 ```
 notice: arn:aws:iam::444455556666:role/deploy is outside the account of "task", and its resource policy isn't in the plan; needs of "task" on it depend on that policy
@@ -1141,8 +1168,6 @@ them. It counts each as allowing, so a missing verdict is still provable:
 - A VPC endpoint policy limits the requests that go through the endpoint
   ([endpoint policies](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html)).
   The plan doesn't show which path a request takes.
-- A role's trust policy must allow `sts:AssumeRole`. In one account, PermCheck
-  checks an `sts:AssumeRole` need against the identity policies alone.
 
 The `json` report of a run that checks a mapped need lists these kinds in
 `not_evaluated`.
@@ -1219,8 +1244,8 @@ run checks a mapped need:
   `false` for a user outside the plan.
 - `plan_resources_skipped`: `true` when the run had no `--policy-*` source.
 - `not_evaluated`: the kinds of policy that PermCheck counts as allowing
-  without reading them, `scp`, `rcp`, `session_policy`,
-  `vpc_endpoint_policy` and `role_trust_policy`.
+  without reading them, `scp`, `rcp`, `session_policy` and
+  `vpc_endpoint_policy`.
 
 Each entry of `sources` has these fields:
 

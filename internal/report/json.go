@@ -76,12 +76,10 @@ type JSONSkipped struct {
 //     (https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html).
 //     The plan doesn't show which path a request takes, and the check
 //     doesn't read the policy of aws_vpc_endpoint.
-//   - "role_trust_policy": a role's trust policy "must explicitly allow
-//     access for principals"
-//     (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html).
-//     The check doesn't read assume_role_policy, so in one account it checks
-//     a need for sts:AssumeRole against the identity side alone.
-var notEvaluated = []string{"scp", "rcp", "session_policy", "vpc_endpoint_policy", "role_trust_policy"}
+//
+// A role's trust policy left the list when the check started to read
+// assume_role_policy (#220).
+var notEvaluated = []string{"scp", "rcp", "session_policy", "vpc_endpoint_policy"}
 
 // JSONPrincipalSources is a mapped principal and the policy sources that may
 // apply to its checked needs.

@@ -205,7 +205,7 @@ func TestPolicySources_PolicyARN(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			changes := parseRaw(t, attachmentPlan(c.arnAfter, c.arnExpr, c.unknown, c.others))
 			var got []string
-			for _, s := range PolicySources(changes, c.data) {
+			for _, s := range principalSources(PolicySources(changes, c.data)) {
 				if s.Address != "aws_iam_role_policy_attachment.a" || s.Path != "policy_arn" || s.Unread {
 					t.Errorf("source = %+v, want a read source at policy_arn of the attachment", s)
 				}
@@ -238,7 +238,7 @@ func TestPolicySources_PolicyARNCount(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			changes := parseRaw(t, attachmentPlan("", c.expr, `"policy_arn": true`, policies))
 			var got []string
-			for _, s := range PolicySources(changes, nil) {
+			for _, s := range principalSources(PolicySources(changes, nil)) {
 				got = append(got, describe(s))
 			}
 			if strings.Join(got, "\n") != strings.Join(c.want, "\n") {
@@ -267,7 +267,7 @@ func TestPolicySources_PolicyAttachmentRoles(t *testing.T) {
 				"policy_arn": {"references": ["aws_iam_policy.p.arn", "aws_iam_policy.p"]}}}
 		]}}
 	}`)
-	sources := PolicySources(changes, nil)
+	sources := principalSources(PolicySources(changes, nil))
 	if len(sources) != 2 {
 		t.Fatalf("sources = %+v, want one for roles and one for users", sources)
 	}
@@ -326,7 +326,7 @@ func TestPolicySources_ManagedPolicyARNs(t *testing.T) {
 			changes := parseRaw(t, plan(c.after, c.unknown))
 			role := changeAt(t, changes, "aws_iam_role.task", "create")
 			var got []string
-			for _, s := range PolicySources(changes, nil) {
+			for _, s := range principalSources(PolicySources(changes, nil)) {
 				if s.Link.Match(role) != LinkYes || s.Kind != KindIdentity {
 					t.Errorf("source %+v does not attach to the role", s)
 				}

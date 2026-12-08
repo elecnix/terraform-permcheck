@@ -213,7 +213,7 @@ func TestReport_JSONNotEvaluated(t *testing.T) {
 		if err := json.Unmarshal(raw, &got); err != nil {
 			t.Fatal(err)
 		}
-		want := []string{"scp", "rcp", "session_policy", "vpc_endpoint_policy", "role_trust_policy"}
+		want := []string{"scp", "rcp", "session_policy", "vpc_endpoint_policy"}
 		if fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("not_evaluated = %v, want %v", got, want)
 		}
