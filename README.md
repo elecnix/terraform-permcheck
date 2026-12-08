@@ -342,6 +342,11 @@ rather than only the action name:
   secret's configured `name` (or a literal ARN `secret_id`).
 - `aws_secretsmanager_secret` derives its own ARN from its `name`.
 - `aws_sqs_queue` derives its own ARN from its `name`.
+- `aws_iam_role` derives its own ARN, `role/<path><name>`, from its `name`
+  and `path`. With no known `path`, the role can sit at the root or under any
+  path. IAM authorizes `iam:RemoveRoleFromInstanceProfile`, which a role
+  delete calls for each instance profile, on the instance profile, so the
+  action name alone decides that one.
 - `aws_cloudwatch_log_group` derives its own ARN from its `name`, in both the
   `log-group:<name>` and `log-group:<name>:*` forms that policies grant.
 - `aws_cloudwatch_log_stream` derives its group's ARN from `log_group_name`
