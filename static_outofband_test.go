@@ -18,9 +18,11 @@ resource "aws_iam_role" "ci" {
 }
 `
 
-// roleReadsPolicy grants every SQS action plus the IAM reads and updates the
-// static run requires for a role it finds, so the only gap left is the create.
-const roleReadsPolicy = `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["sqs:*","iam:GetRole","iam:ListRolePolicies","iam:ListAttachedRolePolicies"],"Resource":"*"}]}`
+// roleReadsPolicy grants every SQS action plus the IAM reads, updates and
+// deletes the static run requires for a role it finds, so the only gap left
+// is the create. The declaration covers the create alone, so a delete action
+// it lacked would stay a gap.
+const roleReadsPolicy = `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["sqs:*","iam:GetRole","iam:ListRolePolicies","iam:ListAttachedRolePolicies","iam:DeleteRole","iam:ListInstanceProfilesForRole","iam:DetachRolePolicy","iam:DeleteRolePolicy"],"Resource":"*"}]}`
 
 // grantRoleReads replaces the fixture policy with one that grants the role's
 // non-create calls, modelling a principal that holds the reads but not the

@@ -203,3 +203,80 @@ func TestStaticChanges_SkipsDataBlocks(t *testing.T) {
 		t.Errorf("changes = %v, checked = %d; want only the bucket", got, checked)
 	}
 }
+
+// schemaResolver resolves terraform resource types to fixed schemas, gates
+// included.
+type schemaResolver map[string]*iam.Schema
+
+func (r schemaResolver) Resolve(t string) (*iam.Schema, error) {
+	s, ok := r[t]
+	if !ok {
+		return nil, errors.New("unknown type " + t)
+	}
+	return s, nil
+}
+
+// TestStaticChanges_ChecksAnOperationCreateReachesOnlyOnAnotherPath verifies
+// that an operation whose actions create also lists, but on a gated or
+// best-effort path, is still checked. The create of an aws_iam_role reaches
+// iam:DeleteRole and iam:ListInstanceProfilesForRole only in the cleanup of
+// a failed inline policy, which the default filter drops as optional. The
+// delete reaches both on every path, so skipping it hides the actions a role
+// delete needs (#240).
+func TestStaticChanges_ChecksAnOperationCreateReachesOnlyOnAnotherPath(t *testing.T) {
+	cleanup := iam.Gate{Attribute: "inline_policy", ValueGuarded: true, BestEffort: true}
+	cases := []struct {
+		name   string
+		create []iam.Requirement
+		want   string
+	}{
+		{
+			name: "best-effort gated path",
+			create: []iam.Requirement{
+				{Action: "iam:CreateRole"},
+				{Action: "iam:DeleteRole", Gate: cleanup},
+				{Action: "iam:ListInstanceProfilesForRole", Gate: cleanup},
+			},
+			want: "aws_iam_role.create,aws_iam_role.delete",
+		},
+		{
+			name: "gated path",
+			create: []iam.Requirement{
+				{Action: "iam:CreateRole"},
+				{Action: "iam:DeleteRole", Gate: iam.Gate{Attribute: "inline_policy"}},
+				{Action: "iam:ListInstanceProfilesForRole"},
+			},
+			want: "aws_iam_role.create,aws_iam_role.delete",
+		},
+		{
+			name: "best-effort path",
+			create: []iam.Requirement{
+				{Action: "iam:CreateRole"},
+				{Action: "iam:DeleteRole", Gate: iam.Gate{BestEffort: true}},
+				{Action: "iam:ListInstanceProfilesForRole"},
+			},
+			want: "aws_iam_role.create,aws_iam_role.delete",
+		},
+		{
+			name: "same paths",
+			create: []iam.Requirement{
+				{Action: "iam:CreateRole"},
+				{Action: "iam:DeleteRole"},
+				{Action: "iam:ListInstanceProfilesForRole"},
+			},
+			want: "aws_iam_role.create",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resolver := schemaResolver{"aws_iam_role": {TypeName: "aws_iam_role", Ops: map[string][]iam.Requirement{
+				"create": tc.create,
+				"delete": iam.Unconditional("iam:DeleteRole", "iam:ListInstanceProfilesForRole"),
+			}}}
+			changes, _, _, _ := staticChanges([]hcl.ResourceBlock{{Type: "aws_iam_role", Name: "r"}}, resolver)
+			if got := strings.Join(staticOpChanges(changes), ","); got != tc.want {
+				t.Errorf("changes = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}

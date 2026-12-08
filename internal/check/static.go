@@ -93,15 +93,20 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 
 // staticOpsFor picks the mutation operations a schema makes worth checking.
 // "create" is always worth it when the schema defines it. Another operation is
-// worth it only when it carries at least one action the create set does not:
-// the validator falls back to create when an operation is absent, and an
-// operation whose actions the create check already reports would repeat that
-// result. Read and list are not mutation operations and are never checked.
+// worth it only when it carries at least one requirement the create set does
+// not: the validator falls back to create when an operation is absent, and an
+// operation whose requirements the create check already reports would repeat
+// that result. A requirement is an action and the gate of its path, so an
+// action that create reaches only on a gated or best-effort path does not
+// cover the same action on another path. The create of an aws_iam_role
+// reaches iam:DeleteRole only in a best-effort cleanup, while its delete
+// always calls it. Read and list are not mutation operations and are never
+// checked.
 func staticOpsFor(schema *iam.Schema) []string {
 	createReqs, _ := schema.Requirements("create")
-	create := make(map[string]bool, len(createReqs))
+	create := make(map[iam.Requirement]bool, len(createReqs))
 	for _, r := range createReqs {
-		create[r.Action] = true
+		create[r] = true
 	}
 
 	var ops []string
@@ -113,7 +118,7 @@ func staticOpsFor(schema *iam.Schema) []string {
 		if op != "create" {
 			distinct := false
 			for _, r := range reqs {
-				if !create[r.Action] {
+				if !create[r] {
 					distinct = true
 					break
 				}
