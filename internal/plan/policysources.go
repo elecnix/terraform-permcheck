@@ -434,6 +434,12 @@ var sourceSpecs = map[string][]sourceSpec{
 		// its text as an attached managed policy does (see
 		// resolvePolicyARN).
 		{kind: KindBoundary, texts: managedPolicy("permissions_boundary", "permissions_boundary"), link: selfLink},
+		// The trust policy is the role's resource policy, for the session
+		// actions of sts. Like a KMS key policy, it must allow the caller or
+		// the caller's account before an identity policy has any effect
+		// (see principal's requiredResourcePolicy). Every role has one, so
+		// the attribute is always a source.
+		{kind: KindResource, service: "sts", texts: attributeText("assume_role_policy"), link: selfLink},
 	},
 	"aws_iam_role_policy_attachment": {{kind: KindIdentity, managed: true, texts: managedPolicy("policy_arn", "policy_arn"), link: attributeLink("role", "aws_iam_role")}},
 	// An aws_iam_role_policy_attachments_exclusive attaches each ARN of its

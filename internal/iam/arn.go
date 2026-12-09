@@ -184,6 +184,7 @@ var ownARNPatterns = map[string]ownARN{
 	"aws_sns_topic":             {derive: snsTopicARNPatterns},
 	"aws_ecr_repository":        {derive: attributePatterns("name", ecrRepositoryARNPatterns), value: ecrRepositoryARNPatterns},
 	"aws_kms_key":               {derive: attributePatterns("key_id", kmsKeyARNPatterns), value: kmsKeyARNPatterns},
+	"aws_iam_role":              {derive: roleARNPatterns},
 }
 
 // ResourceARNPatterns returns the ARN patterns of a planned resource that a

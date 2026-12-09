@@ -37,7 +37,7 @@ func TestPolicySources_RoleAttributes(t *testing.T) {
 			 "expressions": {"name": {}, "managed_policy_arns": {}, "permissions_boundary": {"references": ["var.boundary"]}}}
 		]}}
 	}`)
-	sources := PolicySources(changes, nil)
+	sources := principalSources(PolicySources(changes, nil))
 	if len(sources) != 2 {
 		t.Fatalf("got %d sources, want 2: %+v", len(sources), sources)
 	}
@@ -75,7 +75,7 @@ func TestPolicySources_PolicyAttachmentLists(t *testing.T) {
 				"after_unknown": {"id": true}}}
 		]
 	}`)
-	sources := PolicySources(changes, nil)
+	sources := principalSources(PolicySources(changes, nil))
 	var got []string
 	for _, s := range sources {
 		got = append(got, s.Address+" "+s.Link.Type)
@@ -110,7 +110,7 @@ func TestPolicySources_UnconfiguredResourcePolicy(t *testing.T) {
 			 "expressions": {"name": {"constant_value": "app-events"}}}
 		]}}
 	}`)
-	if sources := PolicySources(changes, nil); len(sources) != 0 {
+	if sources := principalSources(PolicySources(changes, nil)); len(sources) != 0 {
 		t.Errorf("sources = %+v, want none", sources)
 	}
 }
@@ -167,7 +167,7 @@ func TestPolicySources_RoleBoundary(t *testing.T) {
 	data := []DataSource{{Address: "data.aws_iam_policy.read_only", Type: "aws_iam_policy",
 		Values: map[string]string{"arn": "arn:aws:iam::aws:policy/ReadOnlyAccess", "policy": "{}"}}}
 	var got []string
-	for _, s := range PolicySources(changes, data) {
+	for _, s := range principalSources(PolicySources(changes, data)) {
 		got = append(got, strings.Join([]string{s.Address, s.Path, string(s.Kind), s.Policy, s.PolicyARN,
 			fmt.Sprintf("unknown=%v outside=%v unread=%v text=%v", s.Unknown, s.OutsidePlan, s.Unread, s.Text != "")}, " "))
 	}

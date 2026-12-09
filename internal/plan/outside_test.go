@@ -90,7 +90,7 @@ func TestPolicySources_ExclusiveAttachments(t *testing.T) {
 		 "change": {"actions": ["create"], "after": {"role_name": "ops-admin", "policy_arns": []}, "after_unknown": {}}}
 	]}`)
 	var got []string
-	for _, s := range PolicySources(changes, nil) {
+	for _, s := range principalSources(PolicySources(changes, nil)) {
 		got = append(got, strings.Join([]string{s.Address, s.Path, s.Policy, s.PolicyARN, boolWord(s.Unknown, "unknown"), boolWord(s.OutsidePlan, "outside"), boolWord(s.Managed, "managed")}, " "))
 	}
 	want := []string{
@@ -113,7 +113,7 @@ func TestPolicySources_InlinePolicyName(t *testing.T) {
 		 "change": {"actions": ["create"], "after": {"role": "app-task", "name": "role-policy", "policy": "{}"}, "after_unknown": {}}}
 	]}`)
 	var got []string
-	for _, s := range PolicySources(changes, nil) {
+	for _, s := range principalSources(PolicySources(changes, nil)) {
 		got = append(got, s.Address+" "+s.PolicyName+" "+boolWord(s.Managed, "managed"))
 	}
 	want := "aws_iam_role.task block-policy ; aws_iam_role_policy.p role-policy "

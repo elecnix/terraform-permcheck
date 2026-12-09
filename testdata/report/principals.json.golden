@@ -109,8 +109,7 @@
     "scp",
     "rcp",
     "session_policy",
-    "vpc_endpoint_policy",
-    "role_trust_policy"
+    "vpc_endpoint_policy"
   ]
 }
 --- stderr ---
