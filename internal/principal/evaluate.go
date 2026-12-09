@@ -416,8 +416,13 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 // policy: "IAM role trust policies and KMS key policies are exceptions to
 // this logic, because they must explicitly allow access for principals"
 // (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html).
-// A trust policy statement for the caller grants by itself, and a statement
-// for the caller's account "delegates authority to the account", whose
+// In the role's own account, a trust policy statement for the caller grants
+// by itself: "When a resource-based policy grants access to a principal in
+// the same account, no additional identity-based policy is required"
+// (https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html).
+// For a role in another account, crossAccount moves the trust policy to the
+// resource side, so the identity policies must allow the action too. A
+// statement for the caller's account "delegates authority to the account", whose
 // identity policies then decide
 // (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html).
 // The session actions are those a trust policy allows beside sts:AssumeRole
