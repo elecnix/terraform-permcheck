@@ -1058,7 +1058,9 @@ Every role has a trust policy. When the need's ARN matches no role of the
 plan, or terraform computes the trust policy at apply time, the trust policy
 is unknown, as a key policy outside the plan is. PermCheck then counts the
 need as covered by default, and reports it unverified with the reason
-`policy_unknown` under `--strict-resources`. A need on `"*"`, such as
+`policy_unknown` under `--strict-resources`. A role outside the plan in
+another account gets the reason `cross_account` instead, as the next section
+says. A need on `"*"`, such as
 `sts:GetCallerIdentity`, acts on no role, so the identity policies decide it.
 
 ###### Needs on a resource in another account

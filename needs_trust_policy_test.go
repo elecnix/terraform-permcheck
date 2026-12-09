@@ -128,5 +128,11 @@ func TestTrust_CrossAccount(t *testing.T) {
 		config:     serviceConfig(t, kmsNeed("Tag", "sts:TagSession", target)),
 		want:       []string{"Tag sts:TagSession"},
 		wantStrict: []string{"Tag sts:TagSession"},
+	}, {
+		// A role outside the plan in another account has a trust policy the
+		// plan doesn't show: the reason is cross_account, not policy_unknown.
+		name:       "a role outside the plan",
+		config:     serviceConfig(t, kmsNeed("Outside", "sts:AssumeRole", "arn:aws:iam::210987654321:role/outside-ops")),
+		wantStrict: []string{"Outside sts:AssumeRole unverified cross_account"},
 	}})
 }
