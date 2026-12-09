@@ -1042,7 +1042,12 @@ the actions that start a session of the role: `sts:AssumeRole`,
 `sts:TagSession`, `sts:SetSourceIdentity` and `sts:SetContext`. It covers such
 a need on a role when the trust policy allows the caller itself, or when it
 allows the caller's account and an identity policy allows the action too. A
-statement for the account, as `arn:aws:iam::123456789012:root` or
+statement for the caller itself needs no identity grant in the role's own
+account, because "When a resource-based policy grants access to a principal
+in the same account, no additional identity-based policy is required"
+([AssumeRole](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)).
+For a role in another account, the identity policies must allow the action
+too, as for any need there. A statement for the account, as `arn:aws:iam::123456789012:root` or
 `123456789012`, "delegates authority to the account"
 ([Principal element](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)).
 A trust policy that allows only a service, such as

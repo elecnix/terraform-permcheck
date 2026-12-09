@@ -112,3 +112,21 @@ func TestTrust_CreatedTarget(t *testing.T) {
 		config: serviceConfig(t, kmsNeed("Assume", "sts:AssumeRole", trustTarget)),
 	}})
 }
+
+// A statement for the task role's ARN in the trust policy of a role in
+// another account grants only the resource side. The identity policies must
+// allow the action too, as AWS evaluates a cross-account request in both
+// accounts (see crossAccount).
+func TestTrust_CrossAccount(t *testing.T) {
+	target := "arn:aws:iam::210987654321:role/app-target"
+	trustCases(t, "testdata/principals/trust_cross_account.json", []resourcePolicyCase{{
+		name:   "trusted and granted",
+		config: serviceConfig(t, kmsNeed("Assume", "sts:AssumeRole", target)),
+	}, {
+		// The identity policy allows sts:AssumeRole only.
+		name:       "trusted, not granted",
+		config:     serviceConfig(t, kmsNeed("Tag", "sts:TagSession", target)),
+		want:       []string{"Tag sts:TagSession"},
+		wantStrict: []string{"Tag sts:TagSession"},
+	}})
+}
