@@ -1,0 +1,5 @@
+--- stdout ---
+::warning title=Missing IAM permission::sqs:CreateQueue needed by: aws_sqs_queue.q (create)
+
+1 resource change checked, 1 distinct missing permission found.
+--- stderr ---

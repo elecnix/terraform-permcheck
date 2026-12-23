@@ -261,6 +261,10 @@ type Result struct {
 	// call that reaches them. Each carries the reason, and none of them
 	// needs a permission to create.
 	Skipped []Skipped
+	// EphemeralNotVisible reports that the run is a plan-mode run, whose plan
+	// JSON lists no ephemeral resource, so it checked no ephemeral block.
+	// Static HCL mode checks them.
+	EphemeralNotVisible bool
 }
 
 // Skipped is a resource block that no module call creates.
@@ -367,7 +371,7 @@ func Run(in Input, loadPolicy func() ([]byte, error), opts Options) (Result, err
 		return Result{}, fmt.Errorf("one of --policy-file, --policy-from-plan-output, or --policy-from-state-output is required")
 	}
 
-	res := Result{Label: in.label(), Needs: len(selected), UnresolvedAllowed: opts.AllowUnresolvedTypes}
+	res := Result{Label: in.label(), Needs: len(selected), UnresolvedAllowed: opts.AllowUnresolvedTypes, EphemeralNotVisible: !in.static}
 	if in.empty() && len(selected) == 0 {
 		return res, nil
 	}

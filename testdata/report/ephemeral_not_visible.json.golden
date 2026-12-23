@@ -1,0 +1,16 @@
+--- stdout ---
+{
+  "status": "gaps_found",
+  "checked": 1,
+  "label": "resource changes",
+  "missing": [
+    {
+      "resource_type": "aws_sqs_queue",
+      "resource_name": "q",
+      "change": "create",
+      "missing_action": "sqs:CreateQueue",
+      "class": "[required]"
+    }
+  ]
+}
+--- stderr ---

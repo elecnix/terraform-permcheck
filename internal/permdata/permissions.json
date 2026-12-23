@@ -43535,6 +43535,85 @@
           {"action":"workspaces:DescribeWorkspaces","attribute":"directory_id"}
         ]
       }
+    },
+    "ephemeral.aws_bedrockruntime_apply_guardrail": {
+      "providers": ["6"],
+      "ops": {
+        "open": [
+          {"action":"bedrock:ApplyGuardrail"}
+        ]
+      }
+    },
+    "ephemeral.aws_cognito_identity_openid_token_for_developer_identity": {
+      "ops": {
+        "open": [
+          {"action":"cognito-identity:GetOpenIdTokenForDeveloperIdentity"}
+        ]
+      }
+    },
+    "ephemeral.aws_ecr_authorization_token": {
+      "providers": ["6"],
+      "ops": {
+        "open": [
+          {"action":"ecr:GetAuthorizationToken"}
+        ]
+      }
+    },
+    "ephemeral.aws_ecrpublic_authorization_token": {
+      "providers": ["6"],
+      "ops": {
+        "open": [
+          {"action":"ecr-public:GetAuthorizationToken"}
+        ]
+      }
+    },
+    "ephemeral.aws_eks_cluster_auth": {
+      "ops": {
+        "open": []
+      }
+    },
+    "ephemeral.aws_kms_secrets": {
+      "ops": {
+        "open": [
+          {"action":"kms:Decrypt"}
+        ]
+      }
+    },
+    "ephemeral.aws_lambda_invocation": {
+      "ops": {
+        "open": [
+          {"action":"lambda:InvokeFunction"}
+        ]
+      }
+    },
+    "ephemeral.aws_secretsmanager_random_password": {
+      "ops": {
+        "open": [
+          {"action":"secretsmanager:GetRandomPassword"}
+        ]
+      }
+    },
+    "ephemeral.aws_secretsmanager_secret_version": {
+      "ops": {
+        "open": [
+          {"action":"secretsmanager:GetSecretValue"}
+        ]
+      }
+    },
+    "ephemeral.aws_ssm_parameter": {
+      "ops": {
+        "open": [
+          {"action":"ssm:GetParameter"}
+        ]
+      }
+    },
+    "ephemeral.aws_sts_web_identity_token": {
+      "providers": ["6"],
+      "ops": {
+        "open": [
+          {"action":"sts:GetWebIdentityToken"}
+        ]
+      }
     }
   }
 }

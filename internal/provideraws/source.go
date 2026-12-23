@@ -165,8 +165,8 @@ func runGit(dir string, buf *bytes.Buffer, args ...string) error {
 	return cmd.Run()
 }
 
-// parseAll discovers all AWS resource and data source Go files and extracts
-// permissions.
+// parseAll discovers all AWS resource, data source and ephemeral resource Go
+// files and extracts permissions.
 func (p *SourceProvider) parseAll() error {
 	resources, err := parseResources(p.repoPath)
 	if err != nil {
@@ -177,10 +177,26 @@ func (p *SourceProvider) parseAll() error {
 		// parser reads, such as aws_simpledb_domain on the v1 SDK, is left
 		// to the next provider in the chain rather than reported as needing
 		// nothing.
-		if !r.data && r.framework && len(r.pkg.actionsFor(r.funcs)) == 0 {
+		if !r.data && !r.ephemeral && r.framework && len(r.pkg.actionsFor(r.funcs)) == 0 {
 			continue
 		}
 		schema := r.schema()
+		if r.ephemeral {
+			if _, corrected := ephemeralCorrectionFor(r.tfType); corrected {
+				// The open is known and needs no IAM action: record it with
+				// an empty open list.
+				schema.Ops = map[string][]iam.Requirement{"open": nil}
+				schema.Incomplete = nil
+			} else if boundFuncs(r.funcs)["open"] == "" || schema.Incomplete["open"] {
+				// An ephemeral resource whose Open binds no method, or whose
+				// Open uses an SDK client yet reaches no call the parser
+				// reads, is left out of the table rather than recorded as
+				// needing nothing. No schema source fills an ephemeral type,
+				// so a type the table lacks is reported as unresolved instead
+				// of passing in silence.
+				continue
+			}
+		}
 		if r.data {
 			if _, corrected := dataSourceCorrectionFor(r.tfType); corrected {
 				// The read is known and needs no IAM action: record it with an
@@ -240,24 +256,29 @@ func parseResources(repoPath string) ([]resourceFile, error) {
 	return resources, nil
 }
 
-// resourceFile is one resource or data source found in a service package,
-// with what pass 2 needs to build its schema.
+// resourceFile is one resource, data source or ephemeral resource found in a
+// service package, with what pass 2 needs to build its schema.
 type resourceFile struct {
 	pkg       *Package
 	tfType    string
 	funcs     map[string][]string // operation → bound functions
 	tagged    bool                // the file carries a @Tags annotation
 	tags      tagEntries          // the functions that tag it, when tagged
-	framework bool                // a @FrameworkResource or @FrameworkDataSource, whose operations are methods
+	framework bool                // a @FrameworkResource, @FrameworkDataSource or @EphemeralResource, whose operations are methods
 	data      bool                // a data source, whose only operation is read
+	ephemeral bool                // an ephemeral resource, whose operations are open, renew and close
 }
 
-// key is the table key of the type: the terraform type for a resource, and
-// the type with a "data." prefix for a data source, so a data source key can
-// never collide with a resource type of the same name.
+// key is the table key of the type: the terraform type for a resource, the
+// type with a "data." prefix for a data source, and the type with an
+// "ephemeral." prefix for an ephemeral resource, so keys of the three kinds
+// never collide when two share a type name.
 func (r resourceFile) key() string {
-	if r.data {
+	switch {
+	case r.data:
 		return "data." + r.tfType
+	case r.ephemeral:
+		return "ephemeral." + r.tfType
 	}
 	return r.tfType
 }
@@ -326,6 +347,21 @@ func indexService(svcDir, serviceName string) (*Package, []resourceFile) {
 					funcs:     pkg.frameworkDataSourceFuncs(typeName),
 					framework: true,
 					data:      true,
+				})
+			}
+			continue
+		}
+		// An ephemeral resource is a Terraform Plugin Framework type: Open,
+		// Renew and Close are methods of the type its annotated constructor
+		// builds.
+		if tfType := frameworkEphemeralType(string(src)); tfType != "" {
+			if typeName := frameworkEphemeralStruct(parsed[name]); typeName != "" {
+				found = append(found, resourceFile{
+					pkg:       pkg,
+					tfType:    tfType,
+					funcs:     pkg.frameworkEphemeralFuncs(typeName),
+					framework: true,
+					ephemeral: true,
 				})
 			}
 			continue
@@ -414,6 +450,18 @@ func (r resourceFile) schema() *iam.Schema {
 		return schema
 	}
 
+	// An ephemeral resource opens and does no transparent tagging either: the
+	// @Tags annotation and the resource corrections and gates describe
+	// resource types only. Its open operation is always present, so an open
+	// that needs no permission is an empty list rather than an unknown
+	// operation.
+	if r.ephemeral {
+		if _, ok := schema.Ops["open"]; !ok {
+			schema.Ops["open"] = nil
+		}
+		return schema
+	}
+
 	// If the resource opts into transparent tagging (@Tags annotation), the
 	// provider makes additional SDK tagging calls when `tags` is set — calls
 	// that don't appear in the resource's own CRUD functions. Add them as
@@ -495,6 +543,44 @@ func dataSourceCorrectionFor(tfType string) (dataSourceCorrection, bool) {
 		}
 	}
 	return dataSourceCorrection{}, false
+}
+
+// ephemeralCorrection names an ephemeral resource whose Open reaches a call
+// the parser cannot see, so the parser marks its open incomplete and would
+// leave the type out of the table, although the open is known to need no IAM
+// action. It records that ephemeral resource with an empty open list.
+type ephemeralCorrection struct {
+	tfType string
+	// provider names the file and function of terraform-provider-aws that
+	// makes the call, and why the call needs no IAM action.
+	provider string
+}
+
+// ephemeralCorrections is the list of hand-written ephemeral resource
+// corrections.
+var ephemeralCorrections = []ephemeralCorrection{
+	// internal/service/eks/cluster_auth_ephemeral.go, Open, calls
+	// generator.GetWithSTS, which in internal/service/eks/token.go
+	// (GetWithSTS) builds the token with
+	// sts.NewPresignClient(...).PresignGetCallerIdentity, the same call the
+	// data source of the same name makes. That signs a request locally and
+	// sends nothing to AWS; the signed request is the STS GetCallerIdentity
+	// action, which AWS documents as requiring no permissions
+	// (https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html).
+	// The open makes no AWS call that needs an IAM action, so the ephemeral
+	// resource is recorded with an empty open list rather than left out.
+	{tfType: "aws_eks_cluster_auth", provider: "internal/service/eks/cluster_auth_ephemeral.go Open, internal/service/eks/token.go GetWithSTS"},
+}
+
+// ephemeralCorrectionFor returns the correction for the ephemeral resource
+// tfType, if one is listed.
+func ephemeralCorrectionFor(tfType string) (ephemeralCorrection, bool) {
+	for _, c := range ephemeralCorrections {
+		if c.tfType == tfType {
+			return c, true
+		}
+	}
+	return ephemeralCorrection{}, false
 }
 
 // schemaCorrection records an action that the parser includes unconditionally
@@ -799,16 +885,18 @@ func resourceNameFromFile(f *ast.File) string {
 // nothing in AWS means the parser missed the call that does, so the result
 // must not be taken as the full permission set. An operation bound to a no-op
 // such as schema.NoopContext, or to a function that never touches a client,
-// is not incomplete.
+// is not incomplete. An ephemeral resource's open, renew and close are
+// lifecycle calls that only read or fetch, so a read call is complete for
+// them.
 func incompleteOperations(actions map[string][]iam.Requirement, bound map[string]string, usesClient func(string) bool) map[string]bool {
 	var out map[string]bool
-	for _, op := range []string{"create", "read", "delete"} {
+	for _, op := range []string{"create", "read", "delete", "open", "renew", "close"} {
 		fn, ok := bound[op]
 		if !ok || fn == "" || !usesClient(fn) {
 			continue
 		}
 		complete := len(actions[op]) > 0
-		if complete && op != "read" {
+		if complete && (op == "create" || op == "delete") {
 			complete = false
 			for _, r := range actions[op] {
 				if !isReadOnlyAction(r.Action) {

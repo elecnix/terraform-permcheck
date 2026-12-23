@@ -121,6 +121,18 @@ func (r *Report) skippedText() string {
 	return b.String()
 }
 
+// ephemeralText is the notice a plan-mode text report ends with: terraform's
+// plan JSON lists no ephemeral resource, in resource_changes or in the
+// configuration section, so a plan-mode check cannot see an ephemeral block.
+// Static HCL mode checks one. It is empty in every other run.
+func (r *Report) ephemeralText() string {
+	if !r.ephemeralHidden {
+		return ""
+	}
+	return "Note: ephemeral resources are not visible to plan mode; terraform's plan JSON lists none. " +
+		"Run static HCL mode (--terraform-root without --plan-file) to check them.\n"
+}
+
 // outOfBandText renders the create findings a config out_of_band declaration
 // covered, one entry each, with the declaration's reason. It is empty when no
 // finding matched.

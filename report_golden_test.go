@@ -292,6 +292,17 @@ func goldenCases() []goldenCase {
 			},
 		},
 		{
+			// A plan-mode run: terraform's plan JSON lists no ephemeral
+			// resource, so the text report says plan mode cannot see one and
+			// that static HCL mode checks them.
+			name: "ephemeral_not_visible",
+			res: check.Result{
+				Missing: []iam.MissingAction{{ResourceType: "aws_sqs_queue", ResourceName: "q", Change: "create", Action: "sqs:CreateQueue", Class: iam.ClassManagement}},
+				Checked: 1, Label: planLabel,
+				EphemeralNotVisible: true,
+			},
+		},
+		{
 			// More warning lines than GitHub shows in a step: the report
 			// says so with a ::notice after the summary line.
 			name: "over_cap",

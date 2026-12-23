@@ -207,10 +207,11 @@ func Validate(changes []*plan.ResourceChange, doc *policy.Document, resolver Res
 			reqs = operationRequirements(schema, rc.Change)
 		}
 		paths := append(withTargets(reqs, actionTargets(rc, set), resourceConditions(rc), resourceEveryResource(rc)), impliedRequirements(rc, set)...)
-		// A data source exists to make the calls its read makes, so on it an
+		// A data source exists to make the calls its read makes, and an
+		// ephemeral resource to make the calls its open makes, so on either an
 		// action the rules class as data-plane or optional is the work, as on
 		// a dedicated resource (see isDedicated).
-		dedicated := isDedicated(schema) || isDataSourceRead(rc)
+		dedicated := isDedicated(schema) || isOwnWork(rc)
 		missing = append(missing, checkChange(rc, paths, doc, dedicated, inPlan, filter)...)
 	}
 
@@ -225,7 +226,14 @@ func Validate(changes []*plan.ResourceChange, doc *policy.Document, resolver Res
 // where the schema records what the import function itself calls. A schema
 // that describes neither needs none: an import never runs the create calls,
 // so create is not a fallback for it.
+//
+// An ephemeral resource's open needs its open requirements and never the
+// create actions: terraform opens it, it creates nothing.
 func operationRequirements(schema *Schema, op string) []Requirement {
+	if op == plan.Open {
+		reqs, _ := schema.Requirements("open")
+		return reqs
+	}
 	if op == plan.Import {
 		read, hasRead := schema.Requirements("read")
 		imp, hasImport := schema.Requirements("import")
@@ -425,8 +433,15 @@ func conditionMet(attr string, valueGuarded bool, rc *plan.ResourceChange) bool 
 	return rc.Attributes[top]
 }
 
-// isDataSourceRead reports whether rc is the read of a data source, whose
-// finding is checked on the calls the read makes.
-func isDataSourceRead(rc *plan.ResourceChange) bool {
-	return rc.Change == plan.Read && strings.HasPrefix(rc.Type, "data.")
+// isOwnWork reports whether rc is the read of a data source or the open of an
+// ephemeral resource, whose finding is checked on the calls it makes on the
+// type's own behalf.
+func isOwnWork(rc *plan.ResourceChange) bool {
+	switch {
+	case rc.Change == plan.Read && strings.HasPrefix(rc.Type, "data."):
+		return true
+	case rc.Change == plan.Open && strings.HasPrefix(rc.Type, "ephemeral."):
+		return true
+	}
+	return false
 }
