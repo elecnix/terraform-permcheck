@@ -449,11 +449,14 @@ func TestUser_OutsideThePlan(t *testing.T) {
 	}
 
 	cfg := outsideNeeds(t, `{"name": "ci", "type": "user"}`)
+	boundaryLine := `notice: user ci is outside the plan, so the plan doesn't show whether it has a permissions boundary; needs of "ops" may be limited by it; a "boundary_arn" on its entry gives PermCheck the text of the boundary`
 	assertVerdicts(t, "notices", userNotices(t, writePlan(t, ciPolicy), cfg), []string{
 		`notice: user ci is outside the plan, and other stacks may attach inline and managed policies to it or add it to groups; needs of "ops" may be granted by them; an aws_iam_user_policies_exclusive and an aws_iam_user_policy_attachments_exclusive for the user make the plan list every policy of that kind`,
+		boundaryLine,
 	})
 	assertVerdicts(t, "notices with exclusives", userNotices(t, writePlan(t, exclusives...), cfg), []string{
 		`notice: user ci is outside the plan, and other stacks may add it to groups; needs of "ops" may be granted by them`,
+		boundaryLine,
 	})
 	assertVerdicts(t, "sources", userSources(t, "--plan-file", writePlan(t, ciPolicy), "--config", cfg), []string{
 		"aws_iam_user_policy.ci policy identity known yes",
@@ -462,6 +465,7 @@ func TestUser_OutsideThePlan(t *testing.T) {
 	arnCfg := outsideNeeds(t, `{"arn": "arn:aws:iam::123456789012:user/ci"}`)
 	assertVerdicts(t, "arn entry notices with exclusives", userNotices(t, writePlan(t, exclusives...), arnCfg), []string{
 		`notice: user arn:aws:iam::123456789012:user/ci is outside the plan, and other stacks may attach inline and managed policies to it or add it to groups; needs of "ops" may be granted by them; with a "name" entry instead of "arn", an aws_iam_user_policies_exclusive and an aws_iam_user_policy_attachments_exclusive for the user make the plan list every policy of that kind, since the plan doesn't show the account that a name resolves in`,
+		`notice: user arn:aws:iam::123456789012:user/ci is outside the plan, so the plan doesn't show whether it has a permissions boundary; needs of "ops" may be limited by it; a "boundary_arn" on its entry gives PermCheck the text of the boundary`,
 	})
 	assertVerdicts(t, "arn entry sources", userSources(t, "--plan-file", writePlan(t, ciPolicy), "--config", arnCfg), []string{
 		"aws_iam_user_policy.ci policy identity known maybe",

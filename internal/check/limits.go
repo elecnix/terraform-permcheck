@@ -93,6 +93,36 @@ func principalLimits(label string, entry principal.Entry, rcpLimits []principal.
 	return append(limits, rcpLimits...), nil
 }
 
+// outsideBoundary returns the permissions boundary of a role or user outside
+// the plan whose entry gives its ARN. The ARN resolves as the
+// permissions_boundary of a role in the plan does: an aws_iam_policy of the
+// plan or a data "aws_iam_policy" block with the same ARN gives its text,
+// and a policy the plan doesn't hold is an unknown source that may allow
+// every action.
+func outsideBoundary(entry principal.Entry, changes []*plan.ResourceChange, data []plan.DataSource) (plan.PolicySource, error) {
+	arn := entry.BoundaryARN
+	address, text, found := plan.ManagedPolicyText(arn, changes, data)
+	src := plan.PolicySource{
+		Address:   arn,
+		Path:      "boundary_arn",
+		Kind:      plan.KindBoundary,
+		PolicyARN: arn,
+		Link:      plan.PolicyLink{Type: entry.Outside().Type, Outside: true},
+	}
+	switch {
+	case !found:
+		// The plan doesn't hold the managed policy's text.
+		src.Unknown, src.OutsidePlan = true, true
+	case text == "":
+		// The plan holds the policy, and terraform computes its text at
+		// apply time.
+		src.Address, src.Policy, src.Unknown = address, address, true
+	default:
+		src.Address, src.Policy, src.Text = address, address, text
+	}
+	return src, nil
+}
+
 // rcpLimits returns the resource control policy limits of the config's
 // resource_control_policies key, in key order and then file order.
 func rcpLimits(rcps map[string][]string) ([]principal.Limit, error) {

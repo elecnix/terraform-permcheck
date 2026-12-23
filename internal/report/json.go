@@ -135,6 +135,10 @@ type JSONPrincipalSources struct {
 	// it to groups. The check assumes that the plan shows every policy and
 	// group membership of a role or user in the plan.
 	Complete *bool `json:"complete,omitempty"`
+	// BoundaryUnknown is true for a role or user outside the plan whose
+	// entry gives no boundary_arn: the plan doesn't show whether it has a
+	// permissions boundary. The check counts the boundary as allowing.
+	BoundaryUnknown bool `json:"boundary_unknown,omitempty"`
 	// Sources are in plan order, then the inline policies that an exclusive
 	// resource lists and the plan doesn't define, then the groups outside
 	// the plan of a user, then the implicit source of a principal outside
@@ -391,7 +395,7 @@ func (r *Report) json() string {
 	}
 
 	for _, p := range r.principals {
-		item := JSONPrincipalSources{Principal: p.Label, Address: p.Address, Name: p.Name, ARN: p.ARN, Sources: []JSONPolicySource{}}
+		item := JSONPrincipalSources{Principal: p.Label, Address: p.Address, Name: p.Name, ARN: p.ARN, BoundaryUnknown: p.BoundaryUnknown, Sources: []JSONPolicySource{}}
 		if p.Address == "" {
 			complete := p.Complete
 			item.Complete = &complete

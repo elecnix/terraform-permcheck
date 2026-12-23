@@ -311,6 +311,9 @@ type PrincipalSources struct {
 	// Complete is true when the plan shows every policy of the principal
 	// (see principal.Result.Complete).
 	Complete bool
+	// BoundaryUnknown is true for a principal outside the plan whose entry
+	// gives no boundary_arn (see principal.Result.BoundaryUnknown).
+	BoundaryUnknown bool
 	// LimitKinds are the kinds of limit policy the config supplies for the
 	// principal (see principal.Result.LimitKinds).
 	LimitKinds []string
@@ -438,6 +441,13 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 				}
 				outside := entry.Outside()
 				p.Outside = &outside
+				if entry.BoundaryARN != "" {
+					src, err := outsideBoundary(entry, in.changes, in.data)
+					if err != nil {
+						return Result{}, err
+					}
+					p.Boundary = &src
+				}
 			}
 			limits, err := principalLimits(label, entry, rcpLimitsOf, in.changes, in.data)
 			if err != nil {
@@ -450,7 +460,7 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 			}
 			missing = append(missing, pr.Missing...)
 			res.Principals = append(res.Principals, PrincipalSources{Label: label, Address: entry.Address, Name: entry.Name, ARN: entry.ARN,
-				User: entry.User(), Complete: pr.Complete, LimitKinds: limitKinds(limits), Sources: pr.Sources})
+				User: entry.User(), Complete: pr.Complete, BoundaryUnknown: pr.BoundaryUnknown, LimitKinds: limitKinds(limits), Sources: pr.Sources})
 		}
 	}
 

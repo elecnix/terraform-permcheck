@@ -29,8 +29,25 @@ func (r *Report) notices() string {
 				b.WriteString(sourceNotice(p, s) + "\n")
 			}
 		}
+		if p.BoundaryUnknown {
+			b.WriteString(outsideBoundaryNotice(p) + "\n")
+		}
 	}
 	return b.String()
+}
+
+// outsideBoundaryNotice is the notice of a role or user outside the plan
+// whose principals entry gives no boundary_arn: the plan can't show whether
+// it has a permissions boundary, or what that boundary allows.
+func outsideBoundaryNotice(p check.PrincipalSources) string {
+	kind, who := "role", p.Name
+	if p.ARN != "" {
+		who = p.ARN
+	}
+	if p.User {
+		kind = "user"
+	}
+	return fmt.Sprintf("notice: %s %s is outside the plan, so the plan doesn't show whether it has a permissions boundary; needs of %q may be limited by it; a \"boundary_arn\" on its entry gives PermCheck the text of the boundary", kind, who, p.Label)
 }
 
 // sourceNotice says why the text of a policy source of the principal p is

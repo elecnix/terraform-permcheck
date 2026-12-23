@@ -30,6 +30,11 @@ type Principal struct {
 	// Limits are the limit policies the config gives the principal (see
 	// Limit). Every need must also pass each of them.
 	Limits []Limit
+	// Boundary is the permissions boundary of a role or user outside the
+	// plan, from the boundary_arn of its entry. It is nil for a principal in
+	// the plan, whose boundary is a source of the plan, and for an outside
+	// principal whose entry gives none.
+	Boundary *plan.PolicySource
 }
 
 // resourceType returns the resource type of the principal: aws_iam_role or
@@ -101,7 +106,7 @@ func (p Principal) Identity() policy.Principal {
 		kind = policy.KindUser
 	}
 	if p.Outside != nil {
-		return policy.Principal{Kind: kind, ARN: p.Outside.ARN, Name: p.Outside.Name}
+		return policy.Principal{Kind: kind, ARN: p.Outside.ARN, Name: p.Outside.Name, PermissionsBoundary: p.Boundary != nil}
 	}
 	out := policy.Principal{Kind: kind}
 	if p.Change == nil {
@@ -376,6 +381,12 @@ type Result struct {
 	// role. A user outside the plan never has it, since other stacks may
 	// add it to groups.
 	Complete bool
+	// BoundaryUnknown is true for a role or user outside the plan whose
+	// entry gives no boundary_arn: the plan can't show whether it has a
+	// permissions boundary, or what that boundary allows. The check counts
+	// the boundary as allowing, as it counts an unknown limit policy, so a
+	// Missing verdict stays provable.
+	BoundaryUnknown bool
 	// LimitKinds are the kinds of limit policy the config supplies for the
 	// principal, in the order of its Limits: "scp", "rcp",
 	// "session_policy" and "vpc_endpoint_policy".
@@ -428,6 +439,11 @@ type Result struct {
 //
 // It returns an error when the plan shows a policy text that doesn't parse.
 func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusives []plan.Exclusive, strict bool) (Result, error) {
+	if p.Boundary != nil {
+		// The boundary of a principal outside the plan comes from the config,
+		// after the sources of the plan.
+		sources = append(slices.Clone(sources), *p.Boundary)
+	}
 	docs := make([]*policy.Document, len(sources))
 	for i, s := range sources {
 		if s.Unknown || s.DefaultKeyPolicy {
@@ -581,7 +597,7 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 	for i := range missing {
 		missing[i].Principal = p.Label
 	}
-	res := Result{Missing: missing, Complete: complete}
+	res := Result{Missing: missing, Complete: complete, BoundaryUnknown: p.Outside != nil && p.Boundary == nil}
 	for i, m := range applied {
 		if m != plan.LinkNo {
 			res.Sources = append(res.Sources, Applied{PolicySource: sources[i], Match: m, Group: groups[i]})

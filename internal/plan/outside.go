@@ -53,6 +53,9 @@ func (l PolicyLink) MatchOutside(r OutsidePrincipal) LinkMatch {
 	if l.Type != r.Type || l.Self != "" {
 		return LinkNo
 	}
+	if l.Outside {
+		return LinkYes
+	}
 	var inPlan, opaque bool
 	for _, ref := range l.References {
 		typ, _, _, ok := parseResourceRef(ref)
