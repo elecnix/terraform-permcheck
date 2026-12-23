@@ -384,12 +384,23 @@ func targetsLike(pattern string, targets []string) []string {
 // acts on, and every one of them must be covered. With no targets, the
 // action alone decides.
 func (d *Document) WorstVerdict(action string, targets [][]string, conds Conditions, strict bool) Result {
+	return WorstOverTargets(targets, func(forms []string) Result {
+		return d.Coverage(action, forms, conds, strict)
+	})
+}
+
+// WorstOverTargets returns the worst verdict that coverage gives over the
+// targets, so that every target must be covered. With no targets, it calls
+// coverage once with nil, which asks about the action alone. It returns the
+// first Missing verdict, else the last Unverified one, as Document.WorstVerdict
+// does.
+func WorstOverTargets(targets [][]string, coverage func(forms []string) Result) Result {
 	if len(targets) == 0 {
-		return d.Coverage(action, nil, conds, strict)
+		return coverage(nil)
 	}
 	worst := Result{Verdict: Covered}
 	for _, forms := range targets {
-		res := d.Coverage(action, forms, conds, strict)
+		res := coverage(forms)
 		switch res.Verdict {
 		case Missing:
 			return res

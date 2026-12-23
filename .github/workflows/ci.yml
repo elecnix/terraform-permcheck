@@ -3,12 +3,24 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: &docs-only
+      - "**.md"
+      - "docs/**"
+      - "site/**"
   # Every pull request runs CI, including stacked ones based on another
   # pull request's branch rather than main.
   pull_request:
+    paths-ignore: *docs-only
 
 permissions:
   contents: read
+
+# A force-push or a new commit on the same branch cancels the run it
+# replaced, and a change that touches no code runs none: the docs and the
+# site read nothing this workflow builds.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -154,6 +166,32 @@ jobs:
           policy-file: testdata/policy_partial.json
           format: json
           fail-on-gaps: "false"
+
+      # A deploy role with several attached policies and a permissions
+      # boundary: policy-file holds one path per line, and the boundary
+      # limits what the policies grant.
+      - name: Run the action with several policies and a boundary
+        id: several
+        continue-on-error: true
+        uses: ./
+        with:
+          plan-file: testdata/plan.json
+          policy-file: |
+            testdata/policies/dynamodb.json
+            testdata/policies/iam.json
+            testdata/policies/backup.json
+          boundary-file: testdata/policies/boundary_no_iam.json
+          format: json
+
+      - name: Check the several run
+        env:
+          OUTCOME: ${{ steps.several.outcome }}
+          CODE: ${{ env.PERMCHECK_EXIT_CODE }}
+          REPORT: ${{ env.PERMCHECK_REPORT_FILE }}
+        run: |
+          test "$OUTCOME" = failure || { echo "several run outcome $OUTCOME, want failure"; exit 1; }
+          test "$CODE" = 1 || { echo "several run exited $CODE, want 1"; exit 1; }
+          jq -e '(.missing | length) > 0 and all(.missing[]; .boundary == "testdata/policies/boundary_no_iam.json" and (.missing_action | startswith("iam:")))' "$REPORT" || { echo "several run does not name the boundary on every iam finding"; exit 1; }
 
       - name: Run the action in static HCL mode
         id: static

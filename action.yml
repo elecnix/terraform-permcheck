@@ -15,7 +15,11 @@ inputs:
     required: false
     default: ""
   policy-file:
-    description: Path to the IAM policy JSON to check.
+    description: Path to the IAM policy JSON to check. Put one path per line to check several attached policies, where an Allow in any of them grants and an explicit Deny in any of them overrides it.
+    required: false
+    default: ""
+  boundary-file:
+    description: Path to the JSON of the role's permissions boundary. An action is granted only when the policy files and the boundary both allow it, and a finding the boundary causes names the boundary file.
     required: false
     default: ""
   policy-from-plan-output:
@@ -116,6 +120,7 @@ runs:
         INPUT_CLOUD: ${{ inputs.cloud }}
         INPUT_PLAN_FILE: ${{ inputs.plan-file }}
         INPUT_POLICY_FILE: ${{ inputs.policy-file }}
+        INPUT_BOUNDARY_FILE: ${{ inputs.boundary-file }}
         INPUT_POLICY_FROM_PLAN_OUTPUT: ${{ inputs.policy-from-plan-output }}
         INPUT_POLICY_FROM_STATE_OUTPUT: ${{ inputs.policy-from-state-output }}
         INPUT_STATE_FILE: ${{ inputs.state-file }}
@@ -129,28 +134,13 @@ runs:
         INPUT_STRICT_RESOURCES: ${{ inputs.strict-resources }}
         INPUT_ALLOW_UNRESOLVED_TYPES: ${{ inputs.allow-unresolved-types }}
         INPUT_ARGS: ${{ inputs.args }}
+        ACTION_PATH: ${{ github.action_path }}
         PERMCHECK_BIN: ${{ steps.install.outputs.path }}
         PERMCHECK_PROVIDER_CACHE_DIR: ${{ runner.temp }}/terraform-permcheck-provider-cache
       run: |
         set -uo pipefail
-        flags=(validate --cloud "$INPUT_CLOUD" --format "$INPUT_FORMAT")
-        [ -n "$INPUT_PLAN_FILE" ] && flags+=(--plan-file "$INPUT_PLAN_FILE")
-        [ -n "$INPUT_POLICY_FILE" ] && flags+=(--policy-file "$INPUT_POLICY_FILE")
-        [ -n "$INPUT_POLICY_FROM_PLAN_OUTPUT" ] && flags+=(--policy-from-plan-output "$INPUT_POLICY_FROM_PLAN_OUTPUT")
-        [ -n "$INPUT_POLICY_FROM_STATE_OUTPUT" ] && flags+=(--policy-from-state-output "$INPUT_POLICY_FROM_STATE_OUTPUT")
-        [ -n "$INPUT_STATE_FILE" ] && flags+=(--state-file "$INPUT_STATE_FILE")
-        [ -n "$INPUT_TERRAFORM_ROOT" ] && flags+=(--terraform-root "$INPUT_TERRAFORM_ROOT")
-        [ -n "$INPUT_CONFIG" ] && flags+=(--config "$INPUT_CONFIG")
-        [ "$INPUT_EXIT_ZERO" = "true" ] && flags+=(--exit-zero)
-        [ "$INPUT_ONLY_REQUIRED" = "true" ] && flags+=(--only-required)
-        [ "$INPUT_SHOW_EXCLUDED" = "true" ] && flags+=(--show-excluded)
-        [ -n "$INPUT_PRINCIPAL" ] && flags+=(--principal "$INPUT_PRINCIPAL")
-        [ -n "$INPUT_STRICT_RESOURCES" ] && flags+=(--strict-resources="$INPUT_STRICT_RESOURCES")
-        [ -n "$INPUT_ALLOW_UNRESOLVED_TYPES" ] && flags+=(--allow-unresolved-types="$INPUT_ALLOW_UNRESOLVED_TYPES")
-        if [ -n "$INPUT_ARGS" ]; then
-          read -r -a extra <<< "$INPUT_ARGS"
-          flags+=("${extra[@]}")
-        fi
+        source "$ACTION_PATH/action/flags.sh"
+        permcheck_flags
 
         # Each run gets its own files, so a second use of the action in the job
         # does not overwrite the first one's report.

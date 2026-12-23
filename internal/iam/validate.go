@@ -121,9 +121,10 @@ type MissingAction struct {
 	// resources that do not cover the target. Empty when the policy does not
 	// grant Action at all, or grants it on every resource.
 	GrantedOn []string
-	// Boundary names the permissions boundary of a mapped principal that
-	// makes Action missing while its other policies allow it, such as the
-	// address of the aws_iam_policy that holds the boundary's text (see
+	// Boundary names the permissions boundary that makes Action missing
+	// while the policies allow it: the address of the aws_iam_policy or
+	// data "aws_iam_policy" that holds the text of a mapped principal's
+	// boundary, or the --boundary-file path of a plan check (see
 	// policy.Result.Boundary). It is empty for any other finding.
 	Boundary string
 	// Unresolved marks a resource change whose type no schema source knows.
@@ -181,7 +182,7 @@ func DefaultFilter() FilterConfig {
 // Each change's requirements are the schema's requirements for its operation
 // plus the ones AWS implies (see impliedRequirements). checkChange decides
 // each of them the same way.
-func Validate(changes []*plan.ResourceChange, doc *policy.Document, resolver Resolver, filter FilterConfig) ([]MissingAction, error) {
+func Validate(changes []*plan.ResourceChange, doc Grants, resolver Resolver, filter FilterConfig) ([]MissingAction, error) {
 	var missing []MissingAction
 
 	// Every change, no-op included, can be the target of a reference.
@@ -298,7 +299,7 @@ func operationRequirements(schema *Schema, op string) []Requirement {
 // inPlan feed decide. An action with dependent actions (see
 // dependentActions) also needs them, and each one the policy does not grant
 // is a finding of its own that names the action it depends on.
-func checkChange(rc *plan.ResourceChange, reqs []targeted, doc *policy.Document, dedicated bool, inPlan map[string]bool, filter FilterConfig) []MissingAction {
+func checkChange(rc *plan.ResourceChange, reqs []targeted, doc Grants, dedicated bool, inPlan map[string]bool, filter FilterConfig) []MissingAction {
 	var missing []MissingAction
 	// classify decides whether the plan reports an action on its own: some
 	// path's gate holds, no sub-resource owns it, and the filter keeps its
@@ -364,7 +365,7 @@ func checkChange(rc *plan.ResourceChange, reqs []targeted, doc *policy.Document,
 		if verdict := paths.verdict(rc, doc, filter.StrictResources); verdict.Verdict != policy.Covered {
 			m := newFinding(action, class, verdict).on(rc)
 			m.ConditionAttribute = gateAttr
-			if verdict.Verdict == policy.Missing {
+			if verdict.Verdict == policy.Missing && verdict.Boundary == "" {
 				m.GrantedOn = doc.GrantedResources(action)
 			}
 			missing = append(missing, m)

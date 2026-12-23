@@ -1067,6 +1067,15 @@ func (s Set) CoverageOfEveryResource(action string, strict bool) policy.Result {
 	})
 }
 
+// WorstVerdict reports whether the set grants action on every one of targets,
+// which is the worst of its verdicts over the targets (see Set). With no
+// targets the action alone decides, as in Coverage.
+func (s Set) WorstVerdict(action string, targets [][]string, conds policy.Conditions, strict bool) policy.Result {
+	return policy.WorstOverTargets(targets, func(forms []string) policy.Result {
+		return s.Coverage(action, forms, conds, strict)
+	})
+}
+
 // verdict combines the verdicts that coverage gives for each document of the
 // set, as Set describes.
 func (s Set) verdict(coverage func(*policy.Document) policy.Result) policy.Result {

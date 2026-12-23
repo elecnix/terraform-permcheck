@@ -1,0 +1,24 @@
+--- stdout ---
+{
+  "status": "gaps_found",
+  "checked": 1,
+  "label": "resource changes",
+  "missing": [
+    {
+      "resource_type": "aws_iam_role",
+      "resource_name": "deploy",
+      "change": "create",
+      "missing_action": "iam:CreateRole",
+      "class": "[required]",
+      "boundary": "testdata/boundary.json"
+    },
+    {
+      "need": "Logs",
+      "need_resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "missing_action": "logs:CreateLogGroup",
+      "class": "[required]",
+      "boundary": "testdata/boundary.json"
+    }
+  ]
+}
+--- stderr ---

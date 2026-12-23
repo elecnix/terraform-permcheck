@@ -28,9 +28,7 @@ func BenchmarkRun_SecretVersions(b *testing.B) {
 		"aws_secretsmanager_secret_version": &iam.Schema{TypeName: "aws_secretsmanager_secret_version",
 			Ops: map[string][]iam.Requirement{"create": iam.Unconditional("secretsmanager:PutSecretValue")}},
 	}
-	load := func() ([]byte, error) {
-		return []byte(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"secretsmanager:*","Resource":"arn:aws:secretsmanager:*:*:secret:app-*"}]}`), nil
-	}
+	load := one(Document{Name: "policy.json", Raw: []byte(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"secretsmanager:*","Resource":"arn:aws:secretsmanager:*:*:secret:app-*"}]}`)})
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		if _, err := Run(FromPlan(changes), load, Options{Resolver: resolver}); err != nil {

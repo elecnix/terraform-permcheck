@@ -1,0 +1,11 @@
+--- stdout ---
+--- stderr ---
+Missing IAM permissions (2):
+  iam:CreateRole [required]
+    → aws_iam_role.deploy (create)
+      not allowed by the permissions boundary testdata/boundary.json
+  logs:CreateLogGroup [required]
+    → needs "Logs" on arn:aws:logs:us-east-1:111122223333:log-group:app
+      not allowed by the permissions boundary testdata/boundary.json
+
+1 resource change, 1 declared need checked, 2 distinct missing permissions found.

@@ -54,21 +54,26 @@ func addresses(findings []iam.MissingAction) []string {
 }
 
 // allowing returns a policy loader for a policy that allows exactly actions.
-func allowing(actions ...string) func() ([]byte, error) {
+func allowing(actions ...string) func() (Documents, error) {
 	quoted := make([]string, len(actions))
 	for i, a := range actions {
 		quoted[i] = `"` + a + `"`
 	}
 	doc := `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":[` +
 		strings.Join(quoted, ",") + `],"Resource":"*"}]}`
-	return func() ([]byte, error) { return []byte(doc), nil }
+	return one(Document{Name: "policy.json", Raw: []byte(doc)})
+}
+
+// one returns a loader for one identity policy document and no boundary.
+func one(d Document) func() (Documents, error) {
+	return func() (Documents, error) { return Documents{Policies: []Document{d}}, nil }
 }
 
 // noPolicy is a policy loader that fails the test when it is called.
-func noPolicy(t *testing.T) func() ([]byte, error) {
-	return func() ([]byte, error) {
+func noPolicy(t *testing.T) func() (Documents, error) {
+	return func() (Documents, error) {
 		t.Fatal("policy loaded for an input with nothing to check")
-		return nil, nil
+		return Documents{}, nil
 	}
 }
 
@@ -183,12 +188,12 @@ func TestRun_PolicyErrors(t *testing.T) {
 	opts := Options{Resolver: fakeResolver{"aws_kms_key": kmsKey}}
 
 	loadErr := errors.New("read policy: boom")
-	_, err := Run(in, func() ([]byte, error) { return nil, loadErr }, opts)
+	_, err := Run(in, func() (Documents, error) { return Documents{}, loadErr }, opts)
 	if !errors.Is(err, loadErr) || err.Error() != "read policy: boom" {
 		t.Errorf("load error = %v, want it returned unchanged", err)
 	}
 
-	_, err = Run(in, func() ([]byte, error) { return []byte("{not json"), nil }, opts)
+	_, err = Run(in, one(Document{Name: "policy.json", Raw: []byte("{not json")}), opts)
 	if err == nil || !strings.HasPrefix(err.Error(), "parse policy: ") {
 		t.Errorf("parse error = %v, want a \"parse policy: \" prefix", err)
 	}

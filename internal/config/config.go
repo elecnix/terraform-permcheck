@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/elecnix/terraform-permcheck/internal/iam"
 	"github.com/elecnix/terraform-permcheck/internal/principal"
@@ -38,6 +39,13 @@ type Config struct {
 	// version whose requirements the check reads, such as "5" or
 	// "5.100.0". The flag, when given, overrides it.
 	AWSProviderVersion string `json:"aws_provider_version,omitempty"`
+	// PolicyFiles lists the identity policy documents the plan check reads
+	// (--policy-file), one per attached policy. Any --policy-file flag
+	// replaces the list. Paths resolve from the working directory.
+	PolicyFiles []string `json:"policy_files,omitempty"`
+	// BoundaryFile is the permissions boundary that limits the policies
+	// (--boundary-file). The flag, when given, overrides it.
+	BoundaryFile string `json:"boundary_file,omitempty"`
 }
 
 // Load reads and validates the config file at filePath.
@@ -66,6 +74,11 @@ func parse(raw []byte) (*Config, error) {
 	}
 	if err := principal.Validate(c.Principals, c.Needs); err != nil {
 		return nil, err
+	}
+	for i, p := range c.PolicyFiles {
+		if strings.TrimSpace(p) == "" {
+			return nil, fmt.Errorf("policy_files[%d]: path is required", i)
+		}
 	}
 	if v := c.AWSProviderVersion; v != "" {
 		if _, ok := providerversion.Major(v); !ok {

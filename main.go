@@ -178,7 +178,9 @@ func parseFlags(fs *flag.FlagSet, args []string) error {
 func validateCmd(args []string) error {
 	fs := newFlagSet("validate", "[flags]")
 	planFile := fs.String("plan-file", "", "path to terraform plan JSON, or - for stdin (default: stdin when --terraform-root is not set)")
-	policyFile := fs.String("policy-file", "", "path to IAM policy JSON")
+	var policyFile pathList
+	fs.Var(&policyFile, "policy-file", "path to IAM policy JSON; repeat it once per attached policy, and the run grants what any of them grants and denies what any of them denies (default: from config policy_files)")
+	boundaryFile := fs.String("boundary-file", "", "path to the JSON of the permissions boundary that limits the policies: an action is granted only when the boundary allows it as well (default: from config boundary_file)")
 	policyFromPlanOutput := fs.String("policy-from-plan-output", "", "read IAM policy from named output in plan JSON")
 	policyFromStateOutput := fs.String("policy-from-state-output", "", "read IAM policy from named output in state JSON")
 	stateFile := fs.String("state-file", "", "path to terraform state JSON, or - for stdin, for use with --policy-from-state-output (default: stdin)")
@@ -217,15 +219,23 @@ func validateCmd(args []string) error {
 		return err
 	}
 	// An explicit --strict-resources or --allow-unresolved-types, true or
-	// false, overrides the config.
+	// false, overrides the config. Any --policy-file or --boundary-file
+	// flag replaces the config's list or path, so a flag and the config
+	// never combine.
 	strict := cfg.StrictResources
 	allowUnresolvedTypes := cfg.AllowUnresolvedTypes
+	policyFiles := cfg.PolicyFiles
+	boundary := cfg.BoundaryFile
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
 		case "strict-resources":
 			strict = *strictResources
 		case "allow-unresolved-types":
 			allowUnresolvedTypes = *allowUnresolved
+		case "policy-file":
+			policyFiles = policyFile
+		case "boundary-file":
+			boundary = *boundaryFile
 		}
 	})
 	opts := check.Options{
@@ -271,11 +281,12 @@ func validateCmd(args []string) error {
 		PlanFile:      *planFile,
 		TerraformRoot: *terraformRoot,
 		Policy: check.PolicySource{
-			File:        *policyFile,
-			PlanOutput:  *policyFromPlanOutput,
-			StateOutput: *policyFromStateOutput,
-			StateFile:   *stateFile,
-			Optional:    check.MappedOnly(opts),
+			Files:        policyFiles,
+			BoundaryFile: boundary,
+			PlanOutput:   *policyFromPlanOutput,
+			StateOutput:  *policyFromStateOutput,
+			StateFile:    *stateFile,
+			Optional:     check.MappedOnly(opts),
 		},
 	}
 	stdin := processStdin()
@@ -328,13 +339,13 @@ func validateCmd(args []string) error {
 	}
 	// A run without a --policy-* source checks the needs of mapped
 	// principals only, so it has no policy to load.
-	var loadPolicy func() ([]byte, error)
+	var loadPolicy func() (check.Documents, error)
 	if sources.Policy.Given() {
-		policyRaw, err := sources.Policy.Load(planRaw, stdin.Read)
+		docs, err := sources.Policy.Load(planRaw, stdin.Read)
 		if err != nil {
 			return err
 		}
-		loadPolicy = func() ([]byte, error) { return policyRaw, nil }
+		loadPolicy = func() (check.Documents, error) { return docs, nil }
 	}
 	changes, err := plan.Parse(planRaw, prefix)
 	if err != nil {
@@ -502,8 +513,8 @@ func validateStaticHCL(terraformRoot string, policySource check.PolicySource, op
 		return fmt.Errorf("parse terraform configurations: %w", err)
 	}
 
-	// The policy file is read only when there is something to check.
-	readPolicy := func() ([]byte, error) { return policySource.Load(nil, nil) }
+	// The policy files are read only when there is something to check.
+	readPolicy := func() (check.Documents, error) { return policySource.Load(nil, nil) }
 	res, err := check.Run(check.FromHCL(blocks), readPolicy, opts)
 	if err != nil {
 		return err
@@ -557,6 +568,20 @@ func generatePermissionsCmd(args []string) error {
 		return err
 	}
 	return writeFileAtomic(*out, data)
+}
+
+// pathList is a repeatable flag: each occurrence adds one path, in the order
+// given.
+type pathList []string
+
+func (l pathList) String() string { return strings.Join(l, ",") }
+
+func (l *pathList) Set(v string) error {
+	if v == "" {
+		return fmt.Errorf("empty path")
+	}
+	*l = append(*l, v)
+	return nil
 }
 
 // providerDirs is the --provider-dir flag of generate-permissions: a

@@ -43,6 +43,10 @@ func goldenCases() []goldenCase {
 	needOn := iam.MissingAction{Need: "EcrImageVerification", NeedResource: "arn:aws:ecr:us-east-1:111122223333:repository/a", Action: "ecr:DescribeImages", Class: iam.ClassManagement, Reason: "CI verifies images before deploy"}
 	needAny := iam.MissingAction{Need: "Logs", Action: "logs:CreateLogGroup", Class: iam.ClassManagement}
 	needUnverified := iam.MissingAction{Need: "Logs", Action: "logs:PutLogEvents", Class: iam.ClassManagement, ResourceScopeUnverified: true}
+	// A permissions boundary that does not allow what the --policy-file
+	// documents grant: the finding names the boundary file.
+	boundaryFinding := iam.MissingAction{ResourceType: "aws_iam_role", ResourceName: "deploy", Change: "create", Action: "iam:CreateRole", Class: iam.ClassManagement, Boundary: "testdata/boundary.json"}
+	boundaryNeed := iam.MissingAction{Need: "Logs", NeedResource: "arn:aws:logs:us-east-1:111122223333:log-group:app", Action: "logs:CreateLogGroup", Class: iam.ClassManagement, Boundary: "testdata/boundary.json"}
 
 	newA := iam.MissingAction{ResourceType: "aws_new_thing", ResourceName: "a", Change: "create", Unresolved: true}
 	newB := iam.MissingAction{ResourceType: "aws_new_thing", ResourceName: `b["k"]`, Change: "update", Unresolved: true}
@@ -167,6 +171,17 @@ func goldenCases() []goldenCase {
 			res: check.Result{
 				Missing: []iam.MissingAction{needOn, bucketA, needAny, needUnverified},
 				Checked: 1, Label: planLabel, Needs: 2,
+			},
+			locations: locations,
+		},
+		{
+			// Findings that the permissions boundary of a plan check makes
+			// missing: the text report and the annotations name the boundary,
+			// and the json entry adds boundary.
+			name: "boundary",
+			res: check.Result{
+				Missing: []iam.MissingAction{boundaryFinding, boundaryNeed},
+				Checked: 1, Label: planLabel, Needs: 1,
 			},
 			locations: locations,
 		},
