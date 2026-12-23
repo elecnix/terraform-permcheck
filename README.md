@@ -2,12 +2,13 @@
 
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/elecnix/terraform-permcheck)
 
-**Pre-apply IAM policy validation for Terraform — cloud-agnostic.**
+**Pre-apply IAM policy validation for Terraform on AWS.**
 
 PermCheck ensures your Terraform deploy role has the permissions required
 by **every resource** in the plan, **before** `terraform apply` touches a
-single cloud API. It cross-references the plan's resource types against your
-declared IAM policies using each cloud's native schema registry.
+single AWS API. It reads the IAM actions that each resource type needs from
+the AWS provider's source, then checks that your declared IAM policies grant
+them.
 
 ```
 terraform plan -out=plan.tfplan
@@ -26,16 +27,19 @@ find out at plan time — not 3 failed deploys later.
 
 Writing least-privilege IAM policies for a Terraform deploy role is tedious and
 error-prone. Every new resource type needs its own set of API permissions, and
-those permissions are scattered across AWS/GCP/Azure docs. PermCheck automates
-the cross-reference:
+those permissions are scattered across the AWS documentation. PermCheck
+automates the cross-reference:
 
 1. Parses the `terraform plan -json` to extract every resource type being
    created, updated, or deleted.
-2. Maps each terraform resource type to its cloud-native equivalent (e.g.,
-   `aws_backup_vault` → `AWS::Backup::BackupVault`).
-3. Fetches the required IAM permissions from the cloud's schema registry
-   (CloudFormation Resource Schema for AWS, Resource Manager for GCP,
-   Resource Provider schemas for Azure).
+2. Looks up the IAM actions of each operation of the type, in the table
+   PermCheck parses from the terraform-provider-aws source (see
+   [Provider source first, CloudFormation second](#provider-source-first-cloudformation-second)).
+   For a type or an operation the parse doesn't cover, it maps the type to its
+   CloudFormation equivalent (e.g., `aws_backup_vault` →
+   `AWS::Backup::BackupVault`).
+3. Fetches the required IAM permissions of that operation from the
+   CloudFormation schema registry.
 4. Diffs against your declared IAM policy documents.
 5. Fails the pipeline if any required permission is missing.
 
@@ -1747,9 +1751,10 @@ Each entry of `sources` has these fields:
 
 | Cloud | Schema source | Status |
 |-------|--------------|--------|
-| **AWS** | CloudFormation Resource Schema Registry | ✅ MVP |
-| **GCP** | Cloud Asset Inventory / IAM API | Not planned for 1.0, contributions welcome. See [Adding a cloud provider](docs/adding-a-cloud.md). |
-| **Azure** | Resource Provider operations API | Not planned for 1.0, contributions welcome. See [Adding a cloud provider](docs/adding-a-cloud.md). |
+| **AWS** | terraform-provider-aws source, then the CloudFormation Resource Schema Registry for what the source parse misses | Supported |
+
+AWS is the only cloud PermCheck reads. [Adding a cloud provider](docs/adding-a-cloud.md)
+lists what a contributor needs to add one.
 
 ## Usage
 
@@ -1984,19 +1989,6 @@ The clone goes in a directory named after the tag, under `terraform-permcheck/pr
 Concurrent runs can share one cache. Each run locks a file next to the clone before it reads or writes the clone, so runs take turns. A run that waits more than two seconds for the lock prints the path of the lock file to stderr. On Windows a run that crashed leaves the lock file behind, and the next run waits until the file is 30 minutes old. Delete the file to go on sooner. If a clone is incomplete or at the wrong commit, the run replaces it.
 
 To free space, delete the clones that older versions made, unless you use the live source. Older versions cloned into the cache directory above, or into `~/.cache/terraform-permcheck/provider-aws` for the oldest.
-
-### Terraform provider (planned)
-
-```hcl
-data "tf-permcheck_iam_check" "deploy_role" {
-  cloud             = "aws"
-  plan_file         = "plan.tfplan.json"
-  policy_documents  = [
-    data.aws_iam_policy_document.deploy_core.json,
-    data.aws_iam_policy_document.deploy_backup.json,
-  ]
-}
-```
 
 ## Install
 

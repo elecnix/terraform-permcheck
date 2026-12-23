@@ -2,7 +2,9 @@
 
 Status: design for [#204](https://github.com/elecnix/terraform-permcheck/issues/204), part of [#202](https://github.com/elecnix/terraform-permcheck/issues/202).
 The owner approved it and answered its open questions. The answers are part of
-the design below, and one question is still open.
+the design below. The last question, on the `list` operation, was answered
+after this document was written, and its section at the end records the
+answer.
 
 PermCheck's embedded table comes from parsing the Go source of
 terraform-provider-aws. No test compares it with the calls AWS authorizes.
@@ -25,7 +27,7 @@ finding becomes a fix, how the harness treats a call that the provider makes
 only under a runtime condition, how it runs provider 5.x and 6.x against the
 one table from [#200](https://github.com/elecnix/terraform-permcheck/pull/200),
 and how it keeps account details out of public output. It ends with the
-owner's decisions, the question still open, and the stages.
+owner's decisions, the question on `list` and its answer, and the stages.
 
 ## Decisions at a glance
 
@@ -861,6 +863,11 @@ Each code stage starts with a failing test.
     each action only on the ARNs that `--strict-resources` derives for the
     plan, so that a probe tests `internal/iam/resource_scope.go`. A denial
     that the `"Resource": "*"` run doesn't show is a finding about an ARN rule.
+11. **List.** `terraform query` against a fixture with a `.tfquery.hcl` file,
+    under a policy built from the type's `list` requirements, and from its
+    `read` requirements too for a variant whose block sets
+    `include_resource = true`. Provider 6.x only. Red: a fake that records the
+    query and the policy it ran under.
 
 ## The owner's decisions
 
@@ -878,9 +885,11 @@ Each code stage starts with a failing test.
    account ID, an organization ID, a role name that identifies the owner, a
    bucket name or an email address. The redaction step enforces it.
 
-## The question still open
+## The question on `list`, answered
 
-Should the harness cover the `list` operation, for `terraform query`?
+The question was whether the harness should cover the `list` operation, for
+`terraform query`. It is answered yes, now that PermCheck checks a `list`
+block.
 
 `terraform query` reads `list` blocks from `.tfquery.hcl` files. A `list` block
 asks a provider to find existing resources of one type, so that a user can
@@ -890,12 +899,27 @@ The AWS provider's list resource for a type calls the service's paginated
 the full resource, so the provider also makes the type's read calls for each
 result.
 
-The table already records a `list` operation for some types. To cover it,
-PermCheck needs an input that reads `list` blocks from the query files, as
-static mode reads HCL, because `terraform query` doesn't write a plan. Each block's
-type then requires the table's `list` actions, plus its `read` actions when
-`include_resource` is set. The probe would add a `list` phase that runs
-`terraform query` under a policy built the same way.
+When this document was written, the table recorded no `list` operation for any
+type, and nothing in PermCheck read a `list` block. Pull request
+[#252](https://github.com/elecnix/terraform-permcheck/pull/252) closed
+[#230](https://github.com/elecnix/terraform-permcheck/issues/230) and settled
+both halves. The table now records a `list` operation on 269 of the 273
+resource types that have a list resource at v6.72.0; the four S3 bucket
+property types keep none, because the parser cannot bind their handler. At
+v5.100.0 the table records none, because 5.x has no list resources. Static HCL
+mode reads the `.tfquery.hcl` files under `--terraform-root` and requires each
+block's `list` actions, plus its `read` actions when `include_resource` is
+set, and reports a type without a `list` operation as unresolved. A query
+writes no plan, so plan mode checks none of it.
+
+The probe covers the `list` operation for the same reason it covers the
+others: a `list` block is now a requirement that `validate` reports, and the
+table can hold a wrong row for it. The probe runs `terraform query` under a
+policy built the same way, from the type's `list` requirements, and its `read`
+requirements too for a variant whose block sets `include_resource = true`.
+The phase runs under provider 6.x only, since 5.x has no list resources, and
+its fixture supplies a `.tfquery.hcl` file, because `terraform query` writes
+no plan.
 
 ## References
 
