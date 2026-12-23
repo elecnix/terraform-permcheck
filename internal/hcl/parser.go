@@ -24,7 +24,7 @@ import (
 	"sync"
 )
 
-// ResourceBlock is a single resource, data, ephemeral or import block
+// ResourceBlock is a single resource, data, ephemeral, action or import block
 // extracted from a .tf file.
 type ResourceBlock struct {
 	Type string // terraform resource type, e.g. "aws_backup_vault"
@@ -33,7 +33,7 @@ type ResourceBlock struct {
 	// attribute, with any count or for_each index kept as terraform writes it
 	// (this[0], this["k"]).
 	Name       string
-	Mode       string   // "resource", "data", "ephemeral" or "import"
+	Mode       string   // "resource", "data", "ephemeral", "action" or "import"
 	Filename   string   // path to the .tf file (populated by ParseDir)
 	Line       int      // 1-based line number of the resource declaration
 	Attributes []string // top-level attribute names set in the resource body
@@ -43,8 +43,14 @@ type ResourceBlock struct {
 	DisplayPath string
 	// Absent is the reason the block creates no instance, such as a count
 	// that is zero for every module call. It is empty when the block may
-	// create one, and when the files do not settle the question.
+	// create one, and when the files do not settle the question. An action
+	// block no live resource's action_trigger invokes creates no invocation,
+	// and carries the reason it is skipped.
 	Absent string
+	// ActionRefs lists, on a resource block, the actions its lifecycle
+	// action_trigger blocks name, as "type.name". It is nil for every other
+	// kind of block.
+	ActionRefs []string
 }
 
 // readFile is the single place ParseDir reads a .tf file from disk. It is a
@@ -175,6 +181,7 @@ func ParseDir(dir string) ([]ResourceBlock, error) {
 		}
 		blocks[i].DisplayPath = relPath(root, blocks[i].Filename)
 	}
+	markUntriggeredActions(blocks, configs, reasons)
 
 	return blocks, nil
 }
@@ -218,7 +225,7 @@ func resourcesOf(blocks []*bodyBlock) []ResourceBlock {
 			})
 			continue
 		}
-		if b.kind != "resource" && b.kind != "data" && b.kind != "ephemeral" {
+		if b.kind != "resource" && b.kind != "data" && b.kind != "ephemeral" && b.kind != "action" {
 			continue
 		}
 		if !strings.HasPrefix(b.typ, "aws_") {
@@ -235,9 +242,52 @@ func resourcesOf(blocks []*bodyBlock) []ResourceBlock {
 			Filename:   b.file,
 			Line:       b.line,
 			Attributes: attrs,
+			ActionRefs: b.actionRefs,
 		})
 	}
 	return out
+}
+
+// markUntriggeredActions marks an action block that no live resource's
+// lifecycle action_trigger in the same module invokes, so a check skips it and
+// says why. Terraform can still run such an action with terraform plan -invoke
+// or terraform apply -invoke, which the configuration does not show, so the
+// reason names both. An action triggered only by a resource block that is
+// itself absent (count = 0, or a module nothing creates) is untriggered too:
+// applying this configuration runs neither. Every resource block counts as a
+// possible trigger, whatever provider it belongs to: a terraform_data or
+// random_pet resource can run an AWS action from its action_trigger, although
+// its own block is not projected to a ResourceBlock. configs holds every
+// block of every module directory and absent holds the reasons gate worked
+// out for the blocks that create no instance.
+func markUntriggeredActions(blocks []ResourceBlock, configs map[string]*dirConfig, absent map[string]string) {
+	triggered := map[string]map[string]bool{}
+	for dir, cfg := range configs {
+		for _, b := range cfg.resources {
+			if b.kind != "resource" {
+				continue
+			}
+			if _, gone := absent[keyOf(b.file, b.line)]; gone {
+				continue
+			}
+			for _, ref := range b.actionRefs {
+				if triggered[dir] == nil {
+					triggered[dir] = map[string]bool{}
+				}
+				triggered[dir][ref] = true
+			}
+		}
+	}
+	for i := range blocks {
+		b := &blocks[i]
+		if b.Mode != "action" || b.Absent != "" {
+			continue
+		}
+		if triggered[filepath.Dir(b.Filename)][b.Type+"."+b.Name] {
+			continue
+		}
+		b.Absent = "no resource action_trigger in this module invokes it, so applying this configuration runs no action; terraform plan -invoke or terraform apply -invoke can still run it"
+	}
 }
 
 // keyOf keys a block by its position.

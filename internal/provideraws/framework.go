@@ -28,6 +28,22 @@ var frameworkAnnotationRE = regexp.MustCompile(`@Framework(Resource|DataSource)\
 //	// @EphemeralResource( "aws_demo_thing", name="Thing")
 var ephemeralAnnotationRE = regexp.MustCompile(`@EphemeralResource\(\s*"?(aws_[A-Za-z0-9_]+)"?\s*[,)]`)
 
+// actionAnnotationRE matches the @Action annotation of a Terraform Plugin
+// Framework action. The provider spells the type quoted or unquoted, as in:
+//
+//	// @Action("aws_elasticache_apply_service_update", name="Apply Service Update")
+//	// @Action(aws_codebuild_start_build, name="CodeBuild Start Build")
+var actionAnnotationRE = regexp.MustCompile(`@Action\(\s*"?(aws_[A-Za-z0-9_]+)"?\s*[,)]`)
+
+// frameworkActionType returns the action type an @Action annotation in src
+// names, or "".
+func frameworkActionType(src string) string {
+	if m := actionAnnotationRE.FindStringSubmatch(src); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
 // frameworkEphemeralType returns the ephemeral resource type an
 // @EphemeralResource annotation in src names, or "".
 func frameworkEphemeralType(src string) string {
@@ -74,6 +90,12 @@ var frameworkEphemeralOperations = []struct{ method, op string }{
 	{"Open", "open"}, {"Renew", "renew"}, {"Close", "close"},
 }
 
+// frameworkActionOperations maps the method of a framework action type to the
+// operation it implements. An action invokes, and does so through Invoke only.
+var frameworkActionOperations = []struct{ method, op string }{
+	{"Invoke", "invoke"},
+}
+
 // frameworkResourceStruct returns the type a framework resource's annotated
 // constructor builds, as in
 //
@@ -82,8 +104,14 @@ var frameworkEphemeralOperations = []struct{ method, op string }{
 //		r := &resourceBucketLifecycleConfiguration{}
 //
 // The constructor is the function whose doc comment holds the annotation, and
-// the type is the first composite literal of a named type in its body. It
-// returns "" when the file has no such constructor.
+// the type is the first composite literal of a named type in its body, or a
+// local variable of a named type the body returns the address of, as in
+//
+//	var r applyServiceUpdateAction
+//	r.SetDefaultInvokeTimeout(1 * time.Hour)
+//	return &r, nil
+//
+// It returns "" when the file has no such constructor.
 func frameworkResourceStruct(f *ast.File) string {
 	return frameworkStruct(f, frameworkResourceType)
 }
@@ -100,6 +128,12 @@ func frameworkEphemeralStruct(f *ast.File) string {
 	return frameworkStruct(f, frameworkEphemeralType)
 }
 
+// frameworkActionStruct is frameworkResourceStruct for an @Action: the type
+// the annotated constructor builds.
+func frameworkActionStruct(f *ast.File) string {
+	return frameworkStruct(f, frameworkActionType)
+}
+
 // frameworkStruct returns the type an annotated constructor builds, for the
 // annotation kind annotation matches.
 func frameworkStruct(f *ast.File, annotation func(string) string) string {
@@ -108,16 +142,100 @@ func frameworkStruct(f *ast.File, annotation func(string) string) string {
 		if !ok || fd.Recv != nil || fd.Body == nil || fd.Doc == nil || annotation(fd.Doc.Text()) == "" {
 			continue
 		}
-		name := ""
-		ast.Inspect(fd.Body, func(n ast.Node) bool {
-			if lit, ok := n.(*ast.CompositeLit); ok && name == "" {
-				if id, ok := lit.Type.(*ast.Ident); ok {
-					name = id.Name
+		return returnedStructType(fd.Body)
+	}
+	return ""
+}
+
+// returnedStructType returns the named type a constructor body builds: the
+// first composite literal of a named type in it, or, when it builds none, the
+// type of the local variable its return statement returns the address of. A
+// constructor that declares the type in a local variable and returns its
+// address, as some actions do, names its type only that way. Only the
+// constructor's own top-level statements declare the returned variable, so a
+// local a nested block or function literal redeclares under the same name
+// cannot change the type found.
+func returnedStructType(body *ast.BlockStmt) string {
+	if name := firstCompositeType(body); name != "" {
+		return name
+	}
+	locals := map[string]string{}
+	for _, stmt := range body.List {
+		switch stmt := stmt.(type) {
+		case *ast.DeclStmt:
+			if gd, ok := stmt.Decl.(*ast.GenDecl); ok && gd.Tok == token.VAR {
+				for _, spec := range gd.Specs {
+					vs, ok := spec.(*ast.ValueSpec)
+					if !ok || vs.Type == nil {
+						continue
+					}
+					if id, ok := vs.Type.(*ast.Ident); ok {
+						for _, name := range vs.Names {
+							locals[name.Name] = id.Name
+						}
+					}
 				}
 			}
-			return name == ""
-		})
-		return name
+		case *ast.AssignStmt:
+			for i, rhs := range stmt.Rhs {
+				lit, ok := rhs.(*ast.UnaryExpr)
+				if ok && lit.Op == token.AND {
+					rhs = lit.X
+				}
+				cl, ok := rhs.(*ast.CompositeLit)
+				if !ok || i >= len(stmt.Lhs) {
+					continue
+				}
+				if id, ok := cl.Type.(*ast.Ident); ok {
+					if lhs, ok := stmt.Lhs[i].(*ast.Ident); ok {
+						locals[lhs.Name] = id.Name
+					}
+				}
+			}
+		}
+	}
+	for _, stmt := range body.List {
+		ret, ok := stmt.(*ast.ReturnStmt)
+		if !ok {
+			continue
+		}
+		for _, r := range ret.Results {
+			if id := returnedIdent(r); id != "" {
+				if t := locals[id]; t != "" {
+					return t
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// firstCompositeType returns the type of the first composite literal of a
+// named type in body, or "".
+func firstCompositeType(body *ast.BlockStmt) string {
+	name := ""
+	ast.Inspect(body, func(n ast.Node) bool {
+		if name != "" {
+			return false
+		}
+		if lit, ok := n.(*ast.CompositeLit); ok {
+			if id, ok := lit.Type.(*ast.Ident); ok {
+				name = id.Name
+			}
+		}
+		return true
+	})
+	return name
+}
+
+// returnedIdent returns the identifier a return expression returns, directly
+// or through its address, or "".
+func returnedIdent(e ast.Expr) string {
+	if u, ok := e.(*ast.UnaryExpr); ok && u.Op == token.AND {
+		e = u.X
+	}
+	if id, ok := e.(*ast.Ident); ok {
+		return id.Name
 	}
 	return ""
 }
@@ -142,6 +260,12 @@ func (p *Package) frameworkFuncs(typeName string) map[string][]string {
 // types of the provider framework implement Renew and Close as no-ops.
 func (p *Package) frameworkEphemeralFuncs(typeName string) map[string][]string {
 	return p.frameworkMethods(typeName, frameworkEphemeralOperations)
+}
+
+// frameworkActionFuncs binds the invoke operation of a framework action to
+// the Invoke method of its type.
+func (p *Package) frameworkActionFuncs(typeName string) map[string][]string {
+	return p.frameworkMethods(typeName, frameworkActionOperations)
 }
 
 // frameworkMethods binds each operation of a framework type to the method

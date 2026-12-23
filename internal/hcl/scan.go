@@ -41,12 +41,18 @@ type exprAttr struct {
 // resource, a data source, an ephemeral resource, a variable, a module call,
 // an import or a locals block.
 type bodyBlock struct {
-	kind  string // "resource", "data", "ephemeral", "variable", "module", "import" or "locals"
-	typ   string // resource and data: the terraform type
-	name  string // resource, data, variable and module: the label
+	kind  string // "resource", "data", "ephemeral", "action", "variable", "module", "import" or "locals"
+	typ   string // resource, data, ephemeral and action: the terraform type
+	name  string // resource, data, ephemeral, action and variable and module: the label
 	file  string
 	line  int
 	attrs []exprAttr // in the order they appear
+	// blocks are the nested blocks of a body read by scanBodyNested, such as
+	// the lifecycle block of a resource.
+	blocks []*bodyBlock
+	// actionRefs lists the actions a resource block's lifecycle action_trigger
+	// blocks name, as "type.name".
+	actionRefs []string
 }
 
 // attr returns the attribute called name.
@@ -235,6 +241,15 @@ func scanBlocks(file string, toks []token) []*bodyBlock {
 				i++
 				continue
 			}
+			attrs, actionRefs, next := scanResourceBody(toks, open)
+			out = append(out, &bodyBlock{kind: t.text, typ: labels[0], name: labels[1], file: file, line: t.line, attrs: attrs, actionRefs: actionRefs})
+			i = next
+		case "action":
+			labels, open, ok := blockLabels(toks, i+1, 2)
+			if !ok {
+				i++
+				continue
+			}
 			attrs, next := scanBody(toks, open)
 			out = append(out, &bodyBlock{kind: t.text, typ: labels[0], name: labels[1], file: file, line: t.line, attrs: attrs})
 			i = next
@@ -323,11 +338,21 @@ func blockOpen(toks []token, i int) int {
 // A nested block is skipped whole, so its attributes are not taken for the
 // body's own.
 func scanBody(toks []token, open int) ([]exprAttr, int) {
+	attrs, _, next := scanBodyNested(toks, open)
+	return attrs, next
+}
+
+// scanBodyNested is scanBody that also returns the body's nested blocks, each
+// as a bodyBlock of its own kind with its own top-level attributes and its
+// own nested blocks. It returns the top-level attributes, the nested blocks
+// and the index just past the closing brace.
+func scanBodyNested(toks []token, open int) ([]exprAttr, []*bodyBlock, int) {
 	var attrs []exprAttr
+	var blocks []*bodyBlock
 	i := open + 1
 	for i < len(toks) {
 		if isPunct(toks[i], "}") {
-			return attrs, i + 1
+			return attrs, blocks, i + 1
 		}
 		if toks[i].kind == tokIdent {
 			if i+1 < len(toks) && isPunct(toks[i+1], "=") {
@@ -337,14 +362,57 @@ func scanBody(toks []token, open int) ([]exprAttr, int) {
 				continue
 			}
 			if nested := blockOpen(toks, i); nested >= 0 {
-				_, next := scanBody(toks, nested)
+				childAttrs, childBlocks, next := scanBodyNested(toks, nested)
+				blocks = append(blocks, &bodyBlock{kind: toks[i].text, line: toks[i].line, attrs: childAttrs, blocks: childBlocks})
 				i = next
 				continue
 			}
 		}
 		i++
 	}
-	return attrs, i
+	return attrs, blocks, i
+}
+
+// scanResourceBody is scanBody for a resource block that also collects the
+// actions its lifecycle action_trigger blocks name, as "type.name".
+func scanResourceBody(toks []token, open int) ([]exprAttr, []string, int) {
+	attrs, blocks, next := scanBodyNested(toks, open)
+	var refs []string
+	for _, b := range blocks {
+		if b.kind != "lifecycle" {
+			continue
+		}
+		for _, trig := range b.blocks {
+			if trig.kind != "action_trigger" {
+				continue
+			}
+			a, ok := trig.attr("actions")
+			if !ok {
+				continue
+			}
+			refs = append(refs, actionReferences(a.toks)...)
+		}
+	}
+	return attrs, refs, next
+}
+
+// actionReferences returns the actions an action_trigger actions expression
+// names, as "type.name". It reads each traversal action.<type>.<name>, which
+// terraform writes with a for_each or count key as action.<type>.<name>["k"] or
+// action.<type>.<name>[0] and resolves to the same block.
+func actionReferences(toks []token) []string {
+	var refs []string
+	for i := 0; i+4 < len(toks); i++ {
+		if toks[i].kind != tokIdent || toks[i].text != "action" || !isPunct(toks[i+1], ".") || toks[i+2].kind != tokIdent || !isPunct(toks[i+3], ".") || toks[i+4].kind != tokIdent {
+			continue
+		}
+		if i > 0 && isPunct(toks[i-1], ".") {
+			continue
+		}
+		refs = append(refs, toks[i+2].text+"."+toks[i+4].text)
+		i += 4
+	}
+	return refs
 }
 
 // scanExpr reads the expression that starts at i. It ends at the closing

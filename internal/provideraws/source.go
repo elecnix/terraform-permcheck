@@ -177,7 +177,7 @@ func (p *SourceProvider) parseAll() error {
 		// parser reads, such as aws_simpledb_domain on the v1 SDK, is left
 		// to the next provider in the chain rather than reported as needing
 		// nothing.
-		if !r.data && !r.ephemeral && r.framework && len(r.pkg.actionsFor(r.funcs)) == 0 {
+		if !r.data && !r.ephemeral && !r.action && r.framework && len(r.pkg.actionsFor(r.funcs)) == 0 {
 			continue
 		}
 		schema := r.schema()
@@ -194,6 +194,16 @@ func (p *SourceProvider) parseAll() error {
 				// needing nothing. No schema source fills an ephemeral type,
 				// so a type the table lacks is reported as unresolved instead
 				// of passing in silence.
+				continue
+			}
+		}
+		if r.action {
+			if schema.Incomplete["invoke"] || boundFuncs(r.funcs)["invoke"] == "" {
+				// An action whose Invoke binds no method, or whose Invoke uses
+				// an SDK client yet reaches no call the parser reads, is left
+				// out of the table rather than recorded as needing nothing. No
+				// schema source fills an action type, so a type the table lacks
+				// is reported as unresolved instead of passing in silence.
 				continue
 			}
 		}
@@ -267,18 +277,22 @@ type resourceFile struct {
 	framework bool                // a @FrameworkResource, @FrameworkDataSource or @EphemeralResource, whose operations are methods
 	data      bool                // a data source, whose only operation is read
 	ephemeral bool                // an ephemeral resource, whose operations are open, renew and close
+	action    bool                // an action, whose only operation is invoke
 }
 
 // key is the table key of the type: the terraform type for a resource, the
-// type with a "data." prefix for a data source, and the type with an
-// "ephemeral." prefix for an ephemeral resource, so keys of the three kinds
-// never collide when two share a type name.
+// type with a "data." prefix for a data source, the type with an "ephemeral."
+// prefix for an ephemeral resource, and the type with an "action." prefix for
+// an action, so keys of the four kinds never collide when two share a type
+// name.
 func (r resourceFile) key() string {
 	switch {
 	case r.data:
 		return "data." + r.tfType
 	case r.ephemeral:
 		return "ephemeral." + r.tfType
+	case r.action:
+		return "action." + r.tfType
 	}
 	return r.tfType
 }
@@ -366,6 +380,20 @@ func indexService(svcDir, serviceName string) (*Package, []resourceFile) {
 			}
 			continue
 		}
+		// An action is a Terraform Plugin Framework type: Invoke is the method
+		// of the type its annotated constructor builds.
+		if tfType := frameworkActionType(string(src)); tfType != "" {
+			if typeName := frameworkActionStruct(parsed[name]); typeName != "" {
+				found = append(found, resourceFile{
+					pkg:       pkg,
+					tfType:    tfType,
+					funcs:     pkg.frameworkActionFuncs(typeName),
+					framework: true,
+					action:    true,
+				})
+			}
+			continue
+		}
 		// A data source on the SDK binds a read function in its
 		// schema.Resource literal, and nothing else. Its read is recorded
 		// even when the parse finds no call, so a data source that needs no
@@ -446,6 +474,17 @@ func (r resourceFile) schema() *iam.Schema {
 	if r.data {
 		if _, ok := schema.Ops["read"]; !ok {
 			schema.Ops["read"] = nil
+		}
+		return schema
+	}
+
+	// An action invokes and does no transparent tagging either: the @Tags
+	// annotation and the resource corrections and gates describe resource
+	// types only. Its invoke operation is always present, so an invoke that
+	// needs no permission is an empty list rather than an unknown operation.
+	if r.action {
+		if _, ok := schema.Ops["invoke"]; !ok {
+			schema.Ops["invoke"] = nil
 		}
 		return schema
 	}
@@ -887,10 +926,11 @@ func resourceNameFromFile(f *ast.File) string {
 // such as schema.NoopContext, or to a function that never touches a client,
 // is not incomplete. An ephemeral resource's open, renew and close are
 // lifecycle calls that only read or fetch, so a read call is complete for
-// them.
+// them. An action's invoke is complete once it reaches any call, since an
+// action can read on its own behalf.
 func incompleteOperations(actions map[string][]iam.Requirement, bound map[string]string, usesClient func(string) bool) map[string]bool {
 	var out map[string]bool
-	for _, op := range []string{"create", "read", "delete", "open", "renew", "close"} {
+	for _, op := range []string{"create", "read", "delete", "open", "renew", "close", "invoke"} {
 		fn, ok := bound[op]
 		if !ok || fn == "" || !usesClient(fn) {
 			continue

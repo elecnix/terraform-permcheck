@@ -22,6 +22,8 @@ var staticMutationOps = []string{"create", "update", "delete"}
 // the read actions of the data source, or is reported as unresolved when the
 // table lacks the type. An ephemeral block emits one open change of type
 // "ephemeral." + its type, checked for the actions its open needs, or is
+// reported unresolved the same way. An action block emits one invoke change of
+// type "action." + its type, checked for the actions its invoke needs, or is
 // reported unresolved the same way. Like a resource block of its type, each
 // counts once per type.
 //
@@ -35,8 +37,8 @@ var staticMutationOps = []string{"create", "update", "delete"}
 // not count.
 //
 // A type the resolver does not know gets one entry per block, an import block
-// as an import, a data block as a read, an ephemeral block as an open and a
-// resource block as a create, so
+// as an import, a data block as a read, an ephemeral block as an open, an
+// action block as an invoke and a resource block as a create, so
 // validation reports every address of it as unresolved. It does not count as
 // checked. A failed lookup (iam.ErrLookupFailed) is returned as an error.
 //
@@ -55,7 +57,7 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 	for _, b := range blocks {
 		typ := b.Type
 		switch b.Mode {
-		case "data", "ephemeral":
+		case "data", "ephemeral", "action":
 			typ = b.Mode + "." + b.Type
 		}
 		if b.Absent != "" {
@@ -83,6 +85,8 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 			change = plan.Read
 		case "ephemeral":
 			change = plan.Open
+		case "action":
+			change = plan.Invoke
 		}
 
 		var attrs map[string]bool
@@ -97,7 +101,7 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs})
 			continue
 		}
-		if b.Mode == "data" || b.Mode == "ephemeral" {
+		if b.Mode == "data" || b.Mode == "ephemeral" || b.Mode == "action" {
 			if !counted[typ] {
 				counted[typ] = true
 				checked++
