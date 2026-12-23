@@ -337,11 +337,15 @@ func mappedLabels(entries map[string]principal.Entry) map[string]bool {
 	return out
 }
 
-// Run checks the input and the selected needs against the policy that
-// loadPolicy returns. When there is nothing to check, Run returns an empty
-// Result without loading the policy. Run returns loadPolicy's error unchanged
-// and wraps a parse error. A schema lookup that fails (iam.ErrLookupFailed)
-// is an error too, since the result would not say what was checked.
+// Run checks the input and the selected needs against the policy documents
+// that loadPolicy returns. When there is nothing to check, Run returns an
+// empty Result without loading the policy. Run returns loadPolicy's error
+// unchanged and wraps a parse error. A schema lookup that fails
+// (iam.ErrLookupFailed) is an error too, since the result would not say what
+// was checked. The documents apply as AWS applies several identity policies
+// and a permissions boundary: an Allow in any identity policy grants, a
+// definite Deny in any of them overrides it, and a permissions boundary
+// grants nothing by itself and limits every grant to what it allows.
 //
 // A mapped need (see Options.Principals) is checked against the policies the
 // plan attaches to its principal, and never against the policy. A nil
@@ -349,7 +353,7 @@ func mappedLabels(entries map[string]principal.Entry) map[string]bool {
 // mapped needs only, skips the input's resources, and fails when the options
 // select a need that isn't mapped. Static HCL mode has no plan, so a mapped
 // need there is an error.
-func Run(in Input, loadPolicy func() ([]byte, error), opts Options) (Result, error) {
+func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, error) {
 	selected, err := iam.SelectNeeds(opts.Needs, opts.Principal, mappedLabels(opts.Principals))
 	if err != nil {
 		return Result{}, err
@@ -432,16 +436,48 @@ func Run(in Input, loadPolicy func() ([]byte, error), opts Options) (Result, err
 }
 
 // checkPolicy checks the input's resources and the unmapped needs against
-// the policy that loadPolicy returns, and sets the checked count of res.
-func checkPolicy(in Input, loadPolicy func() ([]byte, error), needs []iam.Need, opts Options, res *Result) ([]iam.MissingAction, error) {
-	raw, err := loadPolicy()
+// the policy documents that loadPolicy returns, and sets the checked count
+// of res. The identity policies merge into one document, and the boundary,
+// when there is one, is the boundary of the set that decides each action
+// (see principal.Set). With one policy and no boundary the merged document
+// is that policy itself, so the verdicts and findings are those of the
+// document alone.
+func checkPolicy(in Input, loadPolicy func() (Documents, error), needs []iam.Need, opts Options, res *Result) ([]iam.MissingAction, error) {
+	docs, err := loadPolicy()
 	if err != nil {
 		return nil, err
 	}
-	doc, err := policy.Parse(raw)
-	if err != nil {
-		return nil, fmt.Errorf("parse policy: %w", err)
+	parsed := make([]*policy.Document, len(docs.Policies))
+	for i, d := range docs.Policies {
+		doc, err := policy.Parse(d.Raw)
+		if err != nil {
+			if len(docs.Policies) == 1 {
+				return nil, fmt.Errorf("parse policy: %w", err)
+			}
+			return nil, fmt.Errorf("parse policy %s: %w", d.Name, err)
+		}
+		parsed[i] = doc
 	}
+	set := principal.Set{}
+	switch len(parsed) {
+	case 0:
+	case 1:
+		set.Policies = parsed[0]
+	default:
+		set.Policies = policy.Merge(parsed...)
+	}
+	if set.Policies == nil {
+		set.Policies = policy.Merge()
+	}
+	if docs.Boundary != nil {
+		boundary, err := policy.Parse(docs.Boundary.Raw)
+		if err != nil {
+			return nil, fmt.Errorf("parse boundary %s: %w", docs.Boundary.Name, err)
+		}
+		set.Boundary = boundary
+		set.BoundaryName = docs.Boundary.Name
+	}
+	var grantor iam.Grants = set
 
 	resolver := opts.Resolver
 	if resolver == nil {
@@ -458,7 +494,7 @@ func checkPolicy(in Input, loadPolicy func() ([]byte, error), needs []iam.Need, 
 		}
 	}
 
-	missing, err := iam.Validate(changes, doc, resolver, opts.Filter.config())
+	missing, err := iam.Validate(changes, grantor, resolver, opts.Filter.config())
 	if err != nil {
 		return nil, err
 	}
@@ -481,7 +517,7 @@ func checkPolicy(in Input, loadPolicy func() ([]byte, error), needs []iam.Need, 
 			res.Checked = countResources(resolved)
 		}
 	}
-	return append(missing, iam.CheckNeeds(needs, doc, opts.Filter.StrictResources)...), nil
+	return append(missing, iam.CheckNeedsWith(needs, func(string, string) iam.Grants { return grantor }, opts.Filter.StrictResources)...), nil
 }
 
 // memoResolver remembers each lookup of a run, error included, so a type

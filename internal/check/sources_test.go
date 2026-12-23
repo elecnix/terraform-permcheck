@@ -53,7 +53,7 @@ func TestSources_StdinIgnored(t *testing.T) {
 }
 
 func TestSources_Validate(t *testing.T) {
-	file := PolicySource{File: "p.json"}
+	file := PolicySource{Files: []string{"p.json"}}
 	cases := []struct {
 		name  string
 		in    Sources
@@ -121,7 +121,7 @@ func TestSources_ReadPlan(t *testing.T) {
 func TestPolicySource_LoadStateDash(t *testing.T) {
 	read := func() ([]byte, error) { return []byte(`{"outputs":{"p":{"value":{"Statement":[]}}}}`), nil }
 	got, err := (PolicySource{StateOutput: "p", StateFile: "-"}).Load(nil, read)
-	if err != nil || strings.ReplaceAll(string(got), " ", "") != `{"Statement":[]}` {
-		t.Errorf("Load = %s, %v", got, err)
+	if err != nil || len(got.Policies) != 1 || strings.ReplaceAll(string(got.Policies[0].Raw), " ", "") != `{"Statement":[]}` {
+		t.Errorf("Load = %+v, %v", got, err)
 	}
 }

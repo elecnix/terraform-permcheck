@@ -90,9 +90,9 @@ func instanceProfileDetachRequirements(rc *plan.ResourceChange, set *changeSet) 
 	return nil
 }
 
-// verdict returns the policy's verdict on a requirement: whether the policy
-// grants its action on each of its targets.
-func (t targeted) verdict(doc *policy.Document, strict bool) policy.Result {
+// verdict returns the policies' verdict on a requirement: whether they
+// grant its action on each of its targets.
+func (t targeted) verdict(doc Grants, strict bool) policy.Result {
 	if t.everyResource {
 		return doc.CoverageOfEveryResource(t.Action, strict)
 	}
@@ -136,7 +136,7 @@ func (a actionPaths) gates() []Gate {
 }
 
 // verdict returns the worst verdict over the paths that run for rc.
-func (a actionPaths) verdict(rc *plan.ResourceChange, doc *policy.Document, strict bool) policy.Result {
+func (a actionPaths) verdict(rc *plan.ResourceChange, doc Grants, strict bool) policy.Result {
 	worst := policy.Result{Verdict: policy.Covered}
 	for _, p := range a.paths {
 		if !p.holds(rc) {

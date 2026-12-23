@@ -493,8 +493,17 @@ You can also turn the check on in the config file with
 
 ### Policy evaluation
 
-PermCheck reads one policy document. `Statement` may be one object or an
-array. `Action`, `NotAction`, `Resource` and `NotResource` may each be a
+PermCheck reads the policy documents a run names: one or more identity
+policies, each from its own file, and an optional permissions boundary. The
+identity policies combine as several policies attached to one role do in
+AWS: an `Allow` in any of them grants, and an explicit `Deny` in any of them
+overrides every `Allow`
+([policy evaluation logic](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html)).
+PermCheck merges them into one document and checks every action against it.
+A permissions boundary grants nothing by itself and limits each grant to what
+it allows (see [Permissions boundaries](#permissions-boundaries)).
+
+`Statement` may be one object or an array. `Action`, `NotAction`, `Resource` and `NotResource` may each be a
 string or a list. `Effect` must be `Allow` or `Deny`, spelled with that case.
 AWS rejects any other value, and so does PermCheck.
 
@@ -551,12 +560,14 @@ ARN, and a value computed at apply time is absent from the plan.
 denies every action outside its list. A `NotResource` grant covers any target
 outside its list, and doesn't cover a target that a listed pattern contains.
 
-The check of the plan's resources against the `--policy-*` document leaves
-out permissions boundaries, resource-based policies, service control
-policies, resource control policies and session policies. The needs of a
-mapped role or user also read its permissions boundary and the resource
-policies of the plan, and they still count service control policies,
-resource control policies and session policies as allowing (see
+The check of the plan's resources against the `--policy-*` document applies
+the permissions boundary that `--boundary-file` names, when there is one, and
+leaves out resource-based policies, service control policies, resource
+control policies and session policies. The needs of a mapped role or user
+read the permissions boundary and the resource policies that the plan
+attaches to its role instead of the `--boundary-file`, and they still count
+service control policies, resource control policies and session policies as
+allowing (see
 [Needs of a role or user in the plan](#needs-of-a-role-or-user-in-the-plan)).
 
 ### Excluding known false positives
@@ -633,6 +644,22 @@ turns on `--strict-resources`, described in
 in [Unresolved resource types](#unresolved-resource-types). And
 `"aws_provider_version": "5"` sets `--aws-provider-version`, described in
 [Which provider version a run checks](#which-provider-version-a-run-checks).
+
+`"policy_files"` lists the identity policy documents the plan check reads,
+one per attached policy, and `"boundary_file"` names the permissions boundary
+that limits them (see [Usage](#usage) and
+[Permissions boundaries](#permissions-boundaries)):
+
+```json
+{
+  "policy_files": ["deploy_core.json", "deploy_backup.json"],
+  "boundary_file": "deploy_boundary.json"
+}
+```
+
+A path resolves from the working directory. A flag overrides the config key
+it matches: any `--policy-file` flag replaces the whole `policy_files` list,
+and `--boundary-file` replaces `boundary_file`.
 
 `operations` lets you suppress a permission for one operation only, so a role
 that must never delete a resource still gets checked on create and update. An
@@ -1027,6 +1054,34 @@ boundary
 so PermCheck counts such a Deny as definite for a role whose plan sets
 `permissions_boundary`.
 
+The plan check takes its boundary from `--boundary-file`, or from the config
+key `boundary_file`. It needs the flag because the plan does not say which
+role runs terraform. The plan check applies the same rule as a mapped
+principal: the identity policies and the boundary are the intersection of the
+two, so an action the policies grant that the boundary does not allow, or
+denies, is missing, and the finding names the boundary file:
+
+```
+  iam:CreateRole [required]
+    → aws_iam_role.deploy (create)
+      not allowed by the permissions boundary boundary.json
+```
+
+The `github-annotations` format appends `; not allowed by the permissions
+boundary <path>` to the source, and the `json` entry adds `boundary`. The
+boundary also limits the needs that no mapped principal owns, which the
+`--policy-*` document checks.
+
+The plan check shares two boundary rules with a mapped principal: the
+intersection of the policies and the boundary, and an explicit `Deny` in the
+boundary overriding an `Allow`. Two further rules of a mapped principal read
+the resource policies of the plan, which the plan check does not read: a
+resource policy grant to a session of the role or to an IAM user's ARN is not
+limited by the boundary, and a `NotPrincipal` `Deny` in a resource policy is
+definite for a principal with a boundary. The plan check has no resource
+policies, so neither rule applies to it. A run without `--boundary-file` and
+without `boundary_file` applies no boundary.
+
 ###### KMS keys
 
 Key policies follow their own rule. The IAM guide says key policies "must
@@ -1142,6 +1197,12 @@ account field, and the plan doesn't say which account a provider alias uses.
 A covered verdict means "covered by the policies the plan shows". PermCheck
 reports a need missing only when the plan proves the gap, and these
 assumptions bound that proof.
+
+A plan check applies the boundary that `--boundary-file` names to every action
+of the plan's resources and of the needs that no mapped principal owns. The
+plan does not show which role runs terraform, so a run without the flag checks
+the plan with no boundary. A boundary that allows more than the role's real
+boundary is therefore no proof that the apply passes.
 
 For a role or user in the plan, PermCheck assumes the plan lists every policy
 of it, and every group membership of a user. A policy or a membership that
@@ -1282,11 +1343,13 @@ notice: user arn:aws:iam::123456789012:user/ci is outside the plan, and other st
 ```
 
 A finding of a mapped need shows the label, as in
-`needs "FetchSecrets" of task`. The `json` report adds these keys only when a
-run checks a mapped need:
+`needs "FetchSecrets" of task`. A finding that the permissions boundary makes
+missing carries `boundary`: the address of the `aws_iam_policy` or
+`data "aws_iam_policy"` that holds the boundary of a mapped principal, or the
+`--boundary-file` path of a plan check. The `json` report adds these keys only
+when a run checks a mapped need:
 
 - `principal` on each finding of a mapped need: the need's label.
-- `boundary` on a finding that the permissions boundary makes missing.
 - `policy_sources`: one entry per mapped principal, in label order, with its
   `principal`, the `address`, `name` or `arn` from its entry, and its
   `sources`. A role or user outside the plan also has `complete`, which is
@@ -1385,10 +1448,26 @@ terraform-permcheck validate --terraform-root ./terraform \
 ```
 
 The policy comes from exactly one of `--policy-file`,
-`--policy-from-plan-output` and `--policy-from-state-output`. Static HCL mode
-accepts `--policy-file` only. A plan-mode run whose needs are all mapped
-principals' needs may omit it (see
+`--policy-from-plan-output` and `--policy-from-state-output`. Repeat
+`--policy-file` once per attached identity policy, and PermCheck merges the
+documents as AWS merges the policies attached to a role: an `Allow` in any of
+them grants, and an explicit `Deny` in any of them overrides it. Static HCL
+mode accepts `--policy-file` only, repeatable in the same way. A plan-mode run
+whose needs are all mapped principals' needs may omit the policy (see
 [Needs of a role or user in the plan](#needs-of-a-role-or-user-in-the-plan)).
+
+`--boundary-file` names the permissions boundary of the role the plan runs
+under (see [Permissions boundaries](#permissions-boundaries)). A boundary
+needs a policy to limit, so it is a usage error without one.
+
+```bash
+# Two attached managed policies and the permissions boundary
+terraform show -json plan.tfplan | terraform-permcheck validate \
+  --policy-file deploy_core.json \
+  --policy-file deploy_backup.json \
+  --boundary-file deploy_boundary.json \
+  --cloud aws
+```
 
 ### Flags of `validate`
 
@@ -1396,7 +1475,8 @@ principals' needs may omit it (see
 |------|---------|-------------|
 | `--cloud` | none, required | Cloud provider. Only `aws` is supported |
 | `--plan-file` | stdin | Path to the plan JSON from `terraform show -json`, or `-` for stdin |
-| `--policy-file` | none | Path to the IAM policy JSON to check |
+| `--policy-file` | none | Path to an IAM policy JSON to check. Repeat it once per attached identity policy; an `Allow` in any of them grants and an explicit `Deny` in any of them overrides it. The config key `policy_files` sets the list, and any `--policy-file` flag replaces it |
+| `--boundary-file` | none | Path to the JSON of the permissions boundary that limits the policies: an action is granted only when the policies and the boundary both allow it, and a finding the boundary causes names the file. The config key `boundary_file` sets the default |
 | `--policy-from-plan-output` | none | Read the policy from the plan output with this name. The output may be a JSON string or an object |
 | `--policy-from-state-output` | none | Read the policy from the state output with this name |
 | `--state-file` | stdin | Path to the state JSON from `terraform show -json`, or `-` for stdin. Used with `--policy-from-state-output`. The plan and the state can't both come from stdin |
@@ -1538,6 +1618,23 @@ release tag:
 The `terraform-root` input can point at a subdirectory of the repository, such
 as `infra/envs/prod`. The annotation file paths are relative to the
 repository root, so GitHub still places them on the file they name.
+
+For a deploy role with several attached policies, put one path per line in
+the `policy-file` input, and give the role's permissions boundary in the
+`boundary-file` input:
+
+```yaml
+- name: Check IAM permissions
+  uses: elecnix/terraform-permcheck@v0.12.0
+  with:
+    plan-file: plan.json
+    policy-file: |
+      deploy_core.json
+      deploy_backup.json
+    boundary-file: deploy_boundary.json
+```
+
+A single path on one line works as before, and may contain spaces.
 
 For a release tag, the action downloads that release's archive for the
 runner and checks its SHA-256 against the release's `checksums.txt`. For any

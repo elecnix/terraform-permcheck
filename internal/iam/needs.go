@@ -113,6 +113,9 @@ type Grants interface {
 	// CoverageOfEveryResource reports whether the policies grant action on
 	// every resource, as policy.Document.CoverageOfEveryResource does.
 	CoverageOfEveryResource(action string, strict bool) policy.Result
+	// WorstVerdict reports whether the policies grant action on every one of
+	// targets, as policy.Document.WorstVerdict does.
+	WorstVerdict(action string, targets [][]string, conds policy.Conditions, strict bool) policy.Result
 	// GrantedResources lists the resources the policies grant action on,
 	// when they grant it only on some, as
 	// policy.Document.GrantedResources does.
