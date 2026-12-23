@@ -590,8 +590,90 @@ func PolicySources(changes []*ResourceChange, data []DataSource) []PolicySource 
 			}
 		}
 	}
+	return append(out, dataPolicySources(data)...)
+}
+
+// dataPolicySources returns the resource policy sources of the data sources
+// that read the policy of a resource outside the plan. A
+// data "aws_s3_bucket_policy" reads the policy of a bucket, and a
+// data "aws_secretsmanager_secret" the policy of a secret
+// (https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/s3_bucket_policy,
+// https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/secretsmanager_secret).
+// Terraform reads a data source during the plan when every argument is known,
+// and the plan then records its values in prior_state (see ParseDataSources).
+// A deferred read, or a read whose policy attribute the plan doesn't hold,
+// leaves the policy text unknown: the resource policy may allow any action.
+// A read that returns no policy shows that the resource has none.
+func dataPolicySources(data []DataSource) []PolicySource {
+	var out []PolicySource
+	for _, d := range data {
+		var service, linkType, linkAttr, address string
+		var attached AttachedResource
+		switch d.Type {
+		case s3PolicyDataSource:
+			service, linkType, linkAttr, address = "s3", "aws_s3_bucket", "bucket", "policy"
+			if bucket := d.Values["bucket"]; bucket != "" {
+				attached = AttachedResource{Value: bucket, Match: LinkYes}
+			} else {
+				attached = AttachedResource{Match: LinkMaybe}
+			}
+		case secretDataSource:
+			service, linkType, linkAttr, address = "secretsmanager", "aws_secretsmanager_secret", "arn", "policy"
+			arn := d.Values["arn"]
+			if arn == "" {
+				arn = d.Values["id"]
+			}
+			switch {
+			case strings.HasPrefix(arn, "arn:"):
+				linkAttr = "arn"
+				attached = AttachedResource{ARN: arn, Match: LinkYes}
+			case d.Values["name"] != "":
+				linkAttr = "name"
+				attached = AttachedResource{Value: d.Values["name"], Match: LinkYes}
+			default:
+				attached = AttachedResource{Match: LinkMaybe}
+			}
+		default:
+			continue
+		}
+		link := PolicyLink{Type: linkType, Attribute: linkAttr, Value: d.Values[linkAttr]}
+		if attached.Value != "" {
+			link.Value = attached.Value
+		}
+		src := PolicySource{
+			Address:   d.Address,
+			Path:      address,
+			Kind:      KindResource,
+			Service:   service,
+			Text:      d.Values[address],
+			Link:      link,
+			Resources: []AttachedResource{attached},
+			Unknown:   d.Deferred || d.Values[address] == "",
+		}
+		if !src.Unknown && attached.Match == LinkMaybe {
+			// The data source doesn't say which resource its policy belongs
+			// to.
+			src.ResourceUnknown = true
+		}
+		if !d.Deferred && src.Text == "" {
+			// Terraform read the resource during the plan and found no
+			// resource policy: the resource has none.
+			continue
+		}
+		if d.Deferred {
+			src.Text = ""
+		}
+		out = append(out, src)
+	}
 	return out
 }
+
+// The data source types that read a resource policy: a bucket's policy and a
+// secret's policy and ARN.
+const (
+	s3PolicyDataSource = "aws_s3_bucket_policy"
+	secretDataSource   = "aws_secretsmanager_secret"
+)
 
 // ManagedPolicyText finds the managed policy with the known ARN arn in the
 // plan: the aws_iam_policy that has it, or a data "aws_iam_policy" source

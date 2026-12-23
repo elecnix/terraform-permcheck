@@ -7,9 +7,29 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/elecnix/terraform-permcheck/internal/iam"
 	"github.com/elecnix/terraform-permcheck/internal/plan"
 	"github.com/elecnix/terraform-permcheck/internal/principal"
 )
+
+// resourcePolicyIndex collects the ARN patterns of the resources of the plan
+// whose resource policy the check reads, by the service prefix of their
+// actions (see principal.ResourcePolicyIndex). A delete adds nothing, since
+// the resource goes away.
+func resourcePolicyIndex(changes []*plan.ResourceChange) principal.ResourcePolicyIndex {
+	out := principal.ResourcePolicyIndex{}
+	for _, rc := range changes {
+		if rc.Change == "delete" {
+			continue
+		}
+		service, patterns, ok := iam.ResourcePolicyResource(rc)
+		if !ok {
+			continue
+		}
+		out[service] = append(out[service], patterns)
+	}
+	return out
+}
 
 // principalLimits returns the limit policies of the mapped principal label:
 // the documents its principals entry names, then the resource control

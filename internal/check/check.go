@@ -426,13 +426,14 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 		sources := plan.PolicySources(in.changes, in.data)
 		exclusives := plan.Exclusives(in.changes)
 		groups := plan.ParseGroups(in.changes, sources, exclusives)
+		resourceIndex := resourcePolicyIndex(in.changes)
 		rcpLimitsOf, err := rcpLimits(opts.ResourceControlPolicies)
 		if err != nil {
 			return Result{}, err
 		}
 		for _, label := range slices.Sorted(maps.Keys(mapped)) {
 			entry := opts.Principals[label]
-			p := principal.Principal{Label: label, Groups: groups, PoliciesOutsidePlan: entry.PoliciesOutsidePlan}
+			p := principal.Principal{Label: label, Groups: groups, PoliciesOutsidePlan: entry.PoliciesOutsidePlan, ResourcePoliciesOutsidePlan: entry.ResourcePoliciesOutsidePlan, ResourcePolicyIndex: resourceIndex}
 			if entry.Address != "" {
 				change, err := principal.Find(in.changes, label, entry.Address)
 				if err != nil {

@@ -39,6 +39,14 @@ type Principal struct {
 	// says the plan isn't the whole set of the principal's identity policies
 	// (see Entry.PoliciesOutsidePlan).
 	PoliciesOutsidePlan bool
+	// ResourcePoliciesOutsidePlan is true when the config's
+	// resource_policies_outside_plan says another stack may set the resource
+	// policy of a resource that the plan doesn't contain (see
+	// Entry.ResourcePoliciesOutsidePlan).
+	ResourcePoliciesOutsidePlan bool
+	// ResourcePolicyIndex holds the ARN patterns of the plan's resources
+	// whose resource policies the check reads (see ResourcePolicyIndex).
+	ResourcePolicyIndex ResourcePolicyIndex
 }
 
 // resourceType returns the resource type of the principal: aws_iam_role or
@@ -317,6 +325,41 @@ func rcpCovers(key, action, resource string) LimitMatch {
 	}
 }
 
+// ResourcePolicyIndex holds the ARN patterns of the plan's resources whose
+// resource policy the check reads, by service prefix. A nil slice stands for
+// a resource whose ARN patterns the plan doesn't know, which may be any
+// resource of the service.
+type ResourcePolicyIndex map[string][][]string
+
+// Contains reports whether the plan has a resource of service whose resource
+// policy the check reads that is or may be the resource a need names. When it
+// doesn't, the resource is outside the plan: another stack may set its
+// resource policy, so a need on it is an unknown source (see Check).
+func (x ResourcePolicyIndex) Contains(service, resource string) bool {
+	for _, patterns := range x[service] {
+		if patterns == nil {
+			return true
+		}
+		if _, m := resourceMatch(resource, patterns); m != plan.LinkMaybe && m != plan.LinkYes {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// resourcePolicyServices are the service prefixes whose resource policies
+// the check reads, apart from KMS and STS, whose resource policy must allow a
+// need anyway (see requiredResourcePolicy). A need of one of these services
+// on a resource outside the plan is an unknown source.
+var resourcePolicyServices = map[string]bool{
+	"secretsmanager": true,
+	"s3":             true,
+	"sqs":            true,
+	"sns":            true,
+	"ecr":            true,
+}
+
 // Applied is a policy source that may apply to a checked need of a
 // principal.
 type Applied struct {
@@ -356,6 +399,12 @@ type Applied struct {
 	// account than the principal's, whose resource policy the plan doesn't
 	// show (see crossAccount). It implies ResourceOutside.
 	CrossAccount bool
+	// ResourcePolicyOutside is set on the implicit source of a resource that
+	// the plan doesn't contain, of a service whose resource policies the
+	// check reads (see ResourcePolicyIndex). A resource policy of another
+	// stack may grant or deny the need. This source has no address and
+	// unknown text.
+	ResourcePolicyOutside bool
 	// Resource is the need's resource of a source with ResourceOutside. It
 	// is empty for a need without resources, which may act on any resource
 	// of the service.
@@ -571,6 +620,22 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 					ResourceOutside: true,
 					CrossAccount:    cross,
 					Resource:        resource,
+				})
+			}
+		}
+		if !twoSided && p.ResourcePoliciesOutsidePlan && resource != "" && resource != "*" && resourcePolicyServices[service] && !found && !p.ResourcePolicyIndex.Contains(service, resource) {
+			// The plan doesn't contain the need's resource, so another stack
+			// may set its resource policy, which may grant (or deny) the
+			// need. The plan's resources of the service keep the closed-world
+			// rule: their policy is the plan's, or empty when it sets none.
+			merged = append(merged, policy.UnknownSource())
+			if !outsideSeen[resource] {
+				outsideSeen[resource] = true
+				outside = append(outside, Applied{
+					PolicySource:          plan.PolicySource{Kind: plan.KindResource, Service: service, Unknown: true, OutsidePlan: true},
+					Match:                 plan.LinkYes,
+					ResourcePolicyOutside: true,
+					Resource:              resource,
 				})
 			}
 		}

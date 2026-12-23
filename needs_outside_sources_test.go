@@ -252,3 +252,198 @@ func TestPoliciesOutsidePlan_InPlanUser(t *testing.T) {
 		t.Errorf("stderr has no line %q:\n%s", line, stderr)
 	}
 }
+
+// A same-account resource policy outside the plan (issue #218). PermCheck
+// reads the resource policies of Secrets Manager, S3, SQS, SNS and ECR only
+// when the plan has them. By default the plan is assumed to list every
+// policy, so a resource that the plan doesn't contain has no resource policy
+// and the identity policies decide. With resource_policies_outside_plan on a
+// principals entry, a need of the principal on a resource that the plan
+// doesn't contain is an unknown source instead: covered by default, and
+// unverified with policy_unknown under --strict-resources. A resource that
+// the plan contains keeps the closed-world rule, and a data source that reads
+// the policy gives its text, Denies included.
+func TestResourcePolicyOutsidePlan_ConfigKey(t *testing.T) {
+	role := change("aws_iam_role.task", `"name": "app-task", "arn": "arn:aws:iam::123456789012:role/app-task"`)
+	policy := change("aws_iam_role_policy.task", `"name": "logs", "role": "app-task", "policy": "`+policyTextMulti("Allow", []string{"logs:PutLogEvents", "s3:GetObject"}, []string{"*", "arn:aws:s3:::app-granted/*"})+`"`)
+	bucket := change("aws_s3_bucket.app_data", `"bucket": "app-data"`)
+	unknownBucket := change("aws_s3_bucket.named", `"bucket": null`)
+	needs := `{"sid": "PutLogs", "principal": "task", "actions": ["logs:PutLogEvents"], "resources": ["arn:aws:logs:us-east-1:123456789012:log-group:app:*"]},
+		{"sid": "ReadObject", "principal": "task", "actions": ["s3:GetObject"], "resources": ["arn:aws:s3:::app-data/report.csv"]},
+		{"sid": "ReadSecret", "principal": "task", "actions": ["secretsmanager:GetSecretValue"], "resources": ["arn:aws:secretsmanager:us-east-1:123456789012:secret:app-db-AbCdEf"]},
+		{"sid": "ReadParams", "principal": "task", "actions": ["ssm:GetParameter"], "resources": ["arn:aws:ssm:us-east-1:123456789012:parameter/app/*"]},
+		{"sid": "ListBuckets", "principal": "task", "actions": ["s3:ListAllMyBuckets"], "resources": ["*"]},
+		{"sid": "AnySqs", "principal": "task", "actions": ["sqs:SendMessage"]},
+		{"sid": "ReadGranted", "principal": "task", "actions": ["s3:GetObject"], "resources": ["arn:aws:s3:::app-granted/report.csv"]}`
+	configWith := func(extra string) string {
+		if extra != "" {
+			extra = ", " + extra
+		}
+		return writeConfig(t, t.TempDir(), `{
+			"principals": {"task": {"address": "aws_iam_role.task"`+extra+`}},
+			"needs": [`+needs+`]
+		}`)
+	}
+	config := configWith(`"resource_policies_outside_plan": true`)
+	plain := configWith("")
+
+	// Without the key, the plan is assumed to list every policy, and a need
+	// that no policy grants is missing.
+	assertVerdicts(t, "without the key", strictVerdicts(t, writePlan(t, role, policy), plain), []string{
+		"ReadObject s3:GetObject",
+		"ReadSecret secretsmanager:GetSecretValue",
+		"ReadParams ssm:GetParameter",
+		"ListBuckets s3:ListAllMyBuckets",
+		"AnySqs sqs:SendMessage",
+	})
+
+	// With the key, the plan holds no S3 bucket and no secret: both needs are
+	// unverified under --strict-resources, and the other needs keep their
+	// verdicts: a need on "*" and a need without resources act on no
+	// particular resource, and a service without resource policies has none.
+	assertVerdicts(t, "no resource in the plan", strictVerdicts(t, writePlan(t, role, policy), config), []string{
+		"ReadObject s3:GetObject unverified policy_unknown",
+		"ReadSecret secretsmanager:GetSecretValue unverified policy_unknown",
+		"ReadParams ssm:GetParameter",
+		"ListBuckets s3:ListAllMyBuckets",
+		"AnySqs sqs:SendMessage",
+	})
+	_, stderr, _ := runValidate(t, "--plan-file", writePlan(t, role, policy), "--config", config)
+	if line := `notice: arn:aws:s3:::app-data/report.csv isn't in the plan, so the plan doesn't show its resource policy, which another stack may set; needs of "task" on it may be granted by that policy`; !strings.Contains(stderr, line+"\n") {
+		t.Errorf("stderr has no line %q:\n%s", line, stderr)
+	}
+
+	// The plan has the bucket and no policy for it: the plan's bucket policy
+	// is empty, and the need is missing.
+	assertVerdicts(t, "bucket in the plan", strictVerdicts(t, writePlan(t, role, policy, bucket), config), []string{
+		"ReadObject s3:GetObject",
+		"ReadSecret secretsmanager:GetSecretValue unverified policy_unknown",
+		"ReadParams ssm:GetParameter",
+		"ListBuckets s3:ListAllMyBuckets",
+		"AnySqs sqs:SendMessage",
+	})
+
+	// The plan has a bucket whose name it doesn't know yet, so it may be the
+	// need's bucket: the closed-world rule still applies.
+	assertVerdicts(t, "bucket name computed", strictVerdicts(t, writePlan(t, role, policy, unknownBucket), config), []string{
+		"ReadObject s3:GetObject",
+		"ReadSecret secretsmanager:GetSecretValue unverified policy_unknown",
+		"ReadParams ssm:GetParameter",
+		"ListBuckets s3:ListAllMyBuckets",
+		"AnySqs sqs:SendMessage",
+	})
+
+	// The json report lists the implicit source of each outside resource,
+	// once per resource: the two S3 resources and the secret.
+	r := outsideReport(t, "--plan-file", writePlan(t, role, policy), "--config", config, "--strict-resources")
+	var outside []string
+	for _, s := range r.PolicySources[0].Sources {
+		if s.UnknownReason == "outside_plan" && s.Address == "" {
+			outside = append(outside, s.Kind+" "+s.Text+" "+s.UnknownReason+" "+s.Link)
+		}
+	}
+	assertVerdicts(t, "implicit sources", outside, []string{
+		"resource unknown outside_plan yes",
+		"resource unknown outside_plan yes",
+		"resource unknown outside_plan yes",
+	})
+}
+
+// planWithData writes a plan with the resource changes and the prior_state
+// data sources given.
+func planWithData(t *testing.T, resources, dataSources string) string {
+	t.Helper()
+	path := t.TempDir() + "/plan.json"
+	if err := writeFile(path, `{
+		"format_version": "1.2",
+		"resource_changes": [`+resources+`],
+		"prior_state": {"values": {"root_module": {"resources": [`+dataSources+`]}}}
+	}`); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// A data source supplies the resource policy of a resource that the plan
+// doesn't contain: data "aws_s3_bucket_policy" for a bucket and
+// data "aws_secretsmanager_secret" for a secret. Its policy grants and denies
+// as a resource policy of the plan does, even without the config key.
+func TestResourcePolicyOutsidePlan_DataSource(t *testing.T) {
+	role := change("aws_iam_role.task", `"name": "app-task", "arn": "arn:aws:iam::123456789012:role/app-task"`)
+	taskARN := "arn:aws:iam::123456789012:role/app-task"
+	// The identity policy denies nothing and grants s3:PutObject only.
+	policy := change("aws_iam_role_policy.task", `"name": "logs", "role": "app-task", "policy": "`+policyText("Allow", "s3:PutObject")+`"`)
+	escape := func(s string) string {
+		raw, _ := json.Marshal(s)
+		return string(raw[1 : len(raw)-1])
+	}
+	s3Data := func(policy string) string {
+		return `{"address": "data.aws_s3_bucket_policy.app_data", "mode": "data", "type": "aws_s3_bucket_policy", "name": "app_data",
+			"values": {"bucket": "app-data", "policy": "` + escape(policy) + `"}}`
+	}
+	secretData := func(policy string) string {
+		return `{"address": "data.aws_secretsmanager_secret.app_db", "mode": "data", "type": "aws_secretsmanager_secret", "name": "app_db",
+			"values": {"arn": "arn:aws:secretsmanager:us-east-1:123456789012:secret:app-db-AbCdEf", "policy": "` + escape(policy) + `"}}`
+	}
+	config := writeConfig(t, t.TempDir(), `{
+		"principals": {"task": {"address": "aws_iam_role.task"}},
+		"needs": [
+			{"sid": "ReadObject", "principal": "task", "actions": ["s3:GetObject"], "resources": ["arn:aws:s3:::app-data/report.csv"]},
+			{"sid": "WriteObject", "principal": "task", "actions": ["s3:PutObject"], "resources": ["arn:aws:s3:::app-data/report.csv"]},
+			{"sid": "ReadSecret", "principal": "task", "actions": ["secretsmanager:GetSecretValue"], "resources": ["arn:aws:secretsmanager:us-east-1:123456789012:secret:app-db-AbCdEf"]}
+		]
+	}`)
+	grantObject := `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"` + taskARN + `"},"Action":"s3:GetObject","Resource":"arn:aws:s3:::app-data/*"}]}`
+	denyObject := `{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Principal":"*","Action":"s3:PutObject","Resource":"arn:aws:s3:::app-data/*"}]}`
+	grantSecret := `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"` + taskARN + `"},"Action":"secretsmanager:GetSecretValue","Resource":"*"}]}`
+
+	// The data sources grant the reads and deny the write.
+	plan := planWithData(t,
+		role+`,`+policy,
+		s3Data(grantObject)+`,`+s3Data(denyObject)+`,`+secretData(grantSecret))
+	assertVerdicts(t, "data source grants and denies", strictVerdicts(t, plan, config), []string{
+		"WriteObject s3:PutObject",
+	})
+	assertVerdicts(t, "data source grants and denies, missing", missingVerdicts(t, plan, config), []string{
+		"WriteObject s3:PutObject",
+	})
+
+	// A data source that reads the policy of another bucket decides nothing
+	// about the need's bucket: without the config key the need is missing.
+	otherPlan := planWithData(t, role+`,`+policy, strings.ReplaceAll(s3Data(grantObject), `"app-data"`, `"other-data"`))
+	assertVerdicts(t, "data source of another bucket", strictVerdicts(t, otherPlan, config), []string{
+		"ReadObject s3:GetObject",
+		"ReadSecret secretsmanager:GetSecretValue",
+	})
+
+	// A deferred read leaves the policy text unknown: covered by default and
+	// unverified with policy_unknown, with a notice.
+	deferred := `{"address": "data.aws_s3_bucket_policy.app_data", "mode": "data", "type": "aws_s3_bucket_policy", "name": "app_data",
+		"change": {"actions": ["read"], "after": {"bucket": "app-data"}, "after_unknown": {"policy": true}}}`
+	deferredPlan := t.TempDir() + "/plan.json"
+	if err := writeFile(deferredPlan, `{"format_version": "1.2", "resource_changes": [`+role+`,`+policy+`,`+deferred+`]}`); err != nil {
+		t.Fatal(err)
+	}
+	assertVerdicts(t, "deferred read", strictVerdicts(t, deferredPlan, config), []string{
+		"ReadObject s3:GetObject unverified policy_unknown",
+		"ReadSecret secretsmanager:GetSecretValue",
+	})
+}
+
+// missingVerdicts runs the validate command in the default mode and returns
+// its findings.
+func missingVerdicts(t *testing.T, planPath, config string) []string {
+	t.Helper()
+	r := runOutsideJSON(t, "--plan-file", planPath, "--config", config)
+	return verdicts(r)
+}
+
+// policyTextMulti returns an escaped policy with one Allow or Deny statement
+// per action on its resource.
+func policyTextMulti(effect string, actions, resources []string) string {
+	var stmts []string
+	for i := range actions {
+		stmts = append(stmts, `{\"Effect\":\"`+effect+`\",\"Action\":\"`+actions[i]+`\",\"Resource\":\"`+resources[i]+`\"}`)
+	}
+	return `{\"Version\":\"2012-10-17\",\"Statement\":[` + strings.Join(stmts, ",") + `]}`
+}

@@ -65,6 +65,9 @@ func sourceNotice(p check.PrincipalSources, s principal.Applied) string {
 	if s.CrossAccount {
 		return crossAccountNotice(p, s.Resource)
 	}
+	if s.ResourcePolicyOutside {
+		return resourcePolicyOutsideNotice(p, s.Resource)
+	}
 	if s.ResourceOutside {
 		return outsideKeyNotice(p, s.Resource)
 	}
@@ -199,6 +202,13 @@ func outsideKeyNotice(p check.PrincipalSources, resource string) string {
 		return fmt.Sprintf("notice: a need of %q without resources may act on a KMS key outside the plan, whose key policy is unknown; needs of %q may be granted by it", p.Label, p.Label)
 	}
 	return fmt.Sprintf("notice: KMS key %s isn't in the plan, so its key policy is unknown; needs of %q may be granted by it", resource, p.Label)
+}
+
+// resourcePolicyOutsideNotice is the notice of the implicit source of a
+// resource that the plan doesn't contain, of a service whose resource
+// policies the check reads. Another stack may set its resource policy.
+func resourcePolicyOutsideNotice(p check.PrincipalSources, resource string) string {
+	return fmt.Sprintf("notice: %s isn't in the plan, so the plan doesn't show its resource policy, which another stack may set; needs of %q on it may be granted by that policy", resource, p.Label)
 }
 
 // crossAccountNotice is the notice of the implicit source of a resource in
