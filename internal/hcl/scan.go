@@ -38,9 +38,10 @@ type exprAttr struct {
 }
 
 // bodyBlock is one block of a terraform file that matters to a check: a
-// resource, a data source, a variable, a module call or a locals block.
+// resource, a data source, a variable, a module call, an import or a locals
+// block.
 type bodyBlock struct {
-	kind  string // "resource", "data", "variable", "module" or "locals"
+	kind  string // "resource", "data", "variable", "module", "import" or "locals"
 	typ   string // resource and data: the terraform type
 	name  string // resource, data, variable and module: the label
 	file  string
@@ -250,6 +251,14 @@ func scanBlocks(file string, toks []token) []*bodyBlock {
 			}
 			out = append(out, &bodyBlock{kind: t.text, name: name, file: file, line: t.line, attrs: attrs})
 			i = next
+		case "import":
+			if i+1 < len(toks) && isPunct(toks[i+1], "{") {
+				attrs, next := scanBody(toks, i+1)
+				out = append(out, &bodyBlock{kind: "import", file: file, line: t.line, attrs: attrs})
+				i = next
+				continue
+			}
+			i++
 		case "locals":
 			if i+1 < len(toks) && isPunct(toks[i+1], "{") {
 				attrs, next := scanBody(toks, i+1)
@@ -411,6 +420,37 @@ func tightAfter(s string) bool {
 		return true
 	}
 	return false
+}
+
+// importTarget reads the resource address an import block's to attribute
+// names: a traversal of a resource type, a name and an optional count or
+// for_each index, such as aws_s3_bucket.logs or aws_s3_bucket.logs[0]. The
+// name keeps the index as terraform addresses it. It reports false for any
+// other expression, since the block then names no resource type.
+func importTarget(b *bodyBlock) (typ, name string, ok bool) {
+	to, ok := b.attr("to")
+	if !ok {
+		return "", "", false
+	}
+	toks := to.toks
+	if len(toks) < 3 || toks[0].kind != tokIdent || !isPunct(toks[1], ".") || toks[2].kind != tokIdent {
+		return "", "", false
+	}
+	typ, name = toks[0].text, toks[2].text
+	rest := toks[3:]
+	if len(rest) == 0 {
+		return typ, name, true
+	}
+	if len(rest) != 3 || !isPunct(rest[0], "[") || !isPunct(rest[2], "]") {
+		return "", "", false
+	}
+	switch key := rest[1]; {
+	case key.kind == tokNumber:
+		return typ, name + "[" + key.text + "]", true
+	case key.kind == tokString && !key.interp:
+		return typ, name + "[" + strconv.Quote(key.text) + "]", true
+	}
+	return "", "", false
 }
 
 // literalString returns the value of an attribute that is a single string

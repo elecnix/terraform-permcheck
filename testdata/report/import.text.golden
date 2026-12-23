@@ -1,0 +1,9 @@
+--- stdout ---
+--- stderr ---
+Missing IAM permissions (2):
+  lambda:GetFunction [required]
+    → aws_lambda_permission.invoke (import)
+  lambda:RemovePermission [required]
+    → aws_lambda_permission.invoke (update)
+
+1 resource change checked, 2 distinct missing permissions found.

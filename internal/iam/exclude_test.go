@@ -89,3 +89,24 @@ func TestApplyExclusions_NoExclusions(t *testing.T) {
 		t.Fatalf("kept=%d excluded=%d, want 3/0", len(kept), len(excluded))
 	}
 }
+
+// TestApplyExclusions_ImportOperation verifies that an exclusion scoped to
+// the import operation hides an import finding and leaves an update finding
+// of the same action reported.
+func TestApplyExclusions_ImportOperation(t *testing.T) {
+	imported := []MissingAction{
+		{ResourceType: "aws_lambda_permission", ResourceName: "a", Change: "import", Action: "lambda:GetPolicy", Class: ClassManagement},
+		{ResourceType: "aws_lambda_permission", ResourceName: "a", Change: "update", Action: "lambda:GetPolicy", Class: ClassManagement},
+	}
+	excl := []Exclusion{{Permission: "lambda:GetPolicy", Operations: []string{"import"}, Reason: "import role cannot read policy"}}
+	if err := ValidateExclusions(excl); err != nil {
+		t.Fatalf("ValidateExclusions: %v", err)
+	}
+	kept, excluded := ApplyExclusions(imported, excl)
+	if len(excluded) != 1 || excluded[0].Change != "import" {
+		t.Fatalf("excluded = %+v, want the import finding", excluded)
+	}
+	if len(kept) != 1 || kept[0].Change != "update" {
+		t.Fatalf("kept = %+v, want the update finding", kept)
+	}
+}

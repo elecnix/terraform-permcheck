@@ -131,3 +131,34 @@ resource "aws_s3_bucket" "real" {
 		t.Errorf("attributes = %+v, want bucket only", blocks[0].attrs)
 	}
 }
+
+func TestScanBlocks_ImportBlock(t *testing.T) {
+	src := `
+import {
+  to = aws_s3_bucket.logs
+  id = "my-logs-bucket"
+}
+
+resource "aws_s3_bucket" "logs" {
+  bucket = "my-logs-bucket"
+}
+`
+	blocks := scanBlocks("main.tf", tokenize(src))
+	if len(blocks) != 2 {
+		t.Fatalf("blocks = %+v, want an import and a resource", blocks)
+	}
+	imp := blocks[0]
+	if imp.kind != "import" || imp.line != 2 {
+		t.Fatalf("block[0] = %+v, want an import at line 2", imp)
+	}
+	to, ok := imp.attr("to")
+	if !ok {
+		t.Fatal("import block has no to attribute")
+	}
+	if got := to.text; got != "aws_s3_bucket.logs" {
+		t.Errorf("to = %q, want aws_s3_bucket.logs", got)
+	}
+	if _, ok := imp.attr("id"); !ok {
+		t.Error("import block has no id attribute")
+	}
+}

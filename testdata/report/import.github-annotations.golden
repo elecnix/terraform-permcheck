@@ -1,0 +1,6 @@
+--- stdout ---
+::warning title=Missing IAM permission::lambda:GetFunction needed by: aws_lambda_permission.invoke (import)
+::warning title=Missing IAM permission::lambda:RemovePermission needed by: aws_lambda_permission.invoke (update)
+
+1 resource change checked, 2 distinct missing permissions found.
+--- stderr ---

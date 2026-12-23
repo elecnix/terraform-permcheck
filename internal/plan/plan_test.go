@@ -3,6 +3,7 @@ package plan
 import (
 	"encoding/json"
 	"os"
+	"reflect"
 	"testing"
 )
 
@@ -1053,5 +1054,145 @@ func TestConfigIndex_RejectsMalformedAddresses(t *testing.T) {
 	}
 	if idx.resource(`module.a[0].module.b["k"]`, "aws_x", "r") == nil {
 		t.Error("a well-formed nested address must resolve")
+	}
+}
+
+func TestParse_ImportChangeIsChecked(t *testing.T) {
+	// A resource change that an import block targets carries change.importing
+	// and the actions ["no-op"]. The apply runs the importer and a read, so
+	// the change is an import, not a no-op, and needs checking.
+	raw := []byte(`{
+		"resource_changes": [
+			{
+				"address": "aws_lambda_permission.invoke",
+				"mode": "managed",
+				"type": "aws_lambda_permission",
+				"name": "invoke",
+				"change": {
+					"actions": ["no-op"],
+					"before": null,
+					"after": {"function_name": "checkout", "statement_id": "AllowInvoke"},
+					"importing": {"id": "AllowInvoke/checkout"}
+				}
+			}
+		]
+	}`)
+	changes, err := Parse(raw, "aws_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes) != 1 {
+		t.Fatalf("expected 1 change, got %d", len(changes))
+	}
+	rc := changes[0]
+	if rc.Change != "import" {
+		t.Fatalf("Change = %q, want import", rc.Change)
+	}
+	if !rc.Checked() {
+		t.Error("Checked() = false for an import, want true")
+	}
+	if !rc.Attributes["function_name"] {
+		t.Errorf("Attributes = %v, want function_name from after", rc.Attributes)
+	}
+	if rc.ChangedAttributes == nil || rc.ChangedAttributes["function_name"] {
+		t.Errorf("ChangedAttributes = %v, want known and unchanged: an import applies no diff", rc.ChangedAttributes)
+	}
+}
+
+func TestParse_ImportWithUpdateYieldsImportThenUpdate(t *testing.T) {
+	// A config-driven import that also changes the object plans an update with
+	// importing set. Terraform imports and reads first, then updates.
+	raw := []byte(`{
+		"resource_changes": [
+			{
+				"address": "aws_iam_access_key.k",
+				"mode": "managed",
+				"type": "aws_iam_access_key",
+				"name": "k",
+				"change": {
+					"actions": ["update"],
+					"before": null,
+					"after": {"status": "Inactive"},
+					"importing": {"id": "AKIAEXAMPLE"}
+				}
+			}
+		]
+	}`)
+	changes, err := Parse(raw, "aws_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := summary(changes), []string{"aws_iam_access_key.k import", "aws_iam_access_key.k update"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("changes = %v, want %v", got, want)
+	}
+	for _, rc := range changes {
+		if !rc.Checked() {
+			t.Errorf("%s is not checked, want every import side checked", rc.Change)
+		}
+	}
+	if changes[1].ChangedAttributes == nil || !changes[1].ChangedAttributes["status"] {
+		t.Errorf("update ChangedAttributes = %v, want status changed", changes[1].ChangedAttributes)
+	}
+}
+
+func TestParse_PlanOnlyImportHasNoState(t *testing.T) {
+	// A plan-only import names its target by importing.id and carries no state.
+	// Presence stays unknown, so the permissions the import may need stay
+	// reported.
+	raw := []byte(`{
+		"resource_changes": [
+			{
+				"address": "aws_s3_bucket.logs",
+				"mode": "managed",
+				"type": "aws_s3_bucket",
+				"name": "logs",
+				"change": {
+					"actions": ["no-op"],
+					"before": null,
+					"after": null,
+					"importing": {"id": "my-logs-bucket"}
+				}
+			}
+		]
+	}`)
+	changes, err := Parse(raw, "aws_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes) != 1 || changes[0].Change != "import" {
+		t.Fatalf("changes = %v, want one import", summary(changes))
+	}
+	if changes[0].Attributes != nil {
+		t.Errorf("Attributes = %v, want nil (unknown) with no state", changes[0].Attributes)
+	}
+}
+
+func TestParse_NullImportingStaysNoOp(t *testing.T) {
+	// Plan JSON writes importing: null for a change no import block targets.
+	raw := []byte(`{
+		"resource_changes": [
+			{
+				"address": "aws_sqs_queue.q",
+				"mode": "managed",
+				"type": "aws_sqs_queue",
+				"name": "q",
+				"change": {
+					"actions": ["no-op"],
+					"before": {"name": "q"},
+					"after": {"name": "q"},
+					"importing": null
+				}
+			}
+		]
+	}`)
+	changes, err := Parse(raw, "aws_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes) != 1 || changes[0].Change != NoOp {
+		t.Fatalf("changes = %v, want one no-op", summary(changes))
+	}
+	if changes[0].Checked() {
+		t.Error("Checked() = true for a no-op, want false")
 	}
 }

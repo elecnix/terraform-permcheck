@@ -155,6 +155,7 @@ func (in Input) WithDataSources(data []plan.DataSource) Input {
 // what terraform would change, so it checks every resource type it finds,
 // except a block that creates no instance: hcl.ParseDir marks a block whose
 // count or for_each is zero for every module call absent, with the reason.
+// An import block is checked as an import of the type its to address names.
 func FromHCL(blocks []hcl.ResourceBlock) Input {
 	return Input{blocks: blocks, static: true}
 }

@@ -390,3 +390,78 @@ resource "aws_s3_bucket" "b" {
 		t.Errorf("bucket b attributes = %v, want [bucket]", blocks[1].Attributes)
 	}
 }
+
+func TestParseFile_ImportBlocks(t *testing.T) {
+	src := `
+import {
+  to = aws_s3_bucket.logs
+  id = "my-logs-bucket"
+}
+
+import {
+  to = aws_kms_key.one[0]
+  id = "1234"
+}
+
+import {
+  to = aws_secretsmanager_secret.s["k"]
+  id = "arn:aws:secretsmanager:us-east-1:123456789012:secret:x"
+}
+
+import {
+  to = var.target
+  id = "unknown"
+}
+
+resource "aws_s3_bucket" "logs" {
+  bucket = "my-logs-bucket"
+}
+`
+	blocks, err := parseFile("main.tf", src)
+	if err != nil {
+		t.Fatalf("parseFile failed: %v", err)
+	}
+	expected := []struct {
+		Mode string
+		Type string
+		Name string
+		Line int
+	}{
+		{Mode: "import", Type: "aws_s3_bucket", Name: "logs", Line: 2},
+		{Mode: "import", Type: "aws_kms_key", Name: "one[0]", Line: 7},
+		{Mode: "import", Type: "aws_secretsmanager_secret", Name: `s["k"]`, Line: 12},
+		{Mode: "resource", Type: "aws_s3_bucket", Name: "logs", Line: 22},
+	}
+	if len(blocks) != len(expected) {
+		t.Fatalf("blocks = %+v, want %d", blocks, len(expected))
+	}
+	for i, exp := range expected {
+		got := blocks[i]
+		if got.Mode != exp.Mode || got.Type != exp.Type || got.Name != exp.Name || got.Line != exp.Line {
+			t.Errorf("block[%d] = %s %s.%s line %d, want %s %s.%s line %d",
+				i, got.Mode, got.Type, got.Name, got.Line, exp.Mode, exp.Type, exp.Name, exp.Line)
+		}
+	}
+}
+
+func TestScanBlocks_ImportBlockSkipsOtherExpressions(t *testing.T) {
+	src := `
+import {
+  to = aws_s3_bucket.logs[count.index]
+  id = "my-logs-bucket"
+}
+`
+	blocks := parseFileNoErr(t, "main.tf", src)
+	if len(blocks) != 0 {
+		t.Errorf("blocks = %+v, want none: to is not a literal resource address", blocks)
+	}
+}
+
+func parseFileNoErr(t *testing.T, name, src string) []ResourceBlock {
+	t.Helper()
+	blocks, err := parseFile(name, src)
+	if err != nil {
+		t.Fatalf("parseFile: %v", err)
+	}
+	return blocks
+}
