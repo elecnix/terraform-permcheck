@@ -138,6 +138,41 @@ func TestRequirements_UnresolvedTypesComeBack(t *testing.T) {
 	}
 }
 
+// TestRequirements_HiddenGateKeepsTheActionsTargets checks that an action the
+// plan needs only through a hidden gate (aws_s3_bucket tags) is required when
+// the plan sets the attribute and left out when it does not.
+func TestRequirements_HiddenGateKeepsTheActionsTargets(t *testing.T) {
+	resolver := typeKeyedResolver{
+		"aws_s3_bucket": actionsSchema(map[string][]string{"create": {"s3:CreateBucket", "s3:PutBucketTagging"}}),
+	}
+	tagged := []*plan.ResourceChange{{
+		Type: "aws_s3_bucket", Name: "b", Change: "create",
+		Attributes: map[string]bool{"tags": true},
+	}}
+	if _, ok := requiredOf(t, tagged, resolver, DefaultFilter())["aws_s3_bucket.b s3:PutBucketTagging"]; !ok {
+		t.Errorf("a tagged bucket needs s3:PutBucketTagging")
+	}
+
+	untagged := []*plan.ResourceChange{{
+		Type: "aws_s3_bucket", Name: "b", Change: "create",
+		Attributes: map[string]bool{"bucket": true},
+	}}
+	if _, ok := requiredOf(t, untagged, resolver, DefaultFilter())["aws_s3_bucket.b s3:PutBucketTagging"]; ok {
+		t.Errorf("a bucket with no tags does not need s3:PutBucketTagging")
+	}
+
+	// With no attribute data, as in static HCL mode, the hidden gate holds;
+	// the default filter still drops the optional action, since no block
+	// shows the feature used, and no filter keeps it.
+	static := []*plan.ResourceChange{{Type: "aws_s3_bucket", Name: "b", Change: "create"}}
+	if _, ok := requiredOf(t, static, resolver, DefaultFilter())["aws_s3_bucket.b s3:PutBucketTagging"]; ok {
+		t.Errorf("the default filter drops an unused optional action in static mode")
+	}
+	if _, ok := requiredOf(t, static, resolver, FilterConfig{})["aws_s3_bucket.b s3:PutBucketTagging"]; !ok {
+		t.Errorf("with no filter the hidden-gated action is kept in static mode")
+	}
+}
+
 // TestRequiredNeeds_TargetsAndDependents checks the declared needs a policy
 // document covers: one entry per need resource, "*" marked every-resource, and
 // the dependent action of a need on no target.

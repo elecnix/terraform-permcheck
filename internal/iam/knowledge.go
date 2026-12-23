@@ -254,16 +254,18 @@ var hiddenGates = map[string]map[string][]Gate{
 
 // withHiddenGates returns the gates of action on tfType, with the gates of
 // hiddenGates in place of the producer's when every producer path is
-// ungated. A best-effort producer path stays best-effort.
-func withHiddenGates(tfType, action string, gates []Gate) []Gate {
+// ungated. A best-effort producer path stays best-effort. It reports whether
+// the hidden gates replaced the producer's, in which case every producer path
+// runs whenever one of the hidden gates holds: the producer's are all ungated.
+func withHiddenGates(tfType, action string, gates []Gate) ([]Gate, bool) {
 	hidden, ok := hiddenGates[tfType][action]
 	if !ok {
-		return gates
+		return gates, false
 	}
 	bestEffort := len(gates) > 0
 	for _, g := range gates {
 		if !g.Ungated() {
-			return gates
+			return gates, false
 		}
 		bestEffort = bestEffort && g.BestEffort
 	}
@@ -272,7 +274,7 @@ func withHiddenGates(tfType, action string, gates []Gate) []Gate {
 		g.BestEffort = bestEffort
 		out[i] = g
 	}
-	return out
+	return out, true
 }
 
 // ruleIndex looks up a rule by action name.

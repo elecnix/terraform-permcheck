@@ -375,14 +375,14 @@ func checkChangeCollecting(rc *plan.ResourceChange, reqs []targeted, doc Grants,
 	// classify decides whether the plan reports an action on its own: some
 	// path's gate holds, no sub-resource owns it, and the filter keeps its
 	// class. It returns the class and the gate attribute the report shows.
-	classify := func(paths actionPaths) (class Class, gateAttr string, kept bool) {
-		action := paths.action
+	// gates are the effective gates of the action, after the hidden-gate
+	// substitution (see withHiddenGates).
+	classify := func(action string, gates []Gate) (class Class, gateAttr string, kept bool) {
 		// An action is needed when the gate of any path that reaches it
 		// holds. A gate holds when its presence test and its change test
 		// both pass. When the plan does not show presence (static HCL
 		// mode) or change (static mode, or a delete with no planned
 		// state), that test passes, so the permission is kept.
-		gates := withHiddenGates(rc.Type, action, paths.gates())
 		needed, gateAttr, bestEffort := evaluateGates(gates, rc)
 		if !needed {
 			return 0, "", false
@@ -419,22 +419,29 @@ func checkChangeCollecting(rc *plan.ResourceChange, reqs []targeted, doc Grants,
 	// it, is still reported with its parent.
 	direct := make(map[string]bool, len(groups))
 	for _, g := range groups {
-		if _, _, kept := classify(g); kept {
+		gates, _ := withHiddenGates(rc.Type, g.action, g.gates())
+		if _, _, kept := classify(g.action, gates); kept {
 			direct[g.action] = true
 		}
 	}
 	for _, paths := range groups {
 		action := paths.action
-		class, gateAttr, kept := classify(paths)
+		gates, hidden := withHiddenGates(rc.Type, action, paths.gates())
+		class, gateAttr, kept := classify(action, gates)
 		if !kept {
 			continue
 		}
-		// held are the paths that run for this change: the ones whose gates
-		// hold.
+		// held are the paths that run for this change: the ones whose gate
+		// holds. When a hidden gate decided the action, every producer path
+		// is ungated and so runs when the action is needed.
 		var held []targeted
-		for _, p := range paths.paths {
-			if p.holds(rc) {
-				held = append(held, p)
+		if hidden {
+			held = paths.paths
+		} else {
+			for _, p := range paths.paths {
+				if p.holds(rc) {
+					held = append(held, p)
+				}
 			}
 		}
 		emit(action, class, gateAttr, "", held)

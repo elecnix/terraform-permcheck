@@ -104,6 +104,34 @@ func TestPolicy_SidIsAlphanumericAndUnique(t *testing.T) {
 	}
 }
 
+// TestPolicy_SidFitsIAMsLimit: the Sid of a long source and target is cut to
+// the 128 characters IAM accepts, and a counter that makes it unique fits too.
+func TestPolicy_SidFitsIAMsLimit(t *testing.T) {
+	longName := "aws_" + strings.Repeat("very_long_resource_name_", 5)
+	doc := policyOf(t,
+		required("aws_iam_role", longName+"a", "iam:CreateRole"),
+		required("aws_iam_role", longName+"a", "iam:PassRole", "arn:*:iam::*:role/x"),
+		required("aws_iam_role", longName+"a", "iam:AttachRolePolicy", "arn:*:iam::*:role/y"),
+		required("aws_iam_role", longName+"b", "iam:CreateRole"),
+	)
+	seen := map[string]bool{}
+	for _, s := range doc.Statement {
+		if len(s.Sid) == 0 || len(s.Sid) > maxSidLen {
+			t.Errorf("Sid %q has %d characters, want 1 to %d", s.Sid, len(s.Sid), maxSidLen)
+		}
+		if seen[s.Sid] {
+			t.Errorf("Sid %q is used twice", s.Sid)
+		}
+		seen[s.Sid] = true
+		if strings.Trim(s.Sid, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != "" {
+			t.Errorf("Sid %q is not alphanumeric", s.Sid)
+		}
+	}
+	if len(seen) != 4 {
+		t.Errorf("statements = %d, want 4 distinct Sids", len(seen))
+	}
+}
+
 func TestPolicy_NeedsAndEveryResource(t *testing.T) {
 	need := iam.RequiredAction{MissingAction: iam.MissingAction{Need: "EcrVerify", Action: "ecr:DescribeImages", Class: iam.ClassManagement}}
 	every := required("aws_dynamodb_table", "t", "dynamodb:CreateTable")

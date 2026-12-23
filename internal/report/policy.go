@@ -141,13 +141,11 @@ func policySidBase(name string) string {
 	if b.Len() == 0 {
 		return "Statement"
 	}
-	// IAM caps a Sid at 128 characters. The longest name kept is 100, leaving
-	// room for the target suffix and a counter without cutting the name.
-	if s := b.String(); len(s) > 100 {
-		return s[:100]
-	}
 	return b.String()
 }
+
+// maxSidLen is the longest Sid IAM accepts.
+const maxSidLen = 128
 
 // targetLabel names a statement's target for a Sid suffix: the service of the
 // first ARN form, such as "Iam" for "arn:*:iam::*:role/app", or "All" for "*".
@@ -163,14 +161,26 @@ func targetLabel(resources []string) string {
 }
 
 // uniqueSid returns base, or base with the first counter that makes it unique
-// among the document's statements.
+// among the document's statements. The result is cut to the length IAM
+// accepts, room for the counter included: the suffix and a counter are added
+// after the source and the target are named, so the length is capped here and
+// nowhere else.
 func uniqueSid(base string, used map[string]bool) string {
-	sid := base
+	sid := truncateSid(base, "")
 	for n := 2; used[sid]; n++ {
-		sid = fmt.Sprintf("%s%d", base, n)
+		suffix := fmt.Sprintf("%d", n)
+		sid = truncateSid(base, suffix) + suffix
 	}
 	used[sid] = true
 	return sid
+}
+
+// truncateSid returns base cut to leave room for suffix within maxSidLen.
+func truncateSid(base, suffix string) string {
+	if len(base)+len(suffix) <= maxSidLen {
+		return base
+	}
+	return base[:maxSidLen-len(suffix)]
 }
 
 // unresolvedPolicyNote tells a reader of the policy format which resource
