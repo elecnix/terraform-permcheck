@@ -443,3 +443,36 @@ func TestDocument_Denies(t *testing.T) {
 		t.Errorf("Denies = %+v, want the Deny alone", got.Statements)
 	}
 }
+
+// A principal whose ARN the plan doesn't give is matched by its ARN when the
+// plan gives its name and path, and the config gives its account: the ARN of
+// an entry is the principal's when the account, the kind, the path and the
+// name agree. Without the path, the name alone may name the principal.
+func TestPrincipal_AccountAndPathNameTheARN(t *testing.T) {
+	role := Principal{Kind: KindRole, Name: "app-task", Account: "123456789012", Path: "/"}
+	pathed := Principal{Kind: KindRole, Name: "app-task", Account: "123456789012", Path: "/service/"}
+	cases := []struct {
+		name      string
+		statement string
+		p         Principal
+		want      outcome
+	}{
+		{"an Allow of the role ARN", withPrincipal("Allow", `{"AWS":"arn:aws:iam::123456789012:role/app-task"}`), role, grants},
+		{"a Deny of the role ARN", withPrincipal("Deny", `{"AWS":"arn:aws:iam::123456789012:role/app-task"}`), role, definite},
+		{"an Allow of the ARN in another account", withPrincipal("Allow", `{"AWS":"arn:aws:iam::444455556666:role/app-task"}`), role, dropped},
+		{"an Allow of another path", withPrincipal("Allow", `{"AWS":"arn:aws:iam::123456789012:role/service/app-task"}`), role, dropped},
+		{"an Allow of the pathed ARN", withPrincipal("Allow", `{"AWS":"arn:aws:iam::123456789012:role/service/app-task"}`), pathed, grants},
+		{"the role ARN without the path", withPrincipal("Allow", `{"AWS":"arn:aws:iam::123456789012:role/app-task"}`), Principal{Kind: KindRole, Name: "app-task", Account: "123456789012"}, mayGrant},
+		{"an account statement on the resource side", withPrincipal("Allow", `{"AWS":"123456789012"}`), role, grants},
+		{"the role ARN with no account", withPrincipal("Allow", `{"AWS":"arn:aws:iam::123456789012:role/app-task"}`), taskRoleNameOnly, mayGrant},
+	}
+	for _, c := range cases {
+		opts := []PrincipalOption{}
+		if c.name == "an account statement on the resource side" {
+			opts = append(opts, ResourceSide())
+		}
+		if got := forPrincipalOutcome(t, c.statement, c.p, opts...); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}

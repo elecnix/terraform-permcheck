@@ -102,9 +102,18 @@ func (p Principal) arnPatterns() []string {
 		name = "*"
 	}
 	var patterns []string
-	if p.ARN != "" {
+	switch {
+	case p.ARN != "":
 		patterns = append(patterns, p.ARN)
-	} else {
+	case p.Path != "":
+		// The path is known, so the ARN has it before the name.
+		path := p.Path
+		if !strings.HasPrefix(path, "/") {
+			path = "/" + path
+		}
+		prefix := "arn:*:iam::" + account + ":" + p.Kind.arnType()
+		patterns = append(patterns, prefix+path+name)
+	default:
 		prefix := "arn:*:iam::" + account + ":" + p.Kind.arnType() + "/"
 		patterns = append(patterns, prefix+name, prefix+"*/"+name)
 	}
