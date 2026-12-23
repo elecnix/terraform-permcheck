@@ -15,7 +15,7 @@ import (
 // create or update change.
 func TestStaticChanges_ListBlockIsListChange(t *testing.T) {
 	blocks := []hcl.ResourceBlock{
-		{Mode: "list", Type: "aws_flow_log", Name: "logs"},
+		{Mode: "list", Type: "aws_flow_log", Name: "logs", Attributes: []string{"provider"}},
 		{Mode: "list", Type: "aws_flow_log", Name: "full", IncludeResource: true},
 		{Mode: "resource", Type: "aws_sqs_queue", Name: "q"},
 	}
@@ -35,11 +35,11 @@ func TestStaticChanges_ListBlockIsListChange(t *testing.T) {
 	if checked != 2 {
 		t.Errorf("checked = %d, want 2 types", checked)
 	}
-	if changes[0].Attributes["include_resource"] {
-		t.Errorf("identity-only list block carries include_resource: %v", changes[0].Attributes)
+	if changes[0].Attributes != nil || changes[0].IncludeResource {
+		t.Errorf("identity-only list block carries attributes or include_resource: %v %v", changes[0].Attributes, changes[0].IncludeResource)
 	}
-	if !changes[1].Attributes["include_resource"] {
-		t.Errorf("include_resource list block lacks the attribute: %v", changes[1].Attributes)
+	if changes[1].Attributes != nil || !changes[1].IncludeResource {
+		t.Errorf("include_resource list block = %v, %v; want no attributes and IncludeResource", changes[1].Attributes, changes[1].IncludeResource)
 	}
 }
 

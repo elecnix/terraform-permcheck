@@ -11,8 +11,9 @@ import (
 // that declares it. hcl.MapResources builds it.
 type Locations map[string]hcl.Location
 
-// Of returns where m's resource is declared. A finding from a declared need
-// has no resource block, so it has no location. Neither has a finding in a
+// Of returns where m's resource is declared. A list block is looked up by its
+// terraform address list.<label>. A finding from a declared need has no
+// resource block, so it has no location. Neither has a finding in a
 // module: the map keys root-module blocks by type and name, and the same
 // type and name in a module is another block. A plan address may carry a
 // count or for_each index, which a block label never does, so the index is
@@ -20,6 +21,13 @@ type Locations map[string]hcl.Location
 func (l Locations) Of(m iam.MissingAction) (hcl.Location, bool) {
 	if m.Need != "" || m.ModuleAddress != "" {
 		return hcl.Location{}, false
+	}
+	// A terraform query list block is addressed as list.<label>, and its label
+	// alone scopes it, so a resource of the same type and name is another
+	// block.
+	if m.Change == "list" {
+		loc, ok := l["list."+withoutIndex(m.ResourceName)]
+		return loc, ok
 	}
 	loc, ok := l[m.ResourceType+"."+withoutIndex(m.ResourceName)]
 	return loc, ok

@@ -54,9 +54,9 @@ func (l *thingListResource) List(ctx context.Context, request list.ListRequest, 
 }
 `
 
-// listLateResourceSrc declares its resource in a file whose name sorts after
-// the list resource's, so the list merges into an entry the parse has not
-// built yet.
+// listLateResourceSrc declares its resource in zeta_resource.go, which sorts
+// after alpha_list.go where its list resource lives, so the parse reaches the
+// list resource first and merges into an entry it has not built yet.
 const listLateResourceSrc = `package demo
 
 // @SDKResource("aws_demo_late", name="Late")
@@ -150,8 +150,8 @@ func listProvider(t *testing.T) *SourceProvider {
 	for name, src := range map[string]string{
 		"thing.go":         listResourceSrc,
 		"thing_list.go":    listResourceListSrc,
-		"late_list.go":     listLateResourceSrc,
-		"zeta.go":          listLateListSrc,
+		"alpha_list.go":    listLateListSrc,
+		"zeta_resource.go": listLateResourceSrc,
 		"fw_thing_list.go": listFrameworkSrc,
 		"nothing_list.go":  listNoCallSrc,
 	} {

@@ -1044,7 +1044,7 @@ func TestFormat_DataSourceRead(t *testing.T) {
 // change with the same checked count as the text summary.
 func TestFormat_ListBlock(t *testing.T) {
 	m := iam.MissingAction{ResourceType: "aws_flow_log", ResourceName: "logs", Change: "list", Action: "ec2:DescribeFlowLogs", Class: iam.ClassManagement}
-	locs := Locations{"aws_flow_log.logs": {Path: "queries.tfquery.hcl", Line: 2}}
+	locs := Locations{"list.logs": {Path: "queries.tfquery.hcl", Line: 2}}
 
 	text := formatMissing([]iam.MissingAction{m}, locs)
 	if !strings.Contains(text, "  → aws_flow_log.logs (list) [queries.tfquery.hcl:2]\n") {

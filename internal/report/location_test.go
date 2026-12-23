@@ -31,6 +31,18 @@ func TestLocations_Of(t *testing.T) {
 	if _, ok := Locations(nil).Of(iam.MissingAction{ResourceType: "aws_s3_bucket", ResourceName: "a"}); ok {
 		t.Error("a nil map must find nothing")
 	}
+	// A list block is addressed list.<label>, apart from a resource of the same
+	// type and name.
+	query := Locations{
+		"aws_flow_log.logs": {Path: "main.tf", Line: 3},
+		"list.logs":         {Path: "queries.tfquery.hcl", Line: 2},
+	}
+	if loc, ok := query.Of(iam.MissingAction{ResourceType: "aws_flow_log", ResourceName: "logs", Change: "list"}); !ok || loc.Path != "queries.tfquery.hcl" || loc.Line != 2 {
+		t.Errorf("list block: got %+v, %v; want queries.tfquery.hcl:2", loc, ok)
+	}
+	if loc, ok := query.Of(iam.MissingAction{ResourceType: "aws_flow_log", ResourceName: "logs", Change: "create"}); !ok || loc.Path != "main.tf" {
+		t.Errorf("resource: got %+v, %v; want main.tf", loc, ok)
+	}
 }
 
 // A finding in a module has the address module.<name>.<type>.<name>. The map

@@ -212,11 +212,23 @@ func Validate(changes []*plan.ResourceChange, doc *policy.Document, resolver Res
 				continue
 			}
 			reqs = operationRequirements(schema, rc.Change)
-			if rc.Attributes["include_resource"] {
+			if rc.IncludeResource {
 				// The block asks for the full resource of each result, which the
-				// provider's read function fills.
+				// provider's read function fills. The query block does not
+				// describe the remote resource, so a gate on its attributes is
+				// unknown and holds (rc.Attributes is nil).
 				read, _ := schema.Requirements("read")
 				reqs = append(append([]Requirement(nil), reqs...), read...)
+			} else {
+				// A path the List method takes only under request.IncludeResource
+				// runs only when the block asks for the full resource.
+				kept := make([]Requirement, 0, len(reqs))
+				for _, r := range reqs {
+					if r.Gate.Attribute != "include_resource" {
+						kept = append(kept, r)
+					}
+				}
+				reqs = kept
 			}
 		} else {
 			reqs = operationRequirements(schema, rc.Change)

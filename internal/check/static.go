@@ -101,25 +101,21 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 			change = plan.List
 		}
 
-		includeResource := b.Mode == "list" && b.IncludeResource
+		// A list block describes a query of the remote resources and not the
+		// resources themselves, so like an import it carries no attribute
+		// presence: a gate on a resource attribute holds. include_resource is
+		// the block's own argument and travels in its own field.
 		var attrs map[string]bool
-		if len(b.Attributes) > 0 || includeResource {
-			attrs = make(map[string]bool, len(b.Attributes)+1)
+		if b.Mode != "list" && len(b.Attributes) > 0 {
+			attrs = make(map[string]bool, len(b.Attributes))
 			for _, a := range b.Attributes {
-				// include_resource is set below from its value, not from its name:
-				// a block that writes include_resource = false does not ask for
-				// the full resource.
-				if a != "include_resource" {
-					attrs[a] = true
-				}
+				attrs[a] = true
 			}
 		}
-		if includeResource {
-			attrs["include_resource"] = true
-		}
+		includeResource := b.Mode == "list" && b.IncludeResource
 
 		if unresolved[typ] || (b.Mode == "list" && !listByType[typ]) {
-			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs})
+			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs, IncludeResource: includeResource})
 			continue
 		}
 		if b.Mode == "data" || b.Mode == "ephemeral" || b.Mode == "action" || b.Mode == "list" {
@@ -127,7 +123,7 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 				counted[typ] = true
 				checked++
 			}
-			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs})
+			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs, IncludeResource: includeResource})
 			continue
 		}
 		if b.Mode == "import" {
