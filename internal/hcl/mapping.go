@@ -20,16 +20,19 @@ type Location struct {
 	Line int // 1-based line number of the block
 }
 
-// MapResources walks a terraform root directory, parses all .tf files, and
-// returns the file path and line number of each resource, data source,
-// ephemeral resource and action declaration, keyed by its type and name (e.g.
-// "aws_s3_bucket.cloudtrail"), with data sources keyed as
-// "data.<type>.<name>", ephemeral resources as "ephemeral.<type>.<name>" and
-// actions as "action.<type>.<name>". Only "resource", "data", "ephemeral" and
-// "action" blocks are included, besides the import blocks that name a
-// resource. Files inside hidden directories (including
-// .terraform) are skipped. When multiple resources share the same key (e.g.
-// two files with identical type+name), the first one encountered wins.
+// MapResources walks a terraform root directory, parses all .tf files and
+// .tfquery.hcl query files, and returns the file path and line number of each
+// resource, data source, ephemeral resource, action and query list
+// declaration, keyed by its type and name (e.g. "aws_s3_bucket.cloudtrail"),
+// with data sources keyed as "data.<type>.<name>", ephemeral resources as
+// "ephemeral.<type>.<name>" and actions as "action.<type>.<name>". A list block
+// is keyed as "list.<type>.<label>", which keeps it apart from a resource of
+// the same type and label. Only
+// "resource", "data", "ephemeral", "action" and "list" blocks are included,
+// besides the import blocks that name a resource. Files inside hidden
+// directories (including .terraform) are skipped. When multiple resources
+// share the same key (e.g. two files with identical type+name), the first one
+// encountered wins.
 //
 // The returned paths are relative to anchor, the directory the paths are
 // anchored to, which is not the directory that gets walked. The terraform
@@ -77,7 +80,7 @@ func resourceLocations(absDir, anchor string, blocks []ResourceBlock) map[string
 
 	// A resource block wins over an import block that targets the same
 	// resource, whatever order the walk put them in.
-	for _, mode := range []string{"resource", "data", "ephemeral", "action", "import"} {
+	for _, mode := range []string{"resource", "data", "ephemeral", "action", "list", "import"} {
 		for _, b := range blocks {
 			if b.Mode != mode {
 				continue
@@ -87,6 +90,17 @@ func resourceLocations(absDir, anchor string, blocks []ResourceBlock) map[string
 			switch b.Mode {
 			case "data", "ephemeral", "action":
 				typ = b.Mode + "." + b.Type
+			case "list":
+				// A list block is keyed under "list." so it never shares a key
+				// with a resource of the same type and name; its type is kept
+				// so two types with a label of the same name keep their own
+				// entries.
+				typ = "list." + b.Type
+				key := typ + "." + name
+				if _, exists := locations[key]; !exists {
+					locations[key] = Location{Path: anchoredPath(anchor, absDir, b.Filename), Line: b.Line}
+				}
+				continue
 			case "import":
 				// An import block carries the index of its address, which a
 				// reader strips before a lookup.

@@ -95,6 +95,24 @@ import (
 // version that has no actions, as v5.100.0 has none, lists no "action." key,
 // and its entries carry "providers" when only some versions have the type.
 //
+// A list resource serves a terraform query list block and shares its type with
+// the resource it lists, so its operation is the "list" operation of the
+// resource's own entry rather than a key of its own: a type the provider has a
+// @SDKListResource or @FrameworkListResource for carries "list" in the "ops"
+// of its resource entry, holding the calls the list resource's List method
+// makes. Its "list" is an operation the resource's create, read, update and
+// delete do not imply, and a type without a list resource carries no "list"
+// operation at all, so a list block of that type is reported as unresolved
+// rather than as needing the type's create calls. A call the List method makes
+// only under `if request.IncludeResource` is recorded with the gate on the
+// attribute "include_resource", the argument of the list block that asks for
+// the full resource of each result. A type whose list resource the parser
+// could not read carries "list" in its "incomplete" list and no "list"
+// operation, so another source such as the CloudFormation registry may fill it
+// and a list block of the type is unresolved until one does. v5.100.0 has no
+// list resources, so every "list" operation of the table carries
+// "op_providers": {"list": ["6"]} and a root locked to 5.x has none.
+//
 // refs maps each major version to the provider ref its requirements come
 // from. Anything every version has is written once, as format 1 wrote it.
 // Anything only some versions have carries "providers", the major versions

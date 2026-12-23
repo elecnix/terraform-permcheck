@@ -47,7 +47,7 @@ func newDirConfig(dir string) *dirConfig {
 func (c *dirConfig) absorb(blocks []*bodyBlock) {
 	for _, b := range blocks {
 		switch b.kind {
-		case "resource", "data", "ephemeral", "action":
+		case "resource", "data", "ephemeral", "action", "list":
 			c.resources = append(c.resources, b)
 		case "variable":
 			decl := &variableDecl{name: b.name, nullable: true}

@@ -76,6 +76,8 @@ An ephemeral resource is reported the same way, under the type `ephemeral.` foll
 
 An action is reported the same way, under the type `action.` followed by the action type, such as `action.aws_lambda_invoke`. The CloudFormation registry has no actions either, so an action type the table lacks stays unresolved rather than passing in silence. Provider 5.x has no action types, so on a root locked to 5.x every action block is reported unresolved instead of failing to resolve the table.
 
+A `terraform query` list block is reported the same way when its type's entry has no `list` operation, under the resource type itself, such as `aws_s3_bucket_versioning`. A query never falls back to the type's `create` actions, and the CloudFormation registry fills a list operation only where its own handler lists permissions, so a type whose list the parser could not read stays unresolved rather than passing in silence. Provider 5.x has no list resources, so on a root locked to 5.x every list block is reported unresolved.
+
 Each output format reports unresolved types:
 
 - `text` lists them under `Unresolved resource types (N), no permission data:`, one entry per type, followed by its resources.
@@ -102,6 +104,14 @@ PermCheck checks each managed resource change in the plan by its action:
 - In static HCL mode an `import` block is checked as an import of the type its `to` address names, with the same read and import actions a planned import needs.
 
 Each finding gives the full resource address, with its module and its `count` or `for_each` index: `module.prod.aws_sqs_queue.q[0] (delete)`. In `json` the module is in `module_address`, absent for the root module.
+
+### Terraform query
+
+`terraform query` reads `list` blocks from `.tfquery.hcl` files and asks the provider to list the existing resources of one type, so that a user can import them. It writes no plan, so plan mode never sees a `list` block. Static HCL mode reads the `.tfquery.hcl` files under `--terraform-root` beside the `.tf` files, and a root with no `.tfquery.hcl` file behaves exactly as it does without this.
+
+A `list` block names one resource type and one label, as in `list "aws_flow_log" "logs" { provider = aws }`. It needs the type's `list` actions, the calls the provider's list resource makes, such as `ec2:DescribeFlowLogs`. When the block sets `include_resource = true`, the provider returns the full resource of each result, so the block also needs the type's `read` actions, such as `ses:GetIngressPoint` for `aws_mailmanager_ingress_point`; a value the files do not settle, such as a variable, counts as `true`. PermCheck reports the finding as `aws_flow_log.logs (list)`, with `"resource_type": "aws_flow_log"`, `"resource_name": "logs"` and `"change": "list"` in `json`, and the file and line of the `.tfquery.hcl` file in the location fields. A list is the block's own work, so an action the rules class as data-plane on a resource stays required on it, and a list never falls back to the type's `create` actions. A block gated to zero by `count` or `for_each` is listed as skipped, as a resource block is.
+
+A list block of a type whose entry has no `list` operation is reported as an unresolved type (see [Unresolved resource types](#unresolved-resource-types)). A config exclusion can name a list finding by the resource type and `"operations": ["list"]`.
 
 ### Resources an input gates to zero
 
@@ -610,9 +620,10 @@ directory, or pointed at with `--config`):
     `needs.deploy.Read` hides the `Read` need of `deploy` and keeps the `Read`
     need of `task`.
 - **`operations`** (optional) — limits the exclusion to the named terraform
-  operations: `create`, `update`, `delete`, `read`, `import`, `open` or
-  `invoke`. `open` is the operation of an ephemeral resource, and `invoke` of
-  an action. Omit to apply the exclusion to every operation.
+  operations: `create`, `update`, `delete`, `read`, `import`, `open`, `invoke`
+  or `list`. `open` is the operation of an ephemeral resource, `invoke` of an
+  action and `list` of a `terraform query` list block. Omit to apply the
+  exclusion to every operation.
 - **`reason`** (optional) — a note kept for the audit trail.
 
 The config file also accepts `"strict_resources": true` at the top level. It
@@ -1338,11 +1349,14 @@ code 2. Use `--plan-file` for the plan.
   when it isn't a terminal. An empty stdin fails with `no plan input` and
   exit code 2.
 - `--terraform-root DIR` without `--plan-file` runs static HCL mode. It reads
-  the `.tf` files under `DIR` and ignores stdin. When stdin is a pipe or a
+  the `.tf` files under `DIR` and the `.tfquery.hcl` query files beside them,
+  and ignores stdin. When stdin is a pipe or a
   non-empty file, it prints a warning to stderr that names `--plan-file -`.
   It doesn't read stdin, so an open pipe can't hang the run. Static mode checks
-  every `resource`, `data` and `ephemeral` block of the tree, so it covers
-  ephemeral resources, which a plan JSON does not list.
+  every `resource`, `data` and `ephemeral` block of the tree, every `action`
+  block a live resource's `lifecycle` `action_trigger` names, and every `list`
+  block of a `.tfquery.hcl` file, so it covers ephemeral resources and
+  `terraform query` list blocks, neither of which a plan JSON lists.
 
 To pipe a plan and also get file and line numbers from `--terraform-root`,
 pass `--plan-file -`:
@@ -1386,7 +1400,7 @@ principals' needs may omit it (see
 | `--policy-from-plan-output` | none | Read the policy from the plan output with this name. The output may be a JSON string or an object |
 | `--policy-from-state-output` | none | Read the policy from the state output with this name |
 | `--state-file` | stdin | Path to the state JSON from `terraform show -json`, or `-` for stdin. Used with `--policy-from-state-output`. The plan and the state can't both come from stdin |
-| `--terraform-root` | none | Terraform root directory. Adds file and line numbers to `github-annotations` and `json` findings. The file paths are relative to the repository root, so GitHub places the annotation on the file it names. Without `--plan-file`, it turns on static HCL mode |
+| `--terraform-root` | none | Terraform root directory. Adds file and line numbers to `github-annotations` and `json` findings. The file paths are relative to the repository root, so GitHub places the annotation on the file it names. Without `--plan-file`, it turns on static HCL mode, which reads the `.tf` files and the `.tfquery.hcl` query files under the root |
 | `--format` | `text` | Output format: `text`, `github-annotations`, or `json` |
 | `--exit-zero` | `false` | Exit 0 even when gaps are found (warn, don't fail) |
 | `--only-required` | `false` | Report only unconditional `[required]` permissions, and drop `[conditional: ...]` ones |
@@ -1433,6 +1447,8 @@ The table holds data source types too, under keys with a `data.` prefix such as 
 The table holds ephemeral resource types too, under keys with an `ephemeral.` prefix such as `ephemeral.aws_kms_secrets`, so an ephemeral resource never collides with a resource or data source of the same type. An ephemeral entry lists the lifecycle operations the provider's type implements: `open` for its `Open` method, and `renew` or `close` where the type declares `Renew` or `Close` itself. The provider framework's embedded base types implement `Renew` and `Close` as no-ops, so every ephemeral resource type of both tags carries `open` only. At `v6.72.0` the table holds 11 of the provider's 11 ephemeral resource types, and at `v5.100.0` the 7 that version has: `aws_bedrockruntime_apply_guardrail`, `aws_ecr_authorization_token`, `aws_ecrpublic_authorization_token` and `aws_sts_web_identity_token` are marked `"providers": ["6"]`. The open of `ephemeral.aws_eks_cluster_auth` makes no AWS call, so its open list is empty: its `Open` presigns an STS `GetCallerIdentity` request, which AWS documents as needing no IAM permission.
 
 The table holds action types too, under keys with an `action.` prefix such as `action.aws_lambda_invoke`, so an action never collides with a resource, data source or ephemeral resource of the same type: the action `aws_lambda_invoke` and the ephemeral resource `aws_lambda_invocation` are different types and keep different keys. An action entry lists its `invoke` operation only, the actions the provider's `Invoke` method makes. At `v6.72.0` the table holds all 12 action types of the provider, each marked `"providers": ["6"]` because `v5.100.0` has none: `aws_cloudfront_create_invalidation`, `aws_codebuild_start_build`, `aws_dms_start_replication_task_assessment_run`, `aws_dynamodb_create_backup`, `aws_ec2_stop_instance`, `aws_elasticache_apply_service_update`, `aws_events_put_events`, `aws_lambda_invoke`, `aws_ses_send_email`, `aws_sfn_start_execution`, `aws_sns_publish` and `aws_transcribe_start_transcription_job`. A root locked to 5.x has no action type in its side of the table, so PermCheck reports an action block there as an unresolved type rather than failing to resolve it.
+
+The table records list operations on resource entries. The provider's list resource, marked `@SDKListResource` or `@FrameworkListResource`, shares its type with the resource it lists, so its calls sit in the `list` operation of that resource's entry rather than under a key of their own. A call the `List` method makes only under `if request.IncludeResource` carries the gate on the attribute `include_resource`. At `v6.72.0` the provider has 273 list resources, and the table holds a `list` operation on 269 of the types: the four S3 bucket property list resources (`aws_s3_bucket_ownership_controls`, `aws_s3_bucket_policy`, `aws_s3_bucket_server_side_encryption_configuration` and `aws_s3_bucket_versioning`) choose their list handler at run time, so the parser cannot bind their `List` method and they keep no `list` operation. `v5.100.0` has no list resources, so every `list` operation is marked `"providers": ["6"]` and a root locked to 5.x has none.
 
 #### Which provider version a run checks
 

@@ -1037,3 +1037,41 @@ func TestFormat_DataSourceRead(t *testing.T) {
 		t.Errorf("json status/checked/label = %q/%d/%q, want gaps_found/1/resource changes", out.Status, out.Checked, out.Label)
 	}
 }
+
+// TestFormat_ListBlock names a terraform query list block in every format:
+// the address carries the type and the block label, the change is list, the
+// GitHub annotation says (list), and the json report carries the type and
+// change with the same checked count as the text summary.
+func TestFormat_ListBlock(t *testing.T) {
+	m := iam.MissingAction{ResourceType: "aws_flow_log", ResourceName: "logs", Change: "list", Action: "ec2:DescribeFlowLogs", Class: iam.ClassManagement}
+	locs := Locations{"list.aws_flow_log.logs": {Path: "queries.tfquery.hcl", Line: 2}}
+
+	text := formatMissing([]iam.MissingAction{m}, locs)
+	if !strings.Contains(text, "  → aws_flow_log.logs (list) [queries.tfquery.hcl:2]\n") {
+		t.Errorf("text = %q, want the list address, change list, and location", text)
+	}
+
+	ann := formatGitHubAnnotations([]iam.MissingAction{m}, locs)
+	if !strings.Contains(ann, "needed by: aws_flow_log.logs (list)") || !strings.Contains(ann, "file=queries.tfquery.hcl,line=2") {
+		t.Errorf("annotations = %q", ann)
+	}
+
+	raw := formatJSON([]iam.MissingAction{m}, nil, 1, "resource types (static HCL mode)", locs)
+	var out JSONResult
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Missing) != 1 {
+		t.Fatalf("json missing = %+v, want one finding", out.Missing)
+	}
+	got := out.Missing[0]
+	if got.ResourceType != "aws_flow_log" || got.ResourceName != "logs" || got.Change != "list" || got.MissingAction != "ec2:DescribeFlowLogs" {
+		t.Errorf("json missing[0] = %+v", got)
+	}
+	if got.File != "queries.tfquery.hcl" || got.Line != 2 {
+		t.Errorf("json location = %s:%d, want queries.tfquery.hcl:2", got.File, got.Line)
+	}
+	if out.Checked != 1 || out.Label != "resource types (static HCL mode)" || out.Status != "gaps_found" {
+		t.Errorf("json status/checked/label = %q/%d/%q", out.Status, out.Checked, out.Label)
+	}
+}

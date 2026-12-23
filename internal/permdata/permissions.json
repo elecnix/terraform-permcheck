@@ -213,6 +213,10 @@
           {"action":"account-access:DeleteApplication"},
           {"action":"account-access:GetApplication"}
         ],
+        "list": [
+          {"action":"account-access:ListApplications"},
+          {"action":"account-access:GetApplication","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"account-access:GetApplication"},
           {"action":"account-access:ListTagsForResource"}
@@ -233,12 +237,17 @@
         "delete": [
           {"action":"account-access:DeleteEntitlement"}
         ],
+        "list": [
+          {"action":"account-access:ListEntitlements"},
+          {"action":"account-access:GetEntitlement","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"account-access:GetEntitlement"}
         ]
       }
     },
     "aws_acm_certificate": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"acm:RequestCertificate","attribute":"domain_name"},
@@ -250,6 +259,10 @@
         ],
         "delete": [
           {"action":"acm:DeleteCertificate"}
+        ],
+        "list": [
+          {"action":"acm:ListCertificates"},
+          {"action":"acm:DescribeCertificate","attribute":"include_resource"}
         ],
         "read": [
           {"action":"acm:DescribeCertificate"},
@@ -378,6 +391,10 @@
         "delete": [
           {"action":"agent-registry:DeleteRegistry"},
           {"action":"agent-registry:GetRegistry"}
+        ],
+        "list": [
+          {"action":"agent-registry:ListRegistries"},
+          {"action":"agent-registry:GetRegistry","attribute":"include_resource"}
         ],
         "read": [
           {"action":"agent-registry:GetRegistry"},
@@ -641,6 +658,7 @@
       }
     },
     "aws_ami_launch_permission": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:ModifyImageAttribute"},
@@ -648,6 +666,10 @@
         ],
         "delete": [
           {"action":"ec2:ModifyImageAttribute"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeImages"},
+          {"action":"ec2:DescribeImageAttribute","best_effort":true}
         ],
         "read": [
           {"action":"ec2:DescribeImageAttribute"}
@@ -844,6 +866,7 @@
       }
     },
     "aws_api_gateway_deployment": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"apigateway:POST"},
@@ -852,6 +875,9 @@
         "delete": [
           {"action":"apigateway:DELETE"},
           {"action":"apigateway:GET","providers":["5"]}
+        ],
+        "list": [
+          {"action":"apigateway:GET"}
         ],
         "read": [
           {"action":"apigateway:GET"}
@@ -957,6 +983,7 @@
       }
     },
     "aws_api_gateway_integration": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"apigateway:PUT"},
@@ -964,6 +991,9 @@
         ],
         "delete": [
           {"action":"apigateway:DELETE"}
+        ],
+        "list": [
+          {"action":"apigateway:GET"}
         ],
         "read": [
           {"action":"apigateway:GET"}
@@ -975,6 +1005,7 @@
       }
     },
     "aws_api_gateway_integration_response": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"apigateway:PUT"},
@@ -982,6 +1013,9 @@
         ],
         "delete": [
           {"action":"apigateway:DELETE"}
+        ],
+        "list": [
+          {"action":"apigateway:GET"}
         ],
         "read": [
           {"action":"apigateway:GET"}
@@ -993,12 +1027,16 @@
       }
     },
     "aws_api_gateway_method": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"apigateway:PUT"}
         ],
         "delete": [
           {"action":"apigateway:DELETE"}
+        ],
+        "list": [
+          {"action":"apigateway:GET"}
         ],
         "read": [
           {"action":"apigateway:GET"}
@@ -1010,12 +1048,16 @@
       }
     },
     "aws_api_gateway_method_response": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"apigateway:PUT"}
         ],
         "delete": [
           {"action":"apigateway:DELETE"}
+        ],
+        "list": [
+          {"action":"apigateway:GET"}
         ],
         "read": [
           {"action":"apigateway:GET"}
@@ -1082,6 +1124,7 @@
       }
     },
     "aws_api_gateway_resource": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"apigateway:POST"},
@@ -1089,6 +1132,9 @@
         ],
         "delete": [
           {"action":"apigateway:DELETE"}
+        ],
+        "list": [
+          {"action":"apigateway:GET"}
         ],
         "read": [
           {"action":"apigateway:GET"}
@@ -1100,6 +1146,7 @@
       }
     },
     "aws_api_gateway_rest_api": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"apigateway:POST"},
@@ -1111,6 +1158,9 @@
         "delete": [
           {"action":"apigateway:DELETE"},
           {"action":"apigateway:GET","providers":["6"]}
+        ],
+        "list": [
+          {"action":"apigateway:GET"}
         ],
         "read": [
           {"action":"apigateway:GET"}
@@ -1237,6 +1287,7 @@
       }
     },
     "aws_apigatewayv2_api": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"apigateway:POST"},
@@ -1247,6 +1298,9 @@
         ],
         "delete": [
           {"action":"apigateway:DELETE"}
+        ],
+        "list": [
+          {"action":"apigateway:GET"}
         ],
         "read": [
           {"action":"apigateway:GET"}
@@ -1347,6 +1401,7 @@
       }
     },
     "aws_apigatewayv2_integration": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"apigateway:POST"},
@@ -1356,6 +1411,9 @@
           {"action":"apigateway:DELETE"}
         ],
         "import": [
+          {"action":"apigateway:GET"}
+        ],
+        "list": [
           {"action":"apigateway:GET"}
         ],
         "read": [
@@ -1404,6 +1462,7 @@
       }
     },
     "aws_apigatewayv2_route": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"apigateway:POST"},
@@ -1413,6 +1472,9 @@
           {"action":"apigateway:DELETE"}
         ],
         "import": [
+          {"action":"apigateway:GET"}
+        ],
+        "list": [
           {"action":"apigateway:GET"}
         ],
         "read": [
@@ -1538,6 +1600,7 @@
       }
     },
     "aws_appautoscaling_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"application-autoscaling:PutScalingPolicy"},
@@ -1545,6 +1608,9 @@
         ],
         "delete": [
           {"action":"application-autoscaling:DeleteScalingPolicy"}
+        ],
+        "list": [
+          {"action":"application-autoscaling:DescribeScalingPolicies"}
         ],
         "read": [
           {"action":"application-autoscaling:DescribeScalingPolicies"}
@@ -1574,6 +1640,7 @@
       }
     },
     "aws_appautoscaling_target": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"application-autoscaling:RegisterScalableTarget"},
@@ -1583,6 +1650,9 @@
         ],
         "delete": [
           {"action":"application-autoscaling:DeregisterScalableTarget"},
+          {"action":"application-autoscaling:DescribeScalableTargets"}
+        ],
+        "list": [
           {"action":"application-autoscaling:DescribeScalableTargets"}
         ],
         "read": [
@@ -1865,6 +1935,7 @@
       }
     },
     "aws_appflow_connector_profile": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"appflow:CreateConnectorProfile"},
@@ -1872,6 +1943,9 @@
         ],
         "delete": [
           {"action":"appflow:DeleteConnectorProfile"}
+        ],
+        "list": [
+          {"action":"appflow:DescribeConnectorProfiles"}
         ],
         "read": [
           {"action":"appflow:DescribeConnectorProfiles"}
@@ -1883,6 +1957,7 @@
       }
     },
     "aws_appflow_flow": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"appflow:CreateFlow"},
@@ -1891,6 +1966,10 @@
         ],
         "delete": [
           {"action":"appflow:DeleteFlow"},
+          {"action":"appflow:DescribeFlow"}
+        ],
+        "list": [
+          {"action":"appflow:ListFlows"},
           {"action":"appflow:DescribeFlow"}
         ],
         "read": [
@@ -2763,6 +2842,10 @@
           {"action":"arc-zonal-shift:UpdateZonalAutoshiftConfiguration"},
           {"action":"arc-zonal-shift:DeletePracticeRunConfiguration"}
         ],
+        "list": [
+          {"action":"arc-zonal-shift:ListManagedResources"},
+          {"action":"arc-zonal-shift:GetManagedResource","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"arc-zonal-shift:GetManagedResource"}
         ],
@@ -3063,6 +3146,7 @@
       }
     },
     "aws_autoscaling_group": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"autoscaling:CreateAutoScalingGroup"},
@@ -3084,6 +3168,9 @@
           {"action":"autoscaling:DescribeWarmPool"},
           {"action":"autoscaling:UpdateAutoScalingGroup"},
           {"action":"autoscaling:SetInstanceProtection"}
+        ],
+        "list": [
+          {"action":"autoscaling:DescribeAutoScalingGroups"}
         ],
         "read": [
           {"action":"autoscaling:DescribeAutoScalingGroups"}
@@ -3308,6 +3395,7 @@
       }
     },
     "aws_backup_plan": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"backup:CreateBackupPlan"},
@@ -3317,6 +3405,10 @@
         ],
         "delete": [
           {"action":"backup:DeleteBackupPlan"}
+        ],
+        "list": [
+          {"action":"backup:ListBackupPlans"},
+          {"action":"backup:GetBackupPlan","attribute":"include_resource"}
         ],
         "read": [
           {"action":"backup:GetBackupPlan"},
@@ -3417,6 +3509,7 @@
       }
     },
     "aws_backup_selection": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"backup:CreateBackupSelection"},
@@ -3425,12 +3518,18 @@
         "delete": [
           {"action":"backup:DeleteBackupSelection"}
         ],
+        "list": [
+          {"action":"backup:ListBackupPlans"},
+          {"action":"backup:ListBackupSelections"},
+          {"action":"backup:GetBackupSelection","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"backup:GetBackupSelection"}
         ]
       }
     },
     "aws_backup_vault": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"backup:CreateBackupVault"},
@@ -3443,6 +3542,10 @@
           {"action":"backup:DeleteRecoveryPoint","attribute":"force_destroy"},
           {"action":"backup:DeleteBackupVault"},
           {"action":"backup:DescribeRecoveryPoint","attribute":"force_destroy"}
+        ],
+        "list": [
+          {"action":"backup:ListBackupVaults"},
+          {"action":"backup:DescribeBackupVault","attribute":"include_resource"}
         ],
         "read": [
           {"action":"backup:DescribeBackupVault"},
@@ -3526,6 +3629,7 @@
       }
     },
     "aws_batch_job_definition": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"batch:RegisterJobDefinition"},
@@ -3534,6 +3638,9 @@
         ],
         "delete": [
           {"action":"batch:DeregisterJobDefinition"},
+          {"action":"batch:DescribeJobDefinitions"}
+        ],
+        "list": [
           {"action":"batch:DescribeJobDefinitions"}
         ],
         "read": [
@@ -3549,6 +3656,7 @@
       }
     },
     "aws_batch_job_queue": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"batch:CreateJobQueue"},
@@ -3559,6 +3667,9 @@
         "delete": [
           {"action":"batch:UpdateJobQueue"},
           {"action":"batch:DeleteJobQueue"},
+          {"action":"batch:DescribeJobQueues"}
+        ],
+        "list": [
           {"action":"batch:DescribeJobQueues"}
         ],
         "read": [
@@ -3671,6 +3782,10 @@
         "delete": [
           {"action":"bedrock:StopEvaluationJob"},
           {"action":"bedrock:GetEvaluationJob"}
+        ],
+        "list": [
+          {"action":"bedrock:ListEvaluationJobs"},
+          {"action":"bedrock:GetEvaluationJob","attribute":"include_resource"}
         ],
         "read": [
           {"action":"bedrock:GetEvaluationJob"},
@@ -3792,6 +3907,10 @@
         "delete": [
           {"action":"bedrock:StopModelInvocationJob"},
           {"action":"bedrock:GetModelInvocationJob"}
+        ],
+        "list": [
+          {"action":"bedrock:ListModelInvocationJobs"},
+          {"action":"bedrock:GetModelInvocationJob","attribute":"include_resource"}
         ],
         "read": [
           {"action":"bedrock:GetModelInvocationJob"}
@@ -4213,6 +4332,9 @@
           {"action":"bedrock-agentcore:DeleteBrowserProfile"},
           {"action":"bedrock-agentcore:GetBrowserProfile"}
         ],
+        "list": [
+          {"action":"bedrock-agentcore:ListBrowserProfiles"}
+        ],
         "read": [
           {"action":"bedrock-agentcore:GetBrowserProfile"},
           {"action":"bedrock-agentcore:ListTagsForResource"}
@@ -4258,6 +4380,10 @@
         "delete": [
           {"action":"bedrock-agentcore:DeleteEvaluator"},
           {"action":"bedrock-agentcore:GetEvaluator"}
+        ],
+        "list": [
+          {"action":"bedrock-agentcore:ListEvaluators"},
+          {"action":"bedrock-agentcore:GetEvaluator","attribute":"include_resource"}
         ],
         "read": [
           {"action":"bedrock-agentcore:GetEvaluator"},
@@ -4310,6 +4436,9 @@
           {"action":"bedrock-agentcore:DeleteGatewayRule"},
           {"action":"bedrock-agentcore:GetGatewayRule"}
         ],
+        "list": [
+          {"action":"bedrock-agentcore:ListGatewayRules"}
+        ],
         "read": [
           {"action":"bedrock-agentcore:GetGatewayRule"}
         ],
@@ -4353,6 +4482,10 @@
         "delete": [
           {"action":"bedrock-agentcore:DeleteHarness"},
           {"action":"bedrock-agentcore:GetHarness"}
+        ],
+        "list": [
+          {"action":"bedrock-agentcore:ListHarnesses"},
+          {"action":"bedrock-agentcore:GetHarness","attribute":"include_resource"}
         ],
         "read": [
           {"action":"bedrock-agentcore:GetHarness"},
@@ -4449,6 +4582,10 @@
           {"action":"bedrock-agentcore:DeleteOnlineEvaluationConfig"},
           {"action":"bedrock-agentcore:GetOnlineEvaluationConfig"}
         ],
+        "list": [
+          {"action":"bedrock-agentcore:ListOnlineEvaluationConfigs"},
+          {"action":"bedrock-agentcore:GetOnlineEvaluationConfig","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"bedrock-agentcore:GetOnlineEvaluationConfig"},
           {"action":"bedrock-agentcore:ListTagsForResource"}
@@ -4472,6 +4609,9 @@
           {"action":"bedrock-agentcore:DeletePolicy"},
           {"action":"bedrock-agentcore:GetPolicy"}
         ],
+        "list": [
+          {"action":"bedrock-agentcore:ListPolicies"}
+        ],
         "read": [
           {"action":"bedrock-agentcore:GetPolicy"}
         ],
@@ -4493,6 +4633,10 @@
         "delete": [
           {"action":"bedrock-agentcore:DeletePolicyEngine"},
           {"action":"bedrock-agentcore:GetPolicyEngine"}
+        ],
+        "list": [
+          {"action":"bedrock-agentcore:ListPolicyEngines"},
+          {"action":"bedrock-agentcore:GetPolicyEngine","attribute":"include_resource"}
         ],
         "read": [
           {"action":"bedrock-agentcore:GetPolicyEngine"},
@@ -4517,6 +4661,10 @@
           {"action":"bedrock-agentcore:DeleteRegistry"},
           {"action":"bedrock-agentcore:GetRegistry"}
         ],
+        "list": [
+          {"action":"bedrock-agentcore:ListRegistries"},
+          {"action":"bedrock-agentcore:GetRegistry","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"bedrock-agentcore:GetRegistry"}
         ],
@@ -4534,6 +4682,13 @@
         ],
         "delete": [
           {"action":"bedrock-agentcore:DeleteResourcePolicy"}
+        ],
+        "list": [
+          {"action":"bedrock-agentcore:ListAgentRuntimes"},
+          {"action":"bedrock-agentcore:GetResourcePolicy"},
+          {"action":"bedrock-agentcore:ListAgentRuntimeEndpoints"},
+          {"action":"bedrock-agentcore:ListGateways"},
+          {"action":"bedrock-agentcore:GetGateway"}
         ],
         "read": [
           {"action":"bedrock-agentcore:GetResourcePolicy"}
@@ -4590,6 +4745,10 @@
         "delete": [
           {"action":"bedrock:DeleteBlueprint"}
         ],
+        "list": [
+          {"action":"bedrock:ListBlueprints"},
+          {"action":"bedrock:GetBlueprint","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"bedrock:GetBlueprint"},
           {"action":"bedrock:ListTagsForResource"}
@@ -4615,6 +4774,10 @@
           {"action":"bedrock:DeleteDataAutomationLibrary"},
           {"action":"bedrock:GetDataAutomationLibrary"}
         ],
+        "list": [
+          {"action":"bedrock:ListDataAutomationLibraries"},
+          {"action":"bedrock:GetDataAutomationLibrary","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"bedrock:GetDataAutomationLibrary"},
           {"action":"bedrock:ListTagsForResource"}
@@ -4638,6 +4801,10 @@
         "delete": [
           {"action":"bedrock:DeleteDataAutomationProject"},
           {"action":"bedrock:GetDataAutomationProject"}
+        ],
+        "list": [
+          {"action":"bedrock:ListDataAutomationProjects"},
+          {"action":"bedrock:GetDataAutomationProject","attribute":"include_resource"}
         ],
         "read": [
           {"action":"bedrock:GetDataAutomationProject"},
@@ -5108,6 +5275,7 @@
       }
     },
     "aws_cleanrooms_collaboration": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"cleanrooms:CreateCollaboration"},
@@ -5118,6 +5286,11 @@
         ],
         "delete": [
           {"action":"cleanrooms:DeleteCollaboration"}
+        ],
+        "list": [
+          {"action":"cleanrooms:ListCollaborations"},
+          {"action":"cleanrooms:GetCollaboration"},
+          {"action":"cleanrooms:ListMembers"}
         ],
         "read": [
           {"action":"cleanrooms:GetCollaboration"},
@@ -5134,6 +5307,7 @@
       }
     },
     "aws_cleanrooms_configured_table": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"cleanrooms:CreateConfiguredTable"},
@@ -5143,6 +5317,10 @@
         ],
         "delete": [
           {"action":"cleanrooms:DeleteConfiguredTable"}
+        ],
+        "list": [
+          {"action":"cleanrooms:ListConfiguredTables"},
+          {"action":"cleanrooms:GetConfiguredTable"}
         ],
         "read": [
           {"action":"cleanrooms:GetConfiguredTable"},
@@ -5157,6 +5335,7 @@
       }
     },
     "aws_cleanrooms_membership": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"cleanrooms:CreateMembership"},
@@ -5165,6 +5344,10 @@
         ],
         "delete": [
           {"action":"cleanrooms:DeleteMembership"}
+        ],
+        "list": [
+          {"action":"cleanrooms:ListMemberships"},
+          {"action":"cleanrooms:GetMembership","attribute":"include_resource"}
         ],
         "read": [
           {"action":"cleanrooms:GetMembership"},
@@ -5482,7 +5665,7 @@
       }
     },
     "aws_cloudfront_distribution": {
-      "op_providers": {"import":["6"]},
+      "op_providers": {"import":["6"],"list":["6"]},
       "ops": {
         "create": [
           {"action":"cloudfront:CreateDistribution"},
@@ -5498,6 +5681,10 @@
           {"action":"cloudfront:DeleteDistribution"}
         ],
         "import": [
+          {"action":"cloudfront:GetDistribution"}
+        ],
+        "list": [
+          {"action":"cloudfront:ListDistributions"},
           {"action":"cloudfront:GetDistribution"}
         ],
         "read": [
@@ -5639,6 +5826,7 @@
       }
     },
     "aws_cloudfront_key_value_store": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"cloudfront:CreateKeyValueStore"},
@@ -5648,6 +5836,10 @@
         ],
         "delete": [
           {"action":"cloudfront:DeleteKeyValueStore"}
+        ],
+        "list": [
+          {"action":"cloudfront:ListKeyValueStores"},
+          {"action":"cloudfront:DescribeKeyValueStore"}
         ],
         "read": [
           {"action":"cloudfront:DescribeKeyValueStore"},
@@ -6091,6 +6283,10 @@
         "delete": [
           {"action":"cloudwatch:DeleteAlarmMuteRule"}
         ],
+        "list": [
+          {"action":"cloudwatch:ListAlarmMuteRules"},
+          {"action":"cloudwatch:GetAlarmMuteRule"}
+        ],
         "read": [
           {"action":"cloudwatch:GetAlarmMuteRule"},
           {"action":"cloudwatch:ListTagsForResource"}
@@ -6345,6 +6541,7 @@
       }
     },
     "aws_cloudwatch_event_rule": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"events:PutRule"},
@@ -6355,6 +6552,10 @@
         ],
         "delete": [
           {"action":"events:DeleteRule"}
+        ],
+        "list": [
+          {"action":"events:ListRules"},
+          {"action":"events:DescribeRule"}
         ],
         "read": [
           {"action":"events:DescribeRule"},
@@ -6369,6 +6570,7 @@
       }
     },
     "aws_cloudwatch_event_target": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"events:PutTargets"},
@@ -6376,6 +6578,9 @@
         ],
         "delete": [
           {"action":"events:RemoveTargets"}
+        ],
+        "list": [
+          {"action":"events:ListTargetsByRule"}
         ],
         "read": [
           {"action":"events:ListTargetsByRule"}
@@ -6567,6 +6772,7 @@
       }
     },
     "aws_cloudwatch_log_group": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"logs:CreateLogGroup"},
@@ -6577,6 +6783,9 @@
         ],
         "delete": [
           {"action":"logs:DeleteLogGroup"}
+        ],
+        "list": [
+          {"action":"logs:DescribeLogGroups"}
         ],
         "read": [
           {"action":"logs:DescribeLogGroups"},
@@ -6611,6 +6820,7 @@
       }
     },
     "aws_cloudwatch_log_metric_filter": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"logs:PutMetricFilter"},
@@ -6618,6 +6828,9 @@
         ],
         "delete": [
           {"action":"logs:DeleteMetricFilter"}
+        ],
+        "list": [
+          {"action":"logs:DescribeMetricFilters"}
         ],
         "read": [
           {"action":"logs:DescribeMetricFilters"}
@@ -6662,6 +6875,9 @@
           {"action":"logs:DisassociateSourceFromS3TableIntegration"},
           {"action":"logs:ListSourcesForS3TableIntegration"}
         ],
+        "list": [
+          {"action":"logs:ListSourcesForS3TableIntegration"}
+        ],
         "read": [
           {"action":"logs:ListSourcesForS3TableIntegration"}
         ]
@@ -6685,6 +6901,7 @@
       }
     },
     "aws_cloudwatch_log_stream": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"logs:CreateLogStream"},
@@ -6693,18 +6910,25 @@
         "delete": [
           {"action":"logs:DeleteLogStream"}
         ],
+        "list": [
+          {"action":"logs:DescribeLogStreams"}
+        ],
         "read": [
           {"action":"logs:DescribeLogStreams"}
         ]
       }
     },
     "aws_cloudwatch_log_subscription_filter": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"logs:PutSubscriptionFilter"}
         ],
         "delete": [
           {"action":"logs:DeleteSubscriptionFilter"}
+        ],
+        "list": [
+          {"action":"logs:DescribeSubscriptionFilters"}
         ],
         "read": [
           {"action":"logs:DescribeSubscriptionFilters"}
@@ -6734,6 +6958,7 @@
       }
     },
     "aws_cloudwatch_metric_alarm": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"cloudwatch:PutMetricAlarm"},
@@ -6744,6 +6969,9 @@
         ],
         "delete": [
           {"action":"cloudwatch:DeleteAlarms"}
+        ],
+        "list": [
+          {"action":"cloudwatch:DescribeAlarms"}
         ],
         "read": [
           {"action":"cloudwatch:DescribeAlarms"},
@@ -6852,6 +7080,11 @@
         "delete": [
           {"action":"cloudwatch:DeleteAccessGrant"}
         ],
+        "list": [
+          {"action":"cloudwatch:ListSpaces"},
+          {"action":"cloudwatch:ListAccessGrants"},
+          {"action":"cloudwatch:GetAccessGrant","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"cloudwatch:GetAccessGrant"},
           {"action":"cloudwatch:ListSpaces"},
@@ -6877,6 +7110,12 @@
           {"action":"cloudwatch:GetAccessProfile"},
           {"action":"cloudwatch:ListSpaces"},
           {"action":"cloudwatch:GetSpace"}
+        ],
+        "list": [
+          {"action":"cloudwatch:ListAccessProfiles"},
+          {"action":"cloudwatch:GetAccessProfile","attribute":"include_resource"},
+          {"action":"cloudwatch:ListSpaces","attribute":"include_resource"},
+          {"action":"cloudwatch:GetSpace","attribute":"include_resource"}
         ],
         "read": [
           {"action":"cloudwatch:GetAccessProfile"},
@@ -6905,6 +7144,12 @@
           {"action":"cloudwatch:ListSpaces"},
           {"action":"cloudwatch:GetSpace"}
         ],
+        "list": [
+          {"action":"cloudwatch:ListOmniDashboards"},
+          {"action":"cloudwatch:GetOmniDashboard","attribute":"include_resource"},
+          {"action":"cloudwatch:ListSpaces","attribute":"include_resource"},
+          {"action":"cloudwatch:GetSpace","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"cloudwatch:GetOmniDashboard"},
           {"action":"cloudwatch:ListSpaces"},
@@ -6928,6 +7173,10 @@
           {"action":"cloudwatch:DeleteDomain"},
           {"action":"cloudwatch:GetDomain"}
         ],
+        "list": [
+          {"action":"cloudwatch:ListDomains"},
+          {"action":"cloudwatch:GetDomain","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"cloudwatch:GetDomain"}
         ],
@@ -6947,6 +7196,10 @@
         "delete": [
           {"action":"cloudwatch:DeleteDomainForOrganization"},
           {"action":"cloudwatch:GetDomainForOrganization"}
+        ],
+        "list": [
+          {"action":"cloudwatch:ListDomains"},
+          {"action":"cloudwatch:GetDomainForOrganization","attribute":"include_resource"}
         ],
         "read": [
           {"action":"cloudwatch:GetDomainForOrganization"},
@@ -6970,6 +7223,10 @@
           {"action":"cloudwatch:ListSpaces"},
           {"action":"cloudwatch:GetSpace"}
         ],
+        "list": [
+          {"action":"cloudwatch:ListSpaces"},
+          {"action":"cloudwatch:GetSpace","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"cloudwatch:ListSpaces"},
           {"action":"cloudwatch:GetSpace"}
@@ -6989,6 +7246,10 @@
         ],
         "delete": [
           {"action":"cloudwatch:DeleteView"}
+        ],
+        "list": [
+          {"action":"cloudwatch:ListViews"},
+          {"action":"cloudwatch:GetView","attribute":"include_resource"}
         ],
         "read": [
           {"action":"cloudwatch:GetView"},
@@ -7106,6 +7367,7 @@
       }
     },
     "aws_codebuild_project": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"codebuild:CreateProject"},
@@ -7114,6 +7376,10 @@
         ],
         "delete": [
           {"action":"codebuild:DeleteProject"}
+        ],
+        "list": [
+          {"action":"codebuild:ListProjects"},
+          {"action":"codebuild:BatchGetProjects","attribute":"include_resource"}
         ],
         "read": [
           {"action":"codebuild:BatchGetProjects"}
@@ -7484,6 +7750,7 @@
       }
     },
     "aws_codepipeline": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"codepipeline:CreatePipeline"},
@@ -7493,6 +7760,10 @@
         ],
         "delete": [
           {"action":"codepipeline:DeletePipeline"}
+        ],
+        "list": [
+          {"action":"codepipeline:ListPipelines"},
+          {"action":"codepipeline:GetPipeline","attribute":"include_resource"}
         ],
         "read": [
           {"action":"codepipeline:GetPipeline"},
@@ -8060,6 +8331,7 @@
       }
     },
     "aws_config_config_rule": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"config:PutConfigRule"},
@@ -8069,6 +8341,9 @@
         ],
         "delete": [
           {"action":"config:DeleteConfigRule"},
+          {"action":"config:DescribeConfigRules"}
+        ],
+        "list": [
           {"action":"config:DescribeConfigRules"}
         ],
         "read": [
@@ -8283,6 +8558,7 @@
       }
     },
     "aws_config_remediation_configuration": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"config:PutRemediationConfigurations"},
@@ -8290,6 +8566,9 @@
         ],
         "delete": [
           {"action":"config:DeleteRemediationConfiguration"}
+        ],
+        "list": [
+          {"action":"config:DescribeRemediationConfigurations"}
         ],
         "read": [
           {"action":"config:DescribeRemediationConfigurations"}
@@ -9638,6 +9917,7 @@
       }
     },
     "aws_db_instance": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"rds:RestoreDBInstanceFromS3","attribute":"s3_import"},
@@ -9654,6 +9934,9 @@
         "delete": [
           {"action":"rds:DeleteDBInstance"},
           {"action":"rds:ModifyDBInstance","attribute":"apply_immediately"},
+          {"action":"rds:DescribeDBInstances"}
+        ],
+        "list": [
           {"action":"rds:DescribeDBInstances"}
         ],
         "read": [
@@ -9729,6 +10012,7 @@
       }
     },
     "aws_db_parameter_group": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"rds:CreateDBParameterGroup"},
@@ -9741,6 +10025,10 @@
         ],
         "delete": [
           {"action":"rds:DeleteDBParameterGroup"}
+        ],
+        "list": [
+          {"action":"rds:DescribeDBParameterGroups"},
+          {"action":"rds:DescribeDBParameters","attribute":"include_resource"}
         ],
         "read": [
           {"action":"rds:DescribeDBParameterGroups"},
@@ -9885,6 +10173,7 @@
       }
     },
     "aws_db_subnet_group": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"rds:CreateDBSubnetGroup"},
@@ -9894,6 +10183,9 @@
         ],
         "delete": [
           {"action":"rds:DeleteDBSubnetGroup"},
+          {"action":"rds:DescribeDBSubnetGroups"}
+        ],
+        "list": [
           {"action":"rds:DescribeDBSubnetGroups"}
         ],
         "read": [
@@ -9970,6 +10262,7 @@
       }
     },
     "aws_default_security_group": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:DescribeSecurityGroups"},
@@ -9980,6 +10273,9 @@
           {"action":"ec2:DescribeSecurityGroupRules"},
           {"action":"ec2:AuthorizeSecurityGroupEgress"},
           {"action":"ec2:AuthorizeSecurityGroupIngress"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeSecurityGroups"}
         ],
         "read": [
           {"action":"ec2:DescribeSecurityGroups"}
@@ -10339,6 +10635,9 @@
         "delete": [
           {"action":"aidevops:DeleteAgentSpace"}
         ],
+        "list": [
+          {"action":"aidevops:ListAgentSpaces"}
+        ],
         "read": [
           {"action":"aidevops:GetAgentSpace"}
         ],
@@ -10357,6 +10656,9 @@
         ],
         "delete": [
           {"action":"aidevops:DeleteAsset"}
+        ],
+        "list": [
+          {"action":"aidevops:ListAssets"}
         ],
         "read": [
           {"action":"aidevops:GetAsset"},
@@ -10488,6 +10790,9 @@
           {"action":"ds:UpdateSettings"},
           {"action":"ds:DescribeSettings"}
         ],
+        "list": [
+          {"action":"ds:DescribeSettings"}
+        ],
         "read": [
           {"action":"ds:DescribeSettings"}
         ],
@@ -10506,6 +10811,9 @@
         ],
         "delete": [
           {"action":"ds:RemoveIpRoutes"},
+          {"action":"ds:ListIpRoutes"}
+        ],
+        "list": [
           {"action":"ds:ListIpRoutes"}
         ],
         "read": [
@@ -10660,6 +10968,10 @@
         "delete": [
           {"action":"ds-data:DeleteGroup"}
         ],
+        "list": [
+          {"action":"ds-data:ListGroups"},
+          {"action":"ds-data:DescribeGroup","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"ds-data:DescribeGroup"}
         ],
@@ -10678,6 +10990,10 @@
         ],
         "delete": [
           {"action":"ds-data:DeleteUser"}
+        ],
+        "list": [
+          {"action":"ds-data:ListUsers"},
+          {"action":"ds-data:DescribeUser","attribute":"include_resource"}
         ],
         "read": [
           {"action":"ds-data:DescribeUser"}
@@ -10741,6 +11057,10 @@
         ],
         "delete": [
           {"action":"dms:DeleteDataProvider"}
+        ],
+        "list": [
+          {"action":"dms:ListDataProviders"},
+          {"action":"dms:ListTagsForResource","attribute":"include_resource"}
         ],
         "read": [
           {"action":"dms:ListDataProviders"},
@@ -10817,6 +11137,10 @@
         "delete": [
           {"action":"dms:DeleteInstanceProfile"}
         ],
+        "list": [
+          {"action":"dms:ListInstanceProfiles"},
+          {"action":"dms:ListTagsForResource","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"dms:ListInstanceProfiles"},
           {"action":"dms:ListTagsForResource"}
@@ -10838,6 +11162,10 @@
         ],
         "delete": [
           {"action":"dms:DeleteMigrationProject"}
+        ],
+        "list": [
+          {"action":"dms:ListMigrationProjects"},
+          {"action":"dms:ListTagsForResource","attribute":"include_resource"}
         ],
         "read": [
           {"action":"dms:ListMigrationProjects"},
@@ -11208,6 +11536,7 @@
       }
     },
     "aws_dsql_cluster": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"dsql:CreateCluster"},
@@ -11220,6 +11549,11 @@
           {"action":"dsql:UpdateCluster","providers":["6"]},
           {"action":"dsql:DeleteCluster"},
           {"action":"dsql:GetCluster"}
+        ],
+        "list": [
+          {"action":"dsql:ListClusters"},
+          {"action":"dsql:GetCluster","attribute":"include_resource"},
+          {"action":"dsql:GetVpcEndpointServiceName","attribute":"include_resource"}
         ],
         "read": [
           {"action":"dsql:GetCluster"},
@@ -11258,6 +11592,10 @@
         ],
         "delete": [
           {"action":"dsql:DeleteClusterPolicy"},
+          {"action":"dsql:GetClusterPolicy"}
+        ],
+        "list": [
+          {"action":"dsql:ListClusters"},
           {"action":"dsql:GetClusterPolicy"}
         ],
         "read": [
@@ -11728,6 +12066,9 @@
           {"action":"dynamodb:UpdateTable"},
           {"action":"dynamodb:DescribeTable"}
         ],
+        "list": [
+          {"action":"dynamodb:DescribeTable"}
+        ],
         "read": [
           {"action":"dynamodb:DescribeTable"}
         ],
@@ -11789,6 +12130,7 @@
       }
     },
     "aws_dynamodb_table": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"dynamodb:RestoreTableToPointInTime","attribute":"restore_source_name"},
@@ -11815,6 +12157,13 @@
           {"action":"dynamodb:UpdateTable"},
           {"action":"dynamodb:DescribeTable"},
           {"action":"dynamodb:DeleteTable"}
+        ],
+        "list": [
+          {"action":"dynamodb:ListTables"},
+          {"action":"dynamodb:DescribeTable","attribute":"include_resource"},
+          {"action":"dynamodb:DescribeContinuousBackups","attribute":"include_resource"},
+          {"action":"dynamodb:DescribeTimeToLive","attribute":"include_resource"},
+          {"action":"kms:DescribeKey","attribute":"include_resource","best_effort":true}
         ],
         "read": [
           {"action":"dynamodb:DescribeTable","providers":["6"]},
@@ -11854,6 +12203,7 @@
       }
     },
     "aws_dynamodb_table_item": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"dynamodb:PutItem"},
@@ -11862,6 +12212,10 @@
         ],
         "delete": [
           {"action":"dynamodb:DeleteItem"}
+        ],
+        "list": [
+          {"action":"dynamodb:DescribeTable"},
+          {"action":"dynamodb:Scan"}
         ],
         "read": [
           {"action":"dynamodb:DescribeTable","providers":["6"]},
@@ -12081,6 +12435,7 @@
       }
     },
     "aws_ebs_volume": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateVolume"},
@@ -12093,6 +12448,9 @@
           {"action":"ec2:DescribeSnapshots","attribute":"final_snapshot","providers":["5"]},
           {"action":"ec2:DeleteVolume"},
           {"action":"ec2:DescribeSnapshots","attribute":"final_snapshot","providers":["6"]},
+          {"action":"ec2:DescribeVolumes"}
+        ],
+        "list": [
           {"action":"ec2:DescribeVolumes"}
         ],
         "read": [
@@ -12586,6 +12944,10 @@
         "delete": [
           {"action":"ec2:DeleteNetworkInsightsAccessScope"}
         ],
+        "list": [
+          {"action":"ec2:DescribeNetworkInsightsAccessScopes"},
+          {"action":"ec2:GetNetworkInsightsAccessScopeContent","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"ec2:DescribeNetworkInsightsAccessScopes"},
           {"action":"ec2:GetNetworkInsightsAccessScopeContent"},
@@ -12649,6 +13011,9 @@
           {"action":"ec2:DeleteSecondaryNetwork"},
           {"action":"ec2:DescribeSecondaryNetworks"}
         ],
+        "list": [
+          {"action":"ec2:DescribeSecondaryNetworks"}
+        ],
         "read": [
           {"action":"ec2:DescribeSecondaryNetworks"}
         ],
@@ -12668,6 +13033,9 @@
         ],
         "delete": [
           {"action":"ec2:DeleteSecondarySubnet"},
+          {"action":"ec2:DescribeSecondarySubnets"}
+        ],
+        "list": [
           {"action":"ec2:DescribeSecondarySubnets"}
         ],
         "read": [
@@ -12956,6 +13324,9 @@
           {"action":"ec2:DeleteTransitGatewayMeteringPolicy"},
           {"action":"ec2:DescribeTransitGatewayMeteringPolicies"}
         ],
+        "list": [
+          {"action":"ec2:DescribeTransitGatewayMeteringPolicies"}
+        ],
         "read": [
           {"action":"ec2:DescribeTransitGatewayMeteringPolicies"}
         ],
@@ -13146,6 +13517,9 @@
         "delete": [
           {"action":"ec2:DeleteTransitGatewayPolicyTableEntry"}
         ],
+        "list": [
+          {"action":"ec2:GetTransitGatewayPolicyTableEntries"}
+        ],
         "read": [
           {"action":"ec2:GetTransitGatewayPolicyTableEntries"}
         ],
@@ -13174,6 +13548,7 @@
       }
     },
     "aws_ec2_transit_gateway_route": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateTransitGatewayRoute"},
@@ -13181,6 +13556,9 @@
         ],
         "delete": [
           {"action":"ec2:DeleteTransitGatewayRoute"},
+          {"action":"ec2:SearchTransitGatewayRoutes"}
+        ],
+        "list": [
           {"action":"ec2:SearchTransitGatewayRoutes"}
         ],
         "read": [
@@ -13227,6 +13605,7 @@
       }
     },
     "aws_ec2_transit_gateway_route_table_propagation": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:EnableTransitGatewayRouteTablePropagation"},
@@ -13234,6 +13613,9 @@
         ],
         "delete": [
           {"action":"ec2:DisableTransitGatewayRouteTablePropagation"},
+          {"action":"ec2:GetTransitGatewayRouteTablePropagations"}
+        ],
+        "list": [
           {"action":"ec2:GetTransitGatewayRouteTablePropagations"}
         ],
         "read": [
@@ -13354,6 +13736,7 @@
       }
     },
     "aws_ecr_lifecycle_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ecr:PutLifecyclePolicy"},
@@ -13361,6 +13744,10 @@
         ],
         "delete": [
           {"action":"ecr:DeleteLifecyclePolicy"}
+        ],
+        "list": [
+          {"action":"ecr:DescribeRepositories"},
+          {"action":"ecr:GetLifecyclePolicy"}
         ],
         "read": [
           {"action":"ecr:GetLifecyclePolicy"}
@@ -13454,6 +13841,7 @@
       }
     },
     "aws_ecr_repository": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ecr:CreateRepository"},
@@ -13464,6 +13852,9 @@
         ],
         "delete": [
           {"action":"ecr:DeleteRepository"},
+          {"action":"ecr:DescribeRepositories"}
+        ],
+        "list": [
           {"action":"ecr:DescribeRepositories"}
         ],
         "read": [
@@ -13499,6 +13890,7 @@
       }
     },
     "aws_ecr_repository_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ecr:SetRepositoryPolicy"},
@@ -13506,6 +13898,10 @@
         ],
         "delete": [
           {"action":"ecr:DeleteRepositoryPolicy"}
+        ],
+        "list": [
+          {"action":"ecr:DescribeRepositories"},
+          {"action":"ecr:GetRepositoryPolicy"}
         ],
         "read": [
           {"action":"ecr:GetRepositoryPolicy"}
@@ -13603,6 +13999,7 @@
       }
     },
     "aws_ecs_cluster": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ecs:CreateCluster"},
@@ -13613,6 +14010,10 @@
         "delete": [
           {"action":"ecs:DeleteCluster"},
           {"action":"ecs:DescribeClusters"}
+        ],
+        "list": [
+          {"action":"ecs:ListClusters"},
+          {"action":"ecs:DescribeClusters","attribute":"include_resource"}
         ],
         "read": [
           {"action":"ecs:DescribeClusters"}
@@ -13663,6 +14064,11 @@
           {"action":"ecs:DeleteDaemon"},
           {"action":"ecs:DescribeDaemon"}
         ],
+        "list": [
+          {"action":"ecs:ListDaemons"},
+          {"action":"ecs:DescribeDaemon"},
+          {"action":"ecs:DescribeDaemonRevisions"}
+        ],
         "read": [
           {"action":"ecs:DescribeDaemon"},
           {"action":"ecs:DescribeDaemonRevisions"},
@@ -13689,6 +14095,10 @@
         ],
         "delete": [
           {"action":"ecs:DeleteDaemonTaskDefinition"}
+        ],
+        "list": [
+          {"action":"ecs:ListDaemonTaskDefinitions"},
+          {"action":"ecs:DescribeDaemonTaskDefinition"}
         ],
         "read": [
           {"action":"ecs:DescribeDaemonTaskDefinition"},
@@ -13731,6 +14141,7 @@
       }
     },
     "aws_ecs_service": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ecs:CreateService"},
@@ -13744,6 +14155,10 @@
         "delete": [
           {"action":"ecs:UpdateService"},
           {"action":"ecs:DeleteService"},
+          {"action":"ecs:DescribeServices"}
+        ],
+        "list": [
+          {"action":"ecs:ListServices"},
           {"action":"ecs:DescribeServices"}
         ],
         "read": [
@@ -13782,6 +14197,7 @@
       }
     },
     "aws_ecs_task_definition": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ecs:RegisterTaskDefinition"},
@@ -13791,6 +14207,10 @@
         ],
         "delete": [
           {"action":"ecs:DeregisterTaskDefinition"}
+        ],
+        "list": [
+          {"action":"ecs:ListTaskDefinitions"},
+          {"action":"ecs:DescribeTaskDefinition"}
         ],
         "read": [
           {"action":"ecs:DescribeTaskDefinition"}
@@ -13914,6 +14334,7 @@
       }
     },
     "aws_efs_mount_target": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"elasticfilesystem:CreateMountTarget"},
@@ -13924,6 +14345,10 @@
         "delete": [
           {"action":"elasticfilesystem:DeleteMountTarget"},
           {"action":"elasticfilesystem:DescribeMountTargets"}
+        ],
+        "list": [
+          {"action":"elasticfilesystem:DescribeMountTargets"},
+          {"action":"elasticfilesystem:DescribeMountTargetSecurityGroups","attribute":"include_resource"}
         ],
         "read": [
           {"action":"elasticfilesystem:DescribeMountTargetSecurityGroups","providers":["5"]},
@@ -13974,6 +14399,7 @@
       }
     },
     "aws_eip": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:AllocateAddress"},
@@ -13986,6 +14412,9 @@
           {"action":"ec2:ReleaseAddress"},
           {"action":"ec2:DisassociateAddress"},
           {"action":"ec2:GetIpamPoolAllocations","attribute":"ipam_pool_id"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeAddresses"}
         ],
         "read": [
           {"action":"ec2:DescribeAddresses"},
@@ -14039,6 +14468,7 @@
       }
     },
     "aws_eks_access_entry": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"eks:CreateAccessEntry"},
@@ -14048,6 +14478,10 @@
         ],
         "delete": [
           {"action":"eks:DeleteAccessEntry"}
+        ],
+        "list": [
+          {"action":"eks:ListAccessEntries"},
+          {"action":"eks:DescribeAccessEntry","attribute":"include_resource"}
         ],
         "read": [
           {"action":"eks:DescribeAccessEntry"},
@@ -14062,6 +14496,7 @@
       }
     },
     "aws_eks_access_policy_association": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"eks:AssociateAccessPolicy"},
@@ -14070,12 +14505,16 @@
         "delete": [
           {"action":"eks:DisassociateAccessPolicy"}
         ],
+        "list": [
+          {"action":"eks:ListAssociatedAccessPolicies"}
+        ],
         "read": [
           {"action":"eks:ListAssociatedAccessPolicies"}
         ]
       }
     },
     "aws_eks_addon": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"eks:CreateAddon"},
@@ -14087,6 +14526,11 @@
         "delete": [
           {"action":"eks:DeleteAddon"},
           {"action":"eks:DescribeAddon"}
+        ],
+        "list": [
+          {"action":"eks:ListAddons"},
+          {"action":"eks:DescribeAddon","attribute":"include_resource"},
+          {"action":"eks:DescribePodIdentityAssociation","attribute":"include_resource"}
         ],
         "read": [
           {"action":"eks:DescribeAddon"},
@@ -14134,6 +14578,7 @@
       }
     },
     "aws_eks_cluster": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"eks:CreateCluster"},
@@ -14144,6 +14589,10 @@
         "delete": [
           {"action":"eks:DeleteCluster"},
           {"action":"eks:DescribeCluster"}
+        ],
+        "list": [
+          {"action":"eks:ListClusters"},
+          {"action":"eks:DescribeCluster","attribute":"include_resource"}
         ],
         "read": [
           {"action":"eks:DescribeCluster"},
@@ -14243,6 +14692,7 @@
       }
     },
     "aws_eks_node_group": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"eks:CreateNodegroup"},
@@ -14253,6 +14703,10 @@
         "delete": [
           {"action":"eks:DeleteNodegroup"},
           {"action":"eks:DescribeNodegroup"}
+        ],
+        "list": [
+          {"action":"eks:ListNodegroups"},
+          {"action":"eks:DescribeNodegroup","attribute":"include_resource"}
         ],
         "read": [
           {"action":"eks:DescribeNodegroup"},
@@ -14814,6 +15268,7 @@
       }
     },
     "aws_elb": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"elasticloadbalancing:CreateLoadBalancer"},
@@ -14844,6 +15299,10 @@
           {"action":"ec2:DescribeNetworkInterfaces"},
           {"action":"ec2:DetachNetworkInterface"},
           {"action":"ec2:DeleteNetworkInterface"}
+        ],
+        "list": [
+          {"action":"elasticloadbalancing:DescribeLoadBalancers"},
+          {"action":"elasticloadbalancing:DescribeLoadBalancerAttributes","attribute":"include_resource"}
         ],
         "read": [
           {"action":"elasticloadbalancing:DescribeLoadBalancers"},
@@ -15411,6 +15870,9 @@
           {"action":"fis:UpdateSafetyLeverState"},
           {"action":"fis:GetSafetyLever"}
         ],
+        "list": [
+          {"action":"fis:GetSafetyLever"}
+        ],
         "read": [
           {"action":"fis:GetSafetyLever"}
         ],
@@ -15438,6 +15900,7 @@
       }
     },
     "aws_flow_log": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateFlowLogs"},
@@ -15447,6 +15910,9 @@
         ],
         "delete": [
           {"action":"ec2:DeleteFlowLogs"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeFlowLogs"}
         ],
         "read": [
           {"action":"ec2:DescribeFlowLogs"},
@@ -16198,6 +16664,10 @@
         "delete": [
           {"action":"glue:DeleteCatalog"}
         ],
+        "list": [
+          {"action":"glue:GetCatalogs"},
+          {"action":"glue:GetTags"}
+        ],
         "read": [
           {"action":"glue:GetCatalog"},
           {"action":"glue:GetTags"}
@@ -16243,6 +16713,7 @@
       }
     },
     "aws_glue_catalog_table": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"glue:CreateTable"},
@@ -16252,6 +16723,10 @@
         ],
         "delete": [
           {"action":"glue:DeleteTable"}
+        ],
+        "list": [
+          {"action":"glue:GetTables"},
+          {"action":"glue:GetPartitionIndexes","attribute":"include_resource"}
         ],
         "read": [
           {"action":"glue:GetPartitionIndexes","providers":["5"]},
@@ -16412,6 +16887,7 @@
       }
     },
     "aws_glue_job": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"glue:CreateJob"},
@@ -16421,6 +16897,9 @@
         ],
         "delete": [
           {"action":"glue:DeleteJob"}
+        ],
+        "list": [
+          {"action":"glue:GetJobs"}
         ],
         "read": [
           {"action":"glue:GetJob"},
@@ -17027,6 +17506,7 @@
       }
     },
     "aws_iam_access_key": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:CreateAccessKey"},
@@ -17037,6 +17517,10 @@
         ],
         "import": [
           {"action":"iam:GetAccessKeyLastUsed"}
+        ],
+        "list": [
+          {"action":"iam:ListUsers"},
+          {"action":"iam:ListAccessKeys"}
         ],
         "read": [
           {"action":"iam:ListAccessKeys"}
@@ -17079,6 +17563,7 @@
       }
     },
     "aws_iam_group": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:CreateGroup"},
@@ -17086,6 +17571,9 @@
         ],
         "delete": [
           {"action":"iam:DeleteGroup"}
+        ],
+        "list": [
+          {"action":"iam:ListGroups"}
         ],
         "read": [
           {"action":"iam:GetGroup"}
@@ -17151,6 +17639,7 @@
       }
     },
     "aws_iam_group_policy_attachment": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:AttachGroupPolicy"},
@@ -17158,6 +17647,10 @@
         ],
         "delete": [
           {"action":"iam:DetachGroupPolicy"}
+        ],
+        "list": [
+          {"action":"iam:ListGroups"},
+          {"action":"iam:ListAttachedGroupPolicies"}
         ],
         "read": [
           {"action":"iam:ListAttachedGroupPolicies"}
@@ -17182,6 +17675,7 @@
       }
     },
     "aws_iam_instance_profile": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:CreateInstanceProfile"},
@@ -17195,6 +17689,10 @@
         "delete": [
           {"action":"iam:DeleteInstanceProfile"},
           {"action":"iam:RemoveRoleFromInstanceProfile","attribute":"role"}
+        ],
+        "list": [
+          {"action":"iam:ListInstanceProfiles"},
+          {"action":"iam:GetInstanceProfile","attribute":"include_resource"}
         ],
         "read": [
           {"action":"iam:GetInstanceProfile"},
@@ -17212,6 +17710,7 @@
       }
     },
     "aws_iam_openid_connect_provider": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:CreateOpenIDConnectProvider"},
@@ -17221,6 +17720,10 @@
         ],
         "delete": [
           {"action":"iam:DeleteOpenIDConnectProvider"}
+        ],
+        "list": [
+          {"action":"iam:ListOpenIDConnectProviders"},
+          {"action":"iam:GetOpenIDConnectProvider","attribute":"include_resource"}
         ],
         "read": [
           {"action":"iam:GetOpenIDConnectProvider"}
@@ -17276,6 +17779,7 @@
       }
     },
     "aws_iam_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:CreatePolicy"},
@@ -17288,6 +17792,10 @@
           {"action":"iam:DeletePolicy"},
           {"action":"iam:ListPolicyVersions"},
           {"action":"iam:DeletePolicyVersion"}
+        ],
+        "list": [
+          {"action":"iam:ListPolicies"},
+          {"action":"iam:GetPolicyVersion","attribute":"include_resource"}
         ],
         "read": [
           {"action":"iam:GetPolicy"},
@@ -17333,6 +17841,7 @@
       }
     },
     "aws_iam_role": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:CreateRole"},
@@ -17357,6 +17866,9 @@
           {"action":"iam:DetachRolePolicy"},
           {"action":"iam:ListRolePolicies"},
           {"action":"iam:DeleteRolePolicy"}
+        ],
+        "list": [
+          {"action":"iam:ListRoles"}
         ],
         "read": [
           {"action":"iam:GetRole"},
@@ -17401,6 +17913,7 @@
       }
     },
     "aws_iam_role_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:PutRolePolicy"},
@@ -17408,6 +17921,10 @@
         ],
         "delete": [
           {"action":"iam:DeleteRolePolicy"}
+        ],
+        "list": [
+          {"action":"iam:ListRolePolicies"},
+          {"action":"iam:GetRolePolicy","attribute":"include_resource"}
         ],
         "read": [
           {"action":"iam:GetRolePolicy"}
@@ -17419,6 +17936,7 @@
       }
     },
     "aws_iam_role_policy_attachment": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:AttachRolePolicy"},
@@ -17426,6 +17944,10 @@
         ],
         "delete": [
           {"action":"iam:DetachRolePolicy"}
+        ],
+        "list": [
+          {"action":"iam:ListAttachedRolePolicies"},
+          {"action":"iam:ListRoles"}
         ],
         "read": [
           {"action":"iam:ListAttachedRolePolicies"}
@@ -17572,6 +18094,7 @@
       }
     },
     "aws_iam_user": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:CreateUser"},
@@ -17601,6 +18124,9 @@
           {"action":"iam:ListServiceSpecificCredentials","attribute":"force_destroy","providers":["5"]},
           {"action":"iam:DeleteServiceSpecificCredential","attribute":"force_destroy"},
           {"action":"iam:ListServiceSpecificCredentials","attribute":"force_destroy","providers":["6"]}
+        ],
+        "list": [
+          {"action":"iam:ListUsers"}
         ],
         "read": [
           {"action":"iam:GetUser"}
@@ -17667,6 +18193,7 @@
       }
     },
     "aws_iam_user_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:PutUserPolicy"},
@@ -17674,6 +18201,10 @@
         ],
         "delete": [
           {"action":"iam:DeleteUserPolicy"}
+        ],
+        "list": [
+          {"action":"iam:ListUserPolicies"},
+          {"action":"iam:GetUserPolicy","attribute":"include_resource"}
         ],
         "read": [
           {"action":"iam:GetUserPolicy"}
@@ -17685,6 +18216,7 @@
       }
     },
     "aws_iam_user_policy_attachment": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"iam:AttachUserPolicy"},
@@ -17692,6 +18224,10 @@
         ],
         "delete": [
           {"action":"iam:DetachUserPolicy"}
+        ],
+        "list": [
+          {"action":"iam:ListAttachedUserPolicies"},
+          {"action":"iam:ListUsers"}
         ],
         "read": [
           {"action":"iam:ListAttachedUserPolicies"}
@@ -18161,6 +18697,7 @@
       }
     },
     "aws_instance": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:RunInstances"},
@@ -18232,6 +18769,19 @@
           {"action":"ec2:ModifyInstanceAttribute","attribute":"force_destroy","providers":["6"]},
           {"action":"ec2:TerminateInstances"},
           {"action":"ec2:DescribeInstances"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeInstances"},
+          {"action":"ec2:DescribeInstanceAttribute"},
+          {"action":"ec2:DescribeInstanceTypes"},
+          {"action":"ec2:DescribeTags"},
+          {"action":"ec2:DescribeLaunchTemplates"},
+          {"action":"ec2:DescribeLaunchTemplateVersions"},
+          {"action":"ec2:DescribeVolumes"},
+          {"action":"ec2:DescribeVpcs"},
+          {"action":"ec2:DescribeInstanceCreditSpecifications"},
+          {"action":"ec2:GetPasswordData"},
+          {"action":"ec2:DescribeSpotInstanceRequests"}
         ],
         "read": [
           {"action":"ec2:DescribeInstanceAttribute","providers":["5"]},
@@ -18317,6 +18867,7 @@
       }
     },
     "aws_internet_gateway": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateInternetGateway"},
@@ -18329,6 +18880,9 @@
           {"action":"ec2:DeleteInternetGateway"},
           {"action":"ec2:DetachInternetGateway","attribute":"vpc_id"},
           {"action":"ec2:DescribeInternetGateways","attribute":"vpc_id"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeInternetGateways"}
         ],
         "read": [
           {"action":"ec2:DescribeInternetGateways"},
@@ -19086,6 +19640,7 @@
       }
     },
     "aws_key_pair": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:ImportKeyPair"},
@@ -19094,6 +19649,9 @@
         ],
         "delete": [
           {"action":"ec2:DeleteKeyPair"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeKeyPairs"}
         ],
         "read": [
           {"action":"ec2:DescribeKeyPairs"}
@@ -19251,6 +19809,7 @@
       }
     },
     "aws_kinesis_firehose_delivery_stream": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"firehose:CreateDeliveryStream"},
@@ -19262,6 +19821,10 @@
         "delete": [
           {"action":"firehose:DeleteDeliveryStream"},
           {"action":"firehose:DescribeDeliveryStream"}
+        ],
+        "list": [
+          {"action":"firehose:ListDeliveryStreams"},
+          {"action":"firehose:DescribeDeliveryStream","attribute":"include_resource"}
         ],
         "read": [
           {"action":"firehose:DescribeDeliveryStream"},
@@ -19478,6 +20041,7 @@
       }
     },
     "aws_kms_alias": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"kms:CreateAlias"},
@@ -19485,6 +20049,9 @@
         ],
         "delete": [
           {"action":"kms:DeleteAlias"}
+        ],
+        "list": [
+          {"action":"kms:ListAliases"}
         ],
         "read": [
           {"action":"kms:ListAliases"}
@@ -19577,6 +20144,7 @@
       }
     },
     "aws_kms_key": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"kms:CreateKey"},
@@ -19593,6 +20161,13 @@
         "delete": [
           {"action":"kms:ScheduleKeyDeletion"},
           {"action":"kms:DescribeKey"}
+        ],
+        "list": [
+          {"action":"kms:ListKeys"},
+          {"action":"kms:DescribeKey"},
+          {"action":"kms:GetKeyPolicy"},
+          {"action":"kms:GetKeyRotationStatus"},
+          {"action":"kms:ListResourceTags"}
         ],
         "read": [
           {"action":"kms:DescribeKey"},
@@ -19880,6 +20455,7 @@
       }
     },
     "aws_lambda_alias": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"lambda:CreateAlias"},
@@ -19887,6 +20463,10 @@
         ],
         "delete": [
           {"action":"lambda:DeleteAlias"}
+        ],
+        "list": [
+          {"action":"lambda:ListAliases"},
+          {"action":"lambda:GetAlias","attribute":"include_resource"}
         ],
         "read": [
           {"action":"lambda:GetAlias"}
@@ -19909,6 +20489,9 @@
         "delete": [
           {"action":"lambda:DeleteCapacityProvider"},
           {"action":"lambda:GetCapacityProvider"}
+        ],
+        "list": [
+          {"action":"lambda:ListCapacityProviders"}
         ],
         "read": [
           {"action":"lambda:GetCapacityProvider"},
@@ -19946,6 +20529,7 @@
       }
     },
     "aws_lambda_event_source_mapping": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"lambda:CreateEventSourceMapping"},
@@ -19956,6 +20540,10 @@
         "delete": [
           {"action":"lambda:DeleteEventSourceMapping"},
           {"action":"lambda:GetEventSourceMapping"}
+        ],
+        "list": [
+          {"action":"lambda:ListEventSourceMappings"},
+          {"action":"lambda:GetEventSourceMapping","attribute":"include_resource"}
         ],
         "read": [
           {"action":"lambda:GetEventSourceMapping"},
@@ -19970,6 +20558,7 @@
       }
     },
     "aws_lambda_function": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"lambda:CreateFunction"},
@@ -19990,6 +20579,13 @@
           {"action":"lambda:ListDurableExecutionsByFunction","attribute":"durable_config","value_guarded":true,"providers":["6"]},
           {"action":"lambda:StopDurableExecution","attribute":"durable_config","value_guarded":true,"providers":["6"]},
           {"action":"lambda:GetDurableExecution","attribute":"durable_config","value_guarded":true,"providers":["6"]}
+        ],
+        "list": [
+          {"action":"lambda:ListFunctions"},
+          {"action":"lambda:GetFunction"},
+          {"action":"lambda:GetFunctionCodeSigningConfig"},
+          {"action":"lambda:GetFunctionConcurrency"},
+          {"action":"lambda:ListVersionsByFunction"}
         ],
         "read": [
           {"action":"lambda:GetFunctionCodeSigningConfig","providers":["5"]},
@@ -20062,6 +20658,11 @@
         "delete": [
           {"action":"lambda:PutFunctionScalingConfig"}
         ],
+        "list": [
+          {"action":"lambda:ListCapacityProviders"},
+          {"action":"lambda:ListFunctionVersionsByCapacityProvider"},
+          {"action":"lambda:GetFunctionScalingConfig"}
+        ],
         "read": [
           {"action":"lambda:GetFunctionScalingConfig"}
         ],
@@ -20104,6 +20705,7 @@
       }
     },
     "aws_lambda_layer_version": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"lambda:PublishLayerVersion"},
@@ -20111,6 +20713,11 @@
         ],
         "delete": [
           {"action":"lambda:DeleteLayerVersion"}
+        ],
+        "list": [
+          {"action":"lambda:ListLayers"},
+          {"action":"lambda:ListLayerVersions"},
+          {"action":"lambda:GetLayerVersion","attribute":"include_resource"}
         ],
         "read": [
           {"action":"lambda:GetLayerVersion"}
@@ -20132,7 +20739,7 @@
       }
     },
     "aws_lambda_permission": {
-      "op_providers": {"import":["5"]},
+      "op_providers": {"import":["5"],"list":["6"]},
       "ops": {
         "create": [
           {"action":"lambda:AddPermission"},
@@ -20144,6 +20751,9 @@
         ],
         "import": [
           {"action":"lambda:GetFunction"}
+        ],
+        "list": [
+          {"action":"lambda:GetPolicy"}
         ],
         "read": [
           {"action":"lambda:GetPolicy"}
@@ -20178,6 +20788,10 @@
         ],
         "delete": [
           {"action":"lambda:DeleteResourcePolicy"}
+        ],
+        "list": [
+          {"action":"lambda:ListFunctions"},
+          {"action":"lambda:GetResourcePolicy"}
         ],
         "read": [
           {"action":"lambda:GetResourcePolicy"}
@@ -20215,6 +20829,10 @@
           {"action":"lambda:DeleteNetworkConnector"},
           {"action":"lambda:GetNetworkConnector"}
         ],
+        "list": [
+          {"action":"lambda:ListNetworkConnectors"},
+          {"action":"lambda:GetNetworkConnector","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"lambda:GetNetworkConnector"}
         ],
@@ -20236,6 +20854,10 @@
         "delete": [
           {"action":"lambda:DeleteMicrovmImage"},
           {"action":"lambda:GetMicrovmImage"}
+        ],
+        "list": [
+          {"action":"lambda:ListMicrovmImages"},
+          {"action":"lambda:GetMicrovmImage","attribute":"include_resource"}
         ],
         "read": [
           {"action":"lambda:GetMicrovmImage"},
@@ -20260,6 +20882,10 @@
           {"action":"lambda:TerminateMicrovm"},
           {"action":"lambda:GetMicrovm"}
         ],
+        "list": [
+          {"action":"lambda:ListMicrovms"},
+          {"action":"lambda:GetMicrovm","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"lambda:GetMicrovm"}
         ]
@@ -20277,6 +20903,10 @@
         "delete": [
           {"action":"lambda:DeleteWebFunction"},
           {"action":"lambda:GetWebFunction"}
+        ],
+        "list": [
+          {"action":"lambda:ListWebFunctions"},
+          {"action":"lambda:GetWebFunction","attribute":"include_resource"}
         ],
         "read": [
           {"action":"lambda:GetWebFunction"},
@@ -20299,6 +20929,10 @@
           {"action":"lambda:DeleteWebFunctionEndpoint"},
           {"action":"lambda:GetWebFunctionEndpoint"}
         ],
+        "list": [
+          {"action":"lambda:ListWebFunctionEndpoints"},
+          {"action":"lambda:GetWebFunctionEndpoint","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"lambda:GetWebFunctionEndpoint"}
         ],
@@ -20317,6 +20951,10 @@
         ],
         "delete": [
           {"action":"lambda:DeleteWebFunctionRevision"}
+        ],
+        "list": [
+          {"action":"lambda:ListWebFunctionRevisions"},
+          {"action":"lambda:GetWebFunctionRevision","attribute":"include_resource"}
         ],
         "read": [
           {"action":"lambda:GetWebFunctionRevision"}
@@ -20357,6 +20995,7 @@
       }
     },
     "aws_launch_template": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateLaunchTemplate"},
@@ -20367,6 +21006,11 @@
         ],
         "delete": [
           {"action":"ec2:DeleteLaunchTemplate"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeLaunchTemplates"},
+          {"action":"ec2:DescribeLaunchTemplateVersions"},
+          {"action":"ec2:DescribeInstanceTypes","attribute":"include_resource"}
         ],
         "read": [
           {"action":"ec2:DescribeLaunchTemplates"},
@@ -20386,6 +21030,7 @@
       }
     },
     "aws_lb": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"elasticloadbalancing:CreateLoadBalancer"},
@@ -20410,6 +21055,12 @@
           {"action":"elasticloadbalancing:DeleteLoadBalancer"},
           {"action":"ec2:DescribeNetworkInterfaces"},
           {"action":"ec2:GetIpamPoolAllocations"}
+        ],
+        "list": [
+          {"action":"elasticloadbalancing:DescribeLoadBalancers"},
+          {"action":"elasticloadbalancing:DescribeTags","attribute":"include_resource"},
+          {"action":"elasticloadbalancing:DescribeLoadBalancerAttributes","attribute":"include_resource"},
+          {"action":"elasticloadbalancing:DescribeCapacityReservation","attribute":"include_resource"}
         ],
         "read": [
           {"action":"elasticloadbalancing:DescribeLoadBalancers"},
@@ -20454,6 +21105,7 @@
       }
     },
     "aws_lb_listener": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"elasticloadbalancing:CreateListener"},
@@ -20466,6 +21118,11 @@
         ],
         "delete": [
           {"action":"elasticloadbalancing:DeleteListener"}
+        ],
+        "list": [
+          {"action":"elasticloadbalancing:DescribeListeners"},
+          {"action":"elasticloadbalancing:DescribeTags","attribute":"include_resource"},
+          {"action":"elasticloadbalancing:DescribeListenerAttributes","attribute":"include_resource"}
         ],
         "read": [
           {"action":"elasticloadbalancing:DescribeListeners"},
@@ -20497,6 +21154,7 @@
       }
     },
     "aws_lb_listener_rule": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"elasticloadbalancing:CreateRule"},
@@ -20507,6 +21165,10 @@
         ],
         "delete": [
           {"action":"elasticloadbalancing:DeleteRule"}
+        ],
+        "list": [
+          {"action":"elasticloadbalancing:DescribeRules"},
+          {"action":"elasticloadbalancing:DescribeTags"}
         ],
         "read": [
           {"action":"elasticloadbalancing:DescribeRules"},
@@ -20540,6 +21202,7 @@
       }
     },
     "aws_lb_target_group": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"elasticloadbalancing:CreateTargetGroup"},
@@ -20552,6 +21215,11 @@
         ],
         "delete": [
           {"action":"elasticloadbalancing:DeleteTargetGroup"}
+        ],
+        "list": [
+          {"action":"elasticloadbalancing:DescribeTargetGroups"},
+          {"action":"elasticloadbalancing:DescribeTags","attribute":"include_resource"},
+          {"action":"elasticloadbalancing:DescribeTargetGroupAttributes","attribute":"include_resource"}
         ],
         "read": [
           {"action":"elasticloadbalancing:DescribeTargetGroups"},
@@ -20569,12 +21237,16 @@
       }
     },
     "aws_lb_target_group_attachment": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"elasticloadbalancing:RegisterTargets"}
         ],
         "delete": [
           {"action":"elasticloadbalancing:DeregisterTargets"}
+        ],
+        "list": [
+          {"action":"elasticloadbalancing:DescribeTargetHealth"}
         ],
         "read": [
           {"action":"elasticloadbalancing:DescribeTargetHealth"}
@@ -21804,6 +22476,10 @@
           {"action":"ses:DeleteArchive"},
           {"action":"ses:GetArchive"}
         ],
+        "list": [
+          {"action":"ses:ListArchives"},
+          {"action":"ses:GetArchive","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"ses:GetArchive"},
           {"action":"ses:ListTagsForResource"}
@@ -21830,6 +22506,10 @@
           {"action":"ses:DeleteIngressPoint"},
           {"action":"ses:GetIngressPoint"}
         ],
+        "list": [
+          {"action":"ses:ListIngressPoints"},
+          {"action":"ses:GetIngressPoint","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"ses:GetIngressPoint"},
           {"action":"ses:ListTagsForResource"}
@@ -21853,6 +22533,10 @@
         ],
         "delete": [
           {"action":"ses:DeleteRelay"}
+        ],
+        "list": [
+          {"action":"ses:ListRelays"},
+          {"action":"ses:GetRelay","attribute":"include_resource"}
         ],
         "read": [
           {"action":"ses:GetRelay"},
@@ -21878,6 +22562,10 @@
         "delete": [
           {"action":"ses:DeleteRuleSet"}
         ],
+        "list": [
+          {"action":"ses:ListRuleSets"},
+          {"action":"ses:GetRuleSet","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"ses:GetRuleSet"},
           {"action":"ses:ListTagsForResource"}
@@ -21901,6 +22589,10 @@
         ],
         "delete": [
           {"action":"ses:DeleteTrafficPolicy"}
+        ],
+        "list": [
+          {"action":"ses:ListTrafficPolicies"},
+          {"action":"ses:GetTrafficPolicy","attribute":"include_resource"}
         ],
         "read": [
           {"action":"ses:GetTrafficPolicy"},
@@ -22428,6 +23120,7 @@
       }
     },
     "aws_msk_cluster": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"kafka:CreateCluster"},
@@ -22443,6 +23136,10 @@
         "delete": [
           {"action":"kafka:DeleteCluster"},
           {"action":"kafka:DescribeClusterV2"}
+        ],
+        "list": [
+          {"action":"kafka:ListClusters"},
+          {"action":"kafka:GetBootstrapBrokers","attribute":"include_resource"}
         ],
         "read": [
           {"action":"kafka:DescribeCluster"},
@@ -22571,6 +23268,7 @@
       }
     },
     "aws_msk_serverless_cluster": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"kafka:CreateClusterV2"},
@@ -22582,6 +23280,10 @@
         "delete": [
           {"action":"kafka:DeleteCluster"},
           {"action":"kafka:DescribeClusterV2"}
+        ],
+        "list": [
+          {"action":"kafka:ListClustersV2"},
+          {"action":"kafka:GetBootstrapBrokers","attribute":"include_resource"}
         ],
         "read": [
           {"action":"kafka:DescribeClusterV2"},
@@ -22618,6 +23320,10 @@
         ],
         "delete": [
           {"action":"kafka:DeleteTopic"},
+          {"action":"kafka:DescribeTopic"}
+        ],
+        "list": [
+          {"action":"kafka:ListTopics"},
           {"action":"kafka:DescribeTopic"}
         ],
         "read": [
@@ -22744,6 +23450,7 @@
       }
     },
     "aws_nat_gateway": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateNatGateway"},
@@ -22752,6 +23459,9 @@
         ],
         "delete": [
           {"action":"ec2:DeleteNatGateway"},
+          {"action":"ec2:DescribeNatGateways"}
+        ],
+        "list": [
           {"action":"ec2:DescribeNatGateways"}
         ],
         "read": [
@@ -23062,12 +23772,16 @@
           {"action":"neptune-graph:DeletePrivateGraphEndpoint"},
           {"action":"neptune-graph:GetPrivateGraphEndpoint"}
         ],
+        "list": [
+          {"action":"neptune-graph:ListPrivateGraphEndpoints"}
+        ],
         "read": [
           {"action":"neptune-graph:GetPrivateGraphEndpoint"}
         ]
       }
     },
     "aws_network_acl": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateNetworkAcl"},
@@ -23083,6 +23797,9 @@
           {"action":"ec2:ReplaceNetworkAclAssociation"}
         ],
         "import": [
+          {"action":"ec2:DescribeNetworkAcls"}
+        ],
+        "list": [
           {"action":"ec2:DescribeNetworkAcls"}
         ],
         "read": [
@@ -23116,6 +23833,7 @@
       }
     },
     "aws_network_acl_rule": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateNetworkAclEntry"},
@@ -23124,12 +23842,16 @@
         "delete": [
           {"action":"ec2:DeleteNetworkAclEntry"}
         ],
+        "list": [
+          {"action":"ec2:DescribeNetworkAcls"}
+        ],
         "read": [
           {"action":"ec2:DescribeNetworkAcls"}
         ]
       }
     },
     "aws_network_interface": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateNetworkInterface"},
@@ -23146,6 +23868,9 @@
           {"action":"ec2:DescribeNetworkInterfaces","attribute":"attachment","value_guarded":true},
           {"action":"ec2:DetachNetworkInterface","attribute":"attachment","value_guarded":true,"providers":["6"]},
           {"action":"ec2:DeleteNetworkInterface"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeNetworkInterfaces"}
         ],
         "read": [
           {"action":"ec2:DescribeNetworkInterfaces"},
@@ -23246,6 +23971,10 @@
         "delete": [
           {"action":"network-firewall:DeleteContainerAssociation"},
           {"action":"network-firewall:DescribeContainerAssociation"}
+        ],
+        "list": [
+          {"action":"network-firewall:ListContainerAssociations"},
+          {"action":"network-firewall:DescribeContainerAssociation","attribute":"include_resource"}
         ],
         "read": [
           {"action":"network-firewall:DescribeContainerAssociation"}
@@ -24001,6 +24730,10 @@
         "delete": [
           {"action":"network-security-manager:DeleteRule"}
         ],
+        "list": [
+          {"action":"network-security-manager:ListRules"},
+          {"action":"network-security-manager:GetRule","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"network-security-manager:GetRule"},
           {"action":"network-security-manager:ListTagsForResource"}
@@ -24023,6 +24756,10 @@
         ],
         "delete": [
           {"action":"network-security-manager:DeleteScope"}
+        ],
+        "list": [
+          {"action":"network-security-manager:ListScopes"},
+          {"action":"network-security-manager:GetScope","attribute":"include_resource"}
         ],
         "read": [
           {"action":"network-security-manager:GetScope"},
@@ -24409,6 +25146,10 @@
         "delete": [
           {"action":"observabilityadmin:DeleteTelemetryRule"}
         ],
+        "list": [
+          {"action":"observabilityadmin:ListTelemetryRules"},
+          {"action":"observabilityadmin:GetTelemetryRule"}
+        ],
         "read": [
           {"action":"observabilityadmin:GetTelemetryRule"},
           {"action":"observabilityadmin:ListTagsForResource"}
@@ -24432,6 +25173,10 @@
         ],
         "delete": [
           {"action":"observabilityadmin:DeleteTelemetryRuleForOrganization"}
+        ],
+        "list": [
+          {"action":"observabilityadmin:ListTelemetryRulesForOrganization"},
+          {"action":"observabilityadmin:GetTelemetryRuleForOrganization"}
         ],
         "read": [
           {"action":"observabilityadmin:GetTelemetryRuleForOrganization"},
@@ -24825,12 +25570,17 @@
       }
     },
     "aws_opensearchserverless_access_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"aoss:CreateAccessPolicy"}
         ],
         "delete": [
           {"action":"aoss:DeleteAccessPolicy"}
+        ],
+        "list": [
+          {"action":"aoss:ListAccessPolicies"},
+          {"action":"aoss:GetAccessPolicy","attribute":"include_resource"}
         ],
         "read": [
           {"action":"aoss:GetAccessPolicy"}
@@ -24842,6 +25592,7 @@
       }
     },
     "aws_opensearchserverless_collection": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"aoss:CreateCollection"},
@@ -24851,6 +25602,10 @@
         ],
         "delete": [
           {"action":"aoss:DeleteCollection"},
+          {"action":"aoss:BatchGetCollection"}
+        ],
+        "list": [
+          {"action":"aoss:ListCollections"},
           {"action":"aoss:BatchGetCollection"}
         ],
         "read": [
@@ -24876,6 +25631,10 @@
         "delete": [
           {"action":"aoss:DeleteCollectionGroup"}
         ],
+        "list": [
+          {"action":"aoss:ListCollectionGroups"},
+          {"action":"aoss:BatchGetCollectionGroup","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"aoss:BatchGetCollectionGroup"},
           {"action":"aoss:ListTagsForResource"}
@@ -24888,12 +25647,17 @@
       }
     },
     "aws_opensearchserverless_lifecycle_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"aoss:CreateLifecyclePolicy"}
         ],
         "delete": [
           {"action":"aoss:DeleteLifecyclePolicy"}
+        ],
+        "list": [
+          {"action":"aoss:ListLifecyclePolicies"},
+          {"action":"aoss:BatchGetLifecyclePolicy","attribute":"include_resource"}
         ],
         "read": [
           {"action":"aoss:BatchGetLifecyclePolicy"}
@@ -24905,12 +25669,17 @@
       }
     },
     "aws_opensearchserverless_security_config": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"aoss:CreateSecurityConfig"}
         ],
         "delete": [
           {"action":"aoss:DeleteSecurityConfig"}
+        ],
+        "list": [
+          {"action":"aoss:ListSecurityConfigs"},
+          {"action":"aoss:GetSecurityConfig","attribute":"include_resource"}
         ],
         "read": [
           {"action":"aoss:GetSecurityConfig"}
@@ -24921,12 +25690,17 @@
       }
     },
     "aws_opensearchserverless_security_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"aoss:CreateSecurityPolicy"}
         ],
         "delete": [
           {"action":"aoss:DeleteSecurityPolicy"}
+        ],
+        "list": [
+          {"action":"aoss:ListSecurityPolicies"},
+          {"action":"aoss:GetSecurityPolicy","attribute":"include_resource"}
         ],
         "read": [
           {"action":"aoss:GetSecurityPolicy"}
@@ -24939,6 +25713,7 @@
       }
     },
     "aws_opensearchserverless_vpc_endpoint": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"aoss:CreateVpcEndpoint"},
@@ -24948,6 +25723,11 @@
         "delete": [
           {"action":"aoss:DeleteVpcEndpoint"},
           {"action":"aoss:BatchGetVpcEndpoint"}
+        ],
+        "list": [
+          {"action":"aoss:ListVpcEndpoints"},
+          {"action":"aoss:BatchGetVpcEndpoint","attribute":"include_resource"},
+          {"action":"ec2:DescribeVpcEndpoints","attribute":"include_resource"}
         ],
         "read": [
           {"action":"aoss:BatchGetVpcEndpoint"},
@@ -25126,6 +25906,9 @@
         "delete": [
           {"action":"organizations:DisableAWSServiceAccess"}
         ],
+        "list": [
+          {"action":"organizations:ListAWSServiceAccessForOrganization"}
+        ],
         "read": [
           {"action":"organizations:ListAWSServiceAccessForOrganization"}
         ]
@@ -25302,6 +26085,7 @@
       }
     },
     "aws_osis_pipeline": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"osis:CreatePipeline"},
@@ -25311,6 +26095,10 @@
         ],
         "delete": [
           {"action":"osis:DeletePipeline"},
+          {"action":"osis:GetPipeline"}
+        ],
+        "list": [
+          {"action":"osis:ListPipelines"},
           {"action":"osis:GetPipeline"}
         ],
         "read": [
@@ -25336,6 +26124,9 @@
           {"action":"osis:DeletePipelineEndpoint"},
           {"action":"osis:ListPipelineEndpoints"}
         ],
+        "list": [
+          {"action":"osis:ListPipelineEndpoints"}
+        ],
         "read": [
           {"action":"osis:ListPipelineEndpoints"}
         ]
@@ -25349,6 +26140,10 @@
         ],
         "delete": [
           {"action":"osis:DeleteResourcePolicy"}
+        ],
+        "list": [
+          {"action":"osis:ListPipelines"},
+          {"action":"osis:GetResourcePolicy"}
         ],
         "read": [
           {"action":"osis:GetResourcePolicy"}
@@ -25681,6 +26476,9 @@
         "delete": [
           {"action":"sms-voice:DeleteEventDestination"}
         ],
+        "list": [
+          {"action":"sms-voice:DescribeConfigurationSets"}
+        ],
         "read": [
           {"action":"sms-voice:DescribeConfigurationSets"}
         ],
@@ -25697,6 +26495,9 @@
         ],
         "delete": [
           {"action":"sms-voice:DeleteKeyword"},
+          {"action":"sms-voice:DescribeKeywords"}
+        ],
+        "list": [
           {"action":"sms-voice:DescribeKeywords"}
         ],
         "read": [
@@ -25784,6 +26585,10 @@
           {"action":"sms-voice:DeletePool"},
           {"action":"sms-voice:DescribePools"}
         ],
+        "list": [
+          {"action":"sms-voice:DescribePools"},
+          {"action":"sms-voice:ListPoolOriginationIdentities"}
+        ],
         "read": [
           {"action":"sms-voice:DescribePools"},
           {"action":"sms-voice:ListPoolOriginationIdentities"},
@@ -25813,6 +26618,9 @@
           {"action":"sms-voice:DeleteResourcePolicy"},
           {"action":"sms-voice:GetResourcePolicy"}
         ],
+        "list": [
+          {"action":"sms-voice:GetResourcePolicy"}
+        ],
         "read": [
           {"action":"sms-voice:GetResourcePolicy"}
         ],
@@ -25832,6 +26640,9 @@
         ],
         "delete": [
           {"action":"sms-voice:ReleaseSenderId"}
+        ],
+        "list": [
+          {"action":"sms-voice:DescribeSenderIds"}
         ],
         "read": [
           {"action":"sms-voice:DescribeSenderIds"},
@@ -25901,6 +26712,10 @@
           {"action":"pricingplanmanager:CancelSubscription"},
           {"action":"pricingplanmanager:GetSubscription"}
         ],
+        "list": [
+          {"action":"pricingplanmanager:ListSubscriptions"},
+          {"action":"pricingplanmanager:GetSubscription","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"pricingplanmanager:GetSubscription"}
         ],
@@ -25944,6 +26759,10 @@
         "delete": [
           {"action":"aps:DeleteAnomalyDetector"},
           {"action":"aps:DescribeAnomalyDetector"}
+        ],
+        "list": [
+          {"action":"aps:ListAnomalyDetectors"},
+          {"action":"aps:DescribeAnomalyDetector","attribute":"include_resource"}
         ],
         "read": [
           {"action":"aps:DescribeAnomalyDetector"}
@@ -26021,6 +26840,7 @@
       }
     },
     "aws_prometheus_scraper": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"aps:CreateScraper"},
@@ -26031,6 +26851,10 @@
         "delete": [
           {"action":"aps:DeleteScraper"},
           {"action":"aps:DescribeScraper"}
+        ],
+        "list": [
+          {"action":"aps:ListScrapers"},
+          {"action":"aps:DescribeScraper","attribute":"include_resource"}
         ],
         "read": [
           {"action":"aps:DescribeScraper"},
@@ -26061,6 +26885,10 @@
         ],
         "delete": [
           {"action":"aps:DeleteScraperLoggingConfiguration"},
+          {"action":"aps:DescribeScraperLoggingConfiguration"}
+        ],
+        "list": [
+          {"action":"aps:ListScrapers"},
           {"action":"aps:DescribeScraperLoggingConfiguration"}
         ],
         "read": [
@@ -26230,6 +27058,9 @@
         ],
         "delete": [
           {"action":"quicksight:DeleteAccountCustomPermission"}
+        ],
+        "list": [
+          {"action":"quicksight:DescribeAccountCustomPermission"}
         ],
         "read": [
           {"action":"quicksight:DescribeAccountCustomPermission"}
@@ -26776,6 +27607,7 @@
       }
     },
     "aws_ram_principal_association": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ram:AssociateResourceShare","providers":["5"]},
@@ -26784,6 +27616,9 @@
         ],
         "delete": [
           {"action":"ram:DisassociateResourceShare"},
+          {"action":"ram:GetResourceShareAssociations"}
+        ],
+        "list": [
           {"action":"ram:GetResourceShareAssociations"}
         ],
         "read": [
@@ -26792,6 +27627,7 @@
       }
     },
     "aws_ram_resource_association": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ram:AssociateResourceShare","providers":["5"]},
@@ -26800,6 +27636,9 @@
         ],
         "delete": [
           {"action":"ram:DisassociateResourceShare"},
+          {"action":"ram:GetResourceShareAssociations"}
+        ],
+        "list": [
           {"action":"ram:GetResourceShareAssociations"}
         ],
         "read": [
@@ -26937,6 +27776,7 @@
       }
     },
     "aws_rds_cluster": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"rds:RestoreDBClusterFromSnapshot","attribute":"snapshot_identifier"},
@@ -26956,6 +27796,10 @@
           {"action":"rds:DeleteDBCluster"},
           {"action":"rds:ModifyDBCluster","attribute":"apply_immediately"},
           {"action":"rds:DescribeDBClusters"}
+        ],
+        "list": [
+          {"action":"rds:DescribeDBClusters"},
+          {"action":"rds:DescribeGlobalClusters","attribute":"include_resource"}
         ],
         "read": [
           {"action":"rds:DescribeDBClusters"},
@@ -27018,6 +27862,7 @@
       }
     },
     "aws_rds_cluster_instance": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"rds:CreateDBInstance"},
@@ -27033,6 +27878,10 @@
           {"action":"rds:PromoteReadReplicaDBCluster","attribute":"force_destroy"},
           {"action":"rds:DescribeDBClusters","attribute":"force_destroy"},
           {"action":"rds:DescribeDBInstances"}
+        ],
+        "list": [
+          {"action":"rds:DescribeDBInstances"},
+          {"action":"rds:DescribeDBClusters"}
         ],
         "read": [
           {"action":"rds:DescribeDBInstances"},
@@ -27285,6 +28134,9 @@
           {"action":"rds:DeleteTenantDatabase"},
           {"action":"rds:DescribeTenantDatabases"},
           {"action":"rds:DescribeDBInstances"}
+        ],
+        "list": [
+          {"action":"rds:DescribeTenantDatabases"}
         ],
         "read": [
           {"action":"rds:DescribeTenantDatabases"},
@@ -27950,6 +28802,7 @@
       }
     },
     "aws_rekognition_collection": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"rekognition:CreateCollection"},
@@ -27959,6 +28812,10 @@
         ],
         "delete": [
           {"action":"rekognition:DeleteCollection"}
+        ],
+        "list": [
+          {"action":"rekognition:ListCollections"},
+          {"action":"rekognition:DescribeCollection","attribute":"include_resource"}
         ],
         "read": [
           {"action":"rekognition:DescribeCollection"},
@@ -28053,6 +28910,9 @@
         "delete": [
           {"action":"resiliencehub:DeleteAssertion"}
         ],
+        "list": [
+          {"action":"resiliencehub:ListAssertions"}
+        ],
         "read": [
           {"action":"resiliencehub:ListAssertions"}
         ],
@@ -28070,6 +28930,9 @@
         "delete": [
           {"action":"resiliencehub:DeleteInputSource"}
         ],
+        "list": [
+          {"action":"resiliencehub:ListInputSources"}
+        ],
         "read": [
           {"action":"resiliencehub:ListInputSources"}
         ]
@@ -28085,6 +28948,10 @@
         ],
         "delete": [
           {"action":"resiliencehub:DeletePolicy"}
+        ],
+        "list": [
+          {"action":"resiliencehub:ListPolicies"},
+          {"action":"resiliencehub:GetPolicy","attribute":"include_resource"}
         ],
         "read": [
           {"action":"resiliencehub:GetPolicy"},
@@ -28108,6 +28975,10 @@
         "delete": [
           {"action":"resiliencehub:DeleteService"}
         ],
+        "list": [
+          {"action":"resiliencehub:ListServices"},
+          {"action":"resiliencehub:GetService","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"resiliencehub:GetService"},
           {"action":"resiliencehub:ListTagsForResource"}
@@ -28128,6 +28999,9 @@
         "delete": [
           {"action":"resiliencehub:DeleteServiceFunction"}
         ],
+        "list": [
+          {"action":"resiliencehub:ListServiceFunctions"}
+        ],
         "read": [
           {"action":"resiliencehub:ListServiceFunctions"}
         ],
@@ -28146,6 +29020,10 @@
         ],
         "delete": [
           {"action":"resiliencehub:DeleteSystem"}
+        ],
+        "list": [
+          {"action":"resiliencehub:ListSystems"},
+          {"action":"resiliencehub:GetSystem","attribute":"include_resource"}
         ],
         "read": [
           {"action":"resiliencehub:GetSystem"},
@@ -28166,6 +29044,10 @@
         ],
         "delete": [
           {"action":"resiliencehub:DeleteUserJourney"}
+        ],
+        "list": [
+          {"action":"resiliencehub:ListUserJourneys"},
+          {"action":"resiliencehub:GetUserJourney","attribute":"include_resource"}
         ],
         "read": [
           {"action":"resiliencehub:GetUserJourney"}
@@ -28321,6 +29203,7 @@
       }
     },
     "aws_route": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateRoute"},
@@ -28328,6 +29211,9 @@
         ],
         "delete": [
           {"action":"ec2:DeleteRoute"},
+          {"action":"ec2:DescribeRouteTables"}
+        ],
+        "list": [
           {"action":"ec2:DescribeRouteTables"}
         ],
         "read": [
@@ -28468,6 +29354,7 @@
       }
     },
     "aws_route53_record": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"route53:ChangeResourceRecordSets"},
@@ -28480,6 +29367,9 @@
           {"action":"route53:GetHostedZone"},
           {"action":"route53:ListResourceRecordSets"},
           {"action":"route53:GetChange"}
+        ],
+        "list": [
+          {"action":"route53:ListResourceRecordSets"}
         ],
         "read": [
           {"action":"route53:GetHostedZone"},
@@ -28727,6 +29617,7 @@
       }
     },
     "aws_route53_resolver_rule": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"route53resolver:CreateResolverRule"},
@@ -28738,6 +29629,10 @@
         "delete": [
           {"action":"route53resolver:DeleteResolverRule"},
           {"action":"route53resolver:GetResolverRule"}
+        ],
+        "list": [
+          {"action":"route53resolver:ListResolverRules"},
+          {"action":"route53resolver:ListTagsForResource","attribute":"include_resource"}
         ],
         "read": [
           {"action":"route53resolver:GetResolverRule"},
@@ -28755,6 +29650,7 @@
       }
     },
     "aws_route53_resolver_rule_association": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"route53resolver:AssociateResolverRule"},
@@ -28763,6 +29659,9 @@
         "delete": [
           {"action":"route53resolver:DisassociateResolverRule"},
           {"action":"route53resolver:GetResolverRuleAssociation"}
+        ],
+        "list": [
+          {"action":"route53resolver:ListResolverRuleAssociations"}
         ],
         "read": [
           {"action":"route53resolver:GetResolverRuleAssociation"}
@@ -28811,6 +29710,7 @@
       }
     },
     "aws_route53_vpc_association_authorization": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"route53:CreateVPCAssociationAuthorization"},
@@ -28819,12 +29719,16 @@
         "delete": [
           {"action":"route53:DeleteVPCAssociationAuthorization"}
         ],
+        "list": [
+          {"action":"route53:ListVPCAssociationAuthorizations"}
+        ],
         "read": [
           {"action":"route53:ListVPCAssociationAuthorizations"}
         ]
       }
     },
     "aws_route53_zone": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"route53:CreateHostedZone"},
@@ -28847,6 +29751,12 @@
           {"action":"route53:GetDNSSEC"},
           {"action":"route53:DisableHostedZoneDNSSEC"}
         ],
+        "list": [
+          {"action":"route53:ListHostedZones"},
+          {"action":"route53:GetHostedZone","attribute":"include_resource"},
+          {"action":"route53:ListTagsForResource","attribute":"include_resource"},
+          {"action":"route53:ListResourceRecordSets","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"route53:GetHostedZone"},
           {"action":"route53:ListResourceRecordSets"},
@@ -28865,6 +29775,7 @@
       }
     },
     "aws_route53_zone_association": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"route53:AssociateVPCWithHostedZone"},
@@ -28874,6 +29785,9 @@
         "delete": [
           {"action":"route53:DisassociateVPCFromHostedZone"},
           {"action":"route53:GetChange"}
+        ],
+        "list": [
+          {"action":"route53:ListHostedZonesByVPC"}
         ],
         "read": [
           {"action":"route53:ListHostedZonesByVPC"}
@@ -29272,6 +30186,7 @@
       }
     },
     "aws_route_table": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateRouteTable"},
@@ -29285,6 +30200,10 @@
           {"action":"ec2:DeleteRouteTable"},
           {"action":"ec2:DescribeRouteTables"},
           {"action":"ec2:DisassociateRouteTable"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeRouteTables"},
+          {"action":"ec2:DescribeNetworkInterfaces"}
         ],
         "read": [
           {"action":"ec2:DescribeRouteTables"},
@@ -29304,6 +30223,7 @@
       }
     },
     "aws_route_table_association": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:AssociateRouteTable"},
@@ -29315,6 +30235,12 @@
         ],
         "import": [
           {"action":"ec2:DescribeRouteTables"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeRouteTables"},
+          {"action":"ec2:DescribeSubnets"},
+          {"action":"ec2:DescribeInternetGateways"},
+          {"action":"ec2:DescribeVpnGateways"}
         ],
         "read": [
           {"action":"ec2:DescribeRouteTables"}
@@ -29416,6 +30342,7 @@
       }
     },
     "aws_s3_bucket": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"s3:CreateBucket"},
@@ -29459,6 +30386,10 @@
           {"action":"s3:ListBucketVersions","attribute":"force_destroy"},
           {"action":"s3:DeleteObject","attribute":"force_destroy"},
           {"action":"s3:PutObjectLegalHold","attribute":"force_destroy"},
+          {"action":"s3:ListBucket"}
+        ],
+        "list": [
+          {"action":"s3:ListAllMyBuckets"},
           {"action":"s3:ListBucket"}
         ],
         "read": [
@@ -29552,10 +30483,15 @@
       }
     },
     "aws_s3_bucket_acl": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"s3:PutBucketAcl"},
           {"action":"s3:GetBucketAcl"}
+        ],
+        "list": [
+          {"action":"s3:ListAllMyBuckets"},
+          {"action":"s3:GetBucketAcl","attribute":"include_resource"}
         ],
         "read": [
           {"action":"s3:GetBucketAcl"}
@@ -29586,6 +30522,7 @@
       }
     },
     "aws_s3_bucket_cors_configuration": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"s3:PutBucketCORS"},
@@ -29593,6 +30530,10 @@
         ],
         "delete": [
           {"action":"s3:PutBucketCORS"},
+          {"action":"s3:GetBucketCORS"}
+        ],
+        "list": [
+          {"action":"s3:ListAllMyBuckets"},
           {"action":"s3:GetBucketCORS"}
         ],
         "read": [
@@ -29643,6 +30584,7 @@
       }
     },
     "aws_s3_bucket_lifecycle_configuration": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"s3:PutLifecycleConfiguration"},
@@ -29651,6 +30593,11 @@
         "delete": [
           {"action":"s3:PutLifecycleConfiguration"},
           {"action":"s3:GetLifecycleConfiguration"}
+        ],
+        "list": [
+          {"action":"s3:GetLifecycleConfiguration"},
+          {"action":"s3:ListAllMyBuckets"},
+          {"action":"s3:ListDirectoryBuckets"}
         ],
         "read": [
           {"action":"s3:GetLifecycleConfiguration"}
@@ -29662,6 +30609,7 @@
       }
     },
     "aws_s3_bucket_logging": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"s3:PutBucketLogging"},
@@ -29669,6 +30617,10 @@
         ],
         "delete": [
           {"action":"s3:PutBucketLogging"}
+        ],
+        "list": [
+          {"action":"s3:ListAllMyBuckets"},
+          {"action":"s3:GetBucketLogging"}
         ],
         "read": [
           {"action":"s3:GetBucketLogging"}
@@ -29720,6 +30672,7 @@
       }
     },
     "aws_s3_bucket_notification": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"s3:PutBucketNotification"},
@@ -29727,6 +30680,10 @@
         ],
         "delete": [
           {"action":"s3:PutBucketNotification"}
+        ],
+        "list": [
+          {"action":"s3:ListAllMyBuckets"},
+          {"action":"s3:GetBucketNotification"}
         ],
         "read": [
           {"action":"s3:GetBucketNotification"}
@@ -29825,6 +30782,7 @@
       }
     },
     "aws_s3_bucket_public_access_block": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"s3:PutBucketPublicAccessBlock"},
@@ -29832,6 +30790,10 @@
         ],
         "delete": [
           {"action":"s3:PutBucketPublicAccessBlock"},
+          {"action":"s3:GetBucketPublicAccessBlock"}
+        ],
+        "list": [
+          {"action":"s3:ListAllMyBuckets"},
           {"action":"s3:GetBucketPublicAccessBlock"}
         ],
         "read": [
@@ -29938,7 +30900,7 @@
       }
     },
     "aws_s3_directory_bucket": {
-      "op_providers": {"update":["6"]},
+      "op_providers": {"list":["6"],"update":["6"]},
       "ops": {
         "create": [
           {"action":"s3express:CreateBucket"},
@@ -29951,6 +30913,10 @@
           {"action":"s3:DeleteObject"},
           {"action":"s3:PutObjectLegalHold"}
         ],
+        "list": [
+          {"action":"s3:ListDirectoryBuckets"},
+          {"action":"s3:ListBucket"}
+        ],
         "read": [
           {"action":"s3:ListBucket"},
           {"action":"s3:ListTagsForResource","providers":["6"]}
@@ -29962,6 +30928,7 @@
       }
     },
     "aws_s3_object": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"s3:PutObject"},
@@ -29974,6 +30941,10 @@
           {"action":"s3:GetObject","attribute":"version_id"},
           {"action":"s3:PutObjectLegalHold","attribute":"version_id"},
           {"action":"s3:DeleteObject"}
+        ],
+        "list": [
+          {"action":"s3:ListBucket"},
+          {"action":"s3:GetObject","attribute":"include_resource"}
         ],
         "read": [
           {"action":"s3:GetObject"},
@@ -30200,6 +31171,7 @@
       }
     },
     "aws_s3control_multi_region_access_point": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"s3:CreateMultiRegionAccessPoint"},
@@ -30209,6 +31181,9 @@
         "delete": [
           {"action":"s3:DeleteMultiRegionAccessPoint"},
           {"action":"s3:DescribeMultiRegionAccessPointOperation"}
+        ],
+        "list": [
+          {"action":"s3:ListMultiRegionAccessPoints"}
         ],
         "read": [
           {"action":"s3:GetMultiRegionAccessPoint"}
@@ -30238,6 +31213,10 @@
         "create": [
           {"action":"s3:SubmitMultiRegionAccessPointRoutes"},
           {"action":"s3:GetMultiRegionAccessPointRoutes"}
+        ],
+        "list": [
+          {"action":"s3:ListMultiRegionAccessPoints"},
+          {"action":"s3:GetMultiRegionAccessPointRoutes","attribute":"include_resource"}
         ],
         "read": [
           {"action":"s3:GetMultiRegionAccessPointRoutes"}
@@ -30326,6 +31305,10 @@
           {"action":"s3files:DeleteAccessPoint"},
           {"action":"s3files:GetAccessPoint"}
         ],
+        "list": [
+          {"action":"s3files:ListAccessPoints"},
+          {"action":"s3files:GetAccessPoint"}
+        ],
         "read": [
           {"action":"s3files:GetAccessPoint"},
           {"action":"s3files:ListTagsForResource"}
@@ -30349,6 +31332,10 @@
           {"action":"s3files:DeleteFileSystem"},
           {"action":"s3files:GetFileSystem"}
         ],
+        "list": [
+          {"action":"s3files:ListFileSystems"},
+          {"action":"s3files:GetFileSystem"}
+        ],
         "read": [
           {"action":"s3files:GetFileSystem"},
           {"action":"s3files:ListTagsForResource"}
@@ -30368,6 +31355,9 @@
         "delete": [
           {"action":"s3files:DeleteFileSystemPolicy"}
         ],
+        "list": [
+          {"action":"s3files:GetFileSystemPolicy"}
+        ],
         "read": [
           {"action":"s3files:GetFileSystemPolicy"}
         ],
@@ -30385,6 +31375,10 @@
         ],
         "delete": [
           {"action":"s3files:DeleteMountTarget"},
+          {"action":"s3files:GetMountTarget"}
+        ],
+        "list": [
+          {"action":"s3files:ListMountTargets"},
           {"action":"s3files:GetMountTarget"}
         ],
         "read": [
@@ -30406,6 +31400,9 @@
         "delete": [
           {"action":"s3files:PutSynchronizationConfiguration"},
           {"action":"s3files:GetFileSystem"}
+        ],
+        "list": [
+          {"action":"s3files:GetSynchronizationConfiguration"}
         ],
         "read": [
           {"action":"s3files:GetSynchronizationConfiguration"}
@@ -30657,6 +31654,10 @@
         ],
         "delete": [
           {"action":"sagemaker:DeleteAlgorithm"},
+          {"action":"sagemaker:DescribeAlgorithm"}
+        ],
+        "list": [
+          {"action":"sagemaker:ListAlgorithms"},
           {"action":"sagemaker:DescribeAlgorithm"}
         ],
         "read": [
@@ -30961,6 +31962,11 @@
           {"action":"sagemaker:DeleteHubContentReference"},
           {"action":"sagemaker:DescribeHubContent"}
         ],
+        "list": [
+          {"action":"sagemaker:ListHubs"},
+          {"action":"sagemaker:ListHubContents"},
+          {"action":"sagemaker:DescribeHubContent"}
+        ],
         "read": [
           {"action":"sagemaker:DescribeHubContent"},
           {"action":"sagemaker:ListTags"}
@@ -31008,6 +32014,10 @@
           {"action":"sagemaker:DeleteHyperParameterTuningJob"},
           {"action":"sagemaker:StopHyperParameterTuningJob"},
           {"action":"sagemaker:DescribeHyperParameterTuningJob"}
+        ],
+        "list": [
+          {"action":"sagemaker:ListHyperParameterTuningJobs"},
+          {"action":"sagemaker:DescribeHyperParameterTuningJob","attribute":"include_resource"}
         ],
         "read": [
           {"action":"sagemaker:DescribeHyperParameterTuningJob"},
@@ -31077,6 +32087,10 @@
         "delete": [
           {"action":"sagemaker:DeleteInferenceComponent"},
           {"action":"sagemaker:DescribeInferenceComponent"}
+        ],
+        "list": [
+          {"action":"sagemaker:ListInferenceComponents"},
+          {"action":"sagemaker:DescribeInferenceComponent","attribute":"include_resource"}
         ],
         "read": [
           {"action":"sagemaker:DescribeInferenceComponent"},
@@ -31472,6 +32486,10 @@
           {"action":"sagemaker:ListModelPackages"},
           {"action":"sagemaker:DeleteModelPackage"}
         ],
+        "list": [
+          {"action":"sagemaker:ListTrainingJobs"},
+          {"action":"sagemaker:DescribeTrainingJob","attribute":"include_resource"}
+        ],
         "read": [
           {"action":"sagemaker:DescribeTrainingJob"},
           {"action":"sagemaker:ListTags"}
@@ -31572,6 +32590,7 @@
       }
     },
     "aws_scheduler_schedule": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"scheduler:CreateSchedule"},
@@ -31579,6 +32598,10 @@
         ],
         "delete": [
           {"action":"scheduler:DeleteSchedule"}
+        ],
+        "list": [
+          {"action":"scheduler:ListSchedules"},
+          {"action":"scheduler:GetSchedule","attribute":"include_resource"}
         ],
         "read": [
           {"action":"scheduler:GetSchedule"}
@@ -31702,6 +32725,7 @@
       }
     },
     "aws_secretsmanager_secret": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"secretsmanager:CreateSecret"},
@@ -31714,6 +32738,11 @@
           {"action":"secretsmanager:DeleteSecret"},
           {"action":"secretsmanager:RemoveRegionsFromReplication","attribute":"replica","value_guarded":true},
           {"action":"secretsmanager:DescribeSecret"}
+        ],
+        "list": [
+          {"action":"secretsmanager:ListSecrets"},
+          {"action":"secretsmanager:DescribeSecret","attribute":"include_resource"},
+          {"action":"secretsmanager:GetResourcePolicy","attribute":"include_resource"}
         ],
         "read": [
           {"action":"secretsmanager:DescribeSecret"},
@@ -31734,6 +32763,7 @@
       }
     },
     "aws_secretsmanager_secret_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"secretsmanager:PutResourcePolicy"},
@@ -31741,6 +32771,10 @@
         ],
         "delete": [
           {"action":"secretsmanager:DeleteResourcePolicy"},
+          {"action":"secretsmanager:GetResourcePolicy"}
+        ],
+        "list": [
+          {"action":"secretsmanager:ListSecrets"},
           {"action":"secretsmanager:GetResourcePolicy"}
         ],
         "read": [
@@ -31781,6 +32815,7 @@
       }
     },
     "aws_secretsmanager_secret_version": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"secretsmanager:PutSecretValue"},
@@ -31791,6 +32826,10 @@
           {"action":"secretsmanager:UpdateSecretVersionStage","attribute":"version_stages","value_guarded":true},
           {"action":"secretsmanager:GetSecretValue"},
           {"action":"secretsmanager:ListSecretVersionIds","attribute":"secret_string_wo","value_guarded":true,"providers":["6"]}
+        ],
+        "list": [
+          {"action":"secretsmanager:ListSecretVersionIds"},
+          {"action":"secretsmanager:GetSecretValue","attribute":"include_resource"}
         ],
         "read": [
           {"action":"secretsmanager:ListSecretVersionIds","attribute":"secret_string_wo","value_guarded":true,"providers":["6"]},
@@ -31828,6 +32867,7 @@
       }
     },
     "aws_security_group": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateSecurityGroup"},
@@ -31846,6 +32886,9 @@
           {"action":"ec2:RevokeSecurityGroupIngress","attribute":"revoke_rules_on_delete"},
           {"action":"ec2:RevokeSecurityGroupEgress","attribute":"revoke_rules_on_delete"},
           {"action":"ec2:DescribeSecurityGroupRules","attribute":"revoke_rules_on_delete"},
+          {"action":"ec2:DescribeSecurityGroups"}
+        ],
+        "list": [
           {"action":"ec2:DescribeSecurityGroups"}
         ],
         "read": [
@@ -32005,6 +33048,10 @@
         "delete": [
           {"action":"securityhub:DeleteAutomationRuleV2"}
         ],
+        "list": [
+          {"action":"securityhub:ListAutomationRulesV2"},
+          {"action":"securityhub:GetAutomationRuleV2"}
+        ],
         "read": [
           {"action":"securityhub:GetAutomationRuleV2"},
           {"action":"securityhub:ListTagsForResource"}
@@ -32064,6 +33111,10 @@
         "delete": [
           {"action":"securityhub:DeleteConnectorV2"}
         ],
+        "list": [
+          {"action":"securityhub:ListConnectorsV2"},
+          {"action":"securityhub:GetConnectorV2"}
+        ],
         "read": [
           {"action":"securityhub:GetConnectorV2"},
           {"action":"securityhub:ListTagsForResource"}
@@ -32111,6 +33162,7 @@
       }
     },
     "aws_securityhub_insight": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"securityhub:CreateInsight"},
@@ -32118,6 +33170,9 @@
         ],
         "delete": [
           {"action":"securityhub:DeleteInsight"}
+        ],
+        "list": [
+          {"action":"securityhub:GetInsights"}
         ],
         "read": [
           {"action":"securityhub:GetInsights"}
@@ -32208,9 +33263,13 @@
       }
     },
     "aws_securityhub_standards_control": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"securityhub:UpdateStandardsControl"},
+          {"action":"securityhub:DescribeStandardsControls"}
+        ],
+        "list": [
           {"action":"securityhub:DescribeStandardsControls"}
         ],
         "read": [
@@ -33428,6 +34487,7 @@
       }
     },
     "aws_sfn_state_machine": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"states:CreateStateMachine"},
@@ -33440,6 +34500,11 @@
         "delete": [
           {"action":"states:DeleteStateMachine"},
           {"action":"states:DescribeStateMachine"}
+        ],
+        "list": [
+          {"action":"states:ListStateMachines"},
+          {"action":"states:DescribeStateMachine","attribute":"include_resource"},
+          {"action":"states:ListStateMachineVersions","attribute":"include_resource"}
         ],
         "read": [
           {"action":"states:ListStateMachineVersions","providers":["5"]},
@@ -33703,6 +34768,7 @@
       }
     },
     "aws_sns_topic": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"sns:CreateTopic"},
@@ -33714,6 +34780,10 @@
         ],
         "delete": [
           {"action":"sns:DeleteTopic"}
+        ],
+        "list": [
+          {"action":"sns:ListTopics"},
+          {"action":"sns:GetTopicAttributes","attribute":"include_resource"}
         ],
         "read": [
           {"action":"sns:GetTopicAttributes"},
@@ -33746,6 +34816,7 @@
       }
     },
     "aws_sns_topic_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"sns:SetTopicAttributes"},
@@ -33753,6 +34824,10 @@
         ],
         "delete": [
           {"action":"sns:SetTopicAttributes"}
+        ],
+        "list": [
+          {"action":"sns:ListTopics"},
+          {"action":"sns:GetTopicAttributes","attribute":"include_resource"}
         ],
         "read": [
           {"action":"sns:GetTopicAttributes"}
@@ -33764,6 +34839,7 @@
       }
     },
     "aws_sns_topic_subscription": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"sns:Subscribe"},
@@ -33773,6 +34849,10 @@
         "delete": [
           {"action":"sns:Unsubscribe"},
           {"action":"sns:GetSubscriptionAttributes"}
+        ],
+        "list": [
+          {"action":"sns:ListSubscriptionsByTopic"},
+          {"action":"sns:GetSubscriptionAttributes","attribute":"include_resource"}
         ],
         "read": [
           {"action":"sns:ListSubscriptionsByTopic","attribute":"topic_arn"},
@@ -33864,6 +34944,7 @@
       }
     },
     "aws_sqs_queue": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"sqs:CreateQueue"},
@@ -33875,6 +34956,10 @@
         "delete": [
           {"action":"sqs:DeleteQueue"},
           {"action":"sqs:GetQueueAttributes"}
+        ],
+        "list": [
+          {"action":"sqs:ListQueues"},
+          {"action":"sqs:GetQueueAttributes","attribute":"include_resource"}
         ],
         "read": [
           {"action":"sqs:GetQueueAttributes"},
@@ -33889,6 +34974,7 @@
       }
     },
     "aws_sqs_queue_policy": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"sqs:SetQueueAttributes"},
@@ -33896,6 +34982,10 @@
         ],
         "delete": [
           {"action":"sqs:SetQueueAttributes"},
+          {"action":"sqs:GetQueueAttributes"}
+        ],
+        "list": [
+          {"action":"sqs:ListQueues"},
           {"action":"sqs:GetQueueAttributes"}
         ],
         "read": [
@@ -33960,6 +35050,7 @@
       }
     },
     "aws_ssm_association": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ssm:CreateAssociation"},
@@ -33969,6 +35060,10 @@
         ],
         "delete": [
           {"action":"ssm:DeleteAssociation"}
+        ],
+        "list": [
+          {"action":"ssm:ListAssociations"},
+          {"action":"ssm:DescribeAssociation","attribute":"include_resource"}
         ],
         "read": [
           {"action":"ssm:DescribeAssociation"},
@@ -34002,6 +35097,7 @@
       }
     },
     "aws_ssm_document": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ssm:CreateDocument"},
@@ -34015,6 +35111,12 @@
           {"action":"ssm:ModifyDocumentPermission","attribute":"permissions","value_guarded":true},
           {"action":"ssm:DeleteDocument"},
           {"action":"ssm:DescribeDocument"}
+        ],
+        "list": [
+          {"action":"ssm:ListDocuments"},
+          {"action":"ssm:DescribeDocument","attribute":"include_resource"},
+          {"action":"ssm:GetDocument","attribute":"include_resource"},
+          {"action":"ssm:DescribeDocumentPermission","attribute":"include_resource"}
         ],
         "read": [
           {"action":"ssm:DescribeDocument","providers":["6"]},
@@ -34094,6 +35196,7 @@
       }
     },
     "aws_ssm_parameter": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ssm:PutParameter"},
@@ -34105,6 +35208,10 @@
         ],
         "delete": [
           {"action":"ssm:DeleteParameter"}
+        ],
+        "list": [
+          {"action":"ssm:DescribeParameters"},
+          {"action":"ssm:GetParameter","attribute":"include_resource"}
         ],
         "read": [
           {"action":"ssm:GetParameter"},
@@ -34121,6 +35228,7 @@
       }
     },
     "aws_ssm_patch_baseline": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ssm:CreatePatchBaseline"},
@@ -34132,6 +35240,10 @@
           {"action":"ssm:DeletePatchBaseline"},
           {"action":"ssm:RegisterDefaultPatchBaseline"},
           {"action":"ssm:DescribePatchBaselines"}
+        ],
+        "list": [
+          {"action":"ssm:DescribePatchBaselines"},
+          {"action":"ssm:GetPatchBaseline","attribute":"include_resource"}
         ],
         "read": [
           {"action":"ssm:GetPatchBaseline"},
@@ -34146,6 +35258,7 @@
       }
     },
     "aws_ssm_patch_group": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ssm:RegisterPatchBaselineForPatchGroup"},
@@ -34153,6 +35266,9 @@
         ],
         "delete": [
           {"action":"ssm:DeregisterPatchBaselineForPatchGroup"}
+        ],
+        "list": [
+          {"action":"ssm:DescribePatchGroups"}
         ],
         "read": [
           {"action":"ssm:DescribePatchGroups"}
@@ -34174,6 +35290,7 @@
       }
     },
     "aws_ssm_service_setting": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ssm:UpdateServiceSetting"},
@@ -34181,6 +35298,9 @@
         ],
         "delete": [
           {"action":"ssm:ResetServiceSetting"},
+          {"action":"ssm:GetServiceSetting"}
+        ],
+        "list": [
           {"action":"ssm:GetServiceSetting"}
         ],
         "read": [
@@ -34354,6 +35474,7 @@
       }
     },
     "aws_ssoadmin_account_assignment": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"sso:CreateAccountAssignment"},
@@ -34363,6 +35484,9 @@
         "delete": [
           {"action":"sso:DeleteAccountAssignment"},
           {"action":"sso:DescribeAccountAssignmentDeletionStatus"}
+        ],
+        "list": [
+          {"action":"sso:ListAccountAssignments"}
         ],
         "read": [
           {"action":"sso:ListAccountAssignments"}
@@ -34617,6 +35741,9 @@
           {"action":"sso:RemoveRegion"},
           {"action":"sso:DescribeRegion"}
         ],
+        "list": [
+          {"action":"sso:ListRegions"}
+        ],
         "read": [
           {"action":"sso:DescribeRegion"}
         ]
@@ -34865,6 +35992,7 @@
       }
     },
     "aws_subnet": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateSubnet"},
@@ -34883,6 +36011,9 @@
           {"action":"ec2:DescribeVpcs","providers":["6"]},
           {"action":"ec2:DescribeVpcEndpoints","providers":["6"]},
           {"action":"ec2:GetIpamPoolAllocations","providers":["6"]}
+        ],
+        "list": [
+          {"action":"ec2:DescribeSubnets"}
         ],
         "read": [
           {"action":"ec2:DescribeSubnets"}
@@ -35724,6 +36855,7 @@
       }
     },
     "aws_volume_attachment": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:AttachVolume"},
@@ -35736,12 +36868,16 @@
           {"action":"ec2:DescribeInstances","attribute":"stop_instance_before_detaching"},
           {"action":"ec2:DescribeVolumes"}
         ],
+        "list": [
+          {"action":"ec2:DescribeVolumes"}
+        ],
         "read": [
           {"action":"ec2:DescribeVolumes"}
         ]
       }
     },
     "aws_vpc": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateVpc"},
@@ -35761,6 +36897,13 @@
           {"action":"ec2:DescribeSecurityGroups","providers":["6"]},
           {"action":"ec2:DescribeVpcs"},
           {"action":"ec2:GetIpamPoolAllocations"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeVpcs"},
+          {"action":"ec2:DescribeNetworkAcls","attribute":"include_resource"},
+          {"action":"ec2:DescribeRouteTables","attribute":"include_resource"},
+          {"action":"ec2:DescribeSecurityGroups","attribute":"include_resource"},
+          {"action":"ec2:DescribeVpcAttribute","attribute":"include_resource"}
         ],
         "read": [
           {"action":"ec2:DescribeVpcs"},
@@ -35905,6 +37048,7 @@
       }
     },
     "aws_vpc_endpoint": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:CreateVpcEndpoint"},
@@ -35919,6 +37063,11 @@
         "delete": [
           {"action":"ec2:DeleteVpcEndpoints"},
           {"action":"ec2:DescribeVpcEndpoints"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeVpcEndpoints"},
+          {"action":"ec2:DescribePrefixLists","attribute":"include_resource"},
+          {"action":"ec2:DescribeNetworkInterfaces","attribute":"include_resource"}
         ],
         "read": [
           {"action":"ec2:DescribeVpcEndpoints"},
@@ -36009,6 +37158,7 @@
       }
     },
     "aws_vpc_endpoint_route_table_association": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:ModifyVpcEndpoint"},
@@ -36016,6 +37166,9 @@
         ],
         "delete": [
           {"action":"ec2:ModifyVpcEndpoint"},
+          {"action":"ec2:DescribeVpcEndpoints"}
+        ],
+        "list": [
           {"action":"ec2:DescribeVpcEndpoints"}
         ],
         "read": [
@@ -36487,6 +37640,7 @@
       }
     },
     "aws_vpc_security_group_egress_rule": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:AuthorizeSecurityGroupEgress"},
@@ -36495,6 +37649,9 @@
         ],
         "delete": [
           {"action":"ec2:RevokeSecurityGroupEgress"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeSecurityGroupRules"}
         ],
         "read": [
           {"action":"ec2:DescribeSecurityGroupRules"}
@@ -36514,6 +37671,7 @@
       }
     },
     "aws_vpc_security_group_ingress_rule": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"ec2:AuthorizeSecurityGroupIngress"},
@@ -36522,6 +37680,9 @@
         ],
         "delete": [
           {"action":"ec2:RevokeSecurityGroupIngress"}
+        ],
+        "list": [
+          {"action":"ec2:DescribeSecurityGroupRules"}
         ],
         "read": [
           {"action":"ec2:DescribeSecurityGroupRules"}
@@ -37605,6 +38766,7 @@
       }
     },
     "aws_wafv2_ip_set": {
+      "op_providers": {"list":["6"]},
       "ops": {
         "create": [
           {"action":"wafv2:CreateIPSet"},
@@ -37614,6 +38776,10 @@
         ],
         "delete": [
           {"action":"wafv2:DeleteIPSet"}
+        ],
+        "list": [
+          {"action":"wafv2:ListIPSets"},
+          {"action":"wafv2:GetIPSet","attribute":"include_resource"}
         ],
         "read": [
           {"action":"wafv2:GetIPSet"},
@@ -37752,6 +38918,9 @@
           {"action":"wafv2:GetWebACL"},
           {"action":"wafv2:UpdateWebACL"}
         ],
+        "list": [
+          {"action":"wafv2:GetWebACL"}
+        ],
         "read": [
           {"action":"wafv2:GetWebACL"}
         ],
@@ -37862,6 +39031,10 @@
         "delete": [
           {"action":"workmail:DeregisterMailDomain"}
         ],
+        "list": [
+          {"action":"workmail:ListMailDomains"},
+          {"action":"workmail:GetMailDomain"}
+        ],
         "read": [
           {"action":"workmail:GetMailDomain"}
         ]
@@ -37879,6 +39052,10 @@
           {"action":"workmail:DeleteGroup"},
           {"action":"workmail:DescribeGroup"},
           {"action":"workmail:DeregisterFromWorkMail"}
+        ],
+        "list": [
+          {"action":"workmail:ListGroups"},
+          {"action":"workmail:DescribeGroup","attribute":"include_resource"}
         ],
         "read": [
           {"action":"workmail:DescribeGroup"}
@@ -37900,6 +39077,10 @@
         ],
         "delete": [
           {"action":"workmail:DeleteOrganization"},
+          {"action":"workmail:DescribeOrganization"}
+        ],
+        "list": [
+          {"action":"workmail:ListOrganizations"},
           {"action":"workmail:DescribeOrganization"}
         ],
         "read": [
@@ -37925,6 +39106,10 @@
           {"action":"workmail:DeleteUser"},
           {"action":"workmail:DescribeUser"},
           {"action":"workmail:DeregisterFromWorkMail"}
+        ],
+        "list": [
+          {"action":"workmail:ListUsers"},
+          {"action":"workmail:DescribeUser","attribute":"include_resource"}
         ],
         "read": [
           {"action":"workmail:DescribeUser"}
@@ -38045,6 +39230,9 @@
         ],
         "delete": [
           {"action":"workspaces:TerminateWorkspacesPool"},
+          {"action":"workspaces:DescribeWorkspacesPools"}
+        ],
+        "list": [
           {"action":"workspaces:DescribeWorkspacesPools"}
         ],
         "read": [

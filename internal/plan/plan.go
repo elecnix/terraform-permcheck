@@ -36,6 +36,14 @@ type ResourceChange struct {
 	// plan also lists, since the import and its read run first.
 	Change string
 
+	// IncludeResource is true on a terraform query list change whose block
+	// sets include_resource, so the provider returns the full resource of
+	// each result and the check adds the type's read requirements. A list
+	// change carries no Attributes: the query block describes the remote
+	// resource no more than an import does, so a gate on any of its
+	// attributes is unknown and holds.
+	IncludeResource bool
+
 	// Attributes records which top-level attributes are meaningfully set,
 	// following terraform's GetOk semantics: a key maps to true only when its
 	// value is non-null and non-zero. For a create or update it reflects the
@@ -121,6 +129,13 @@ const Invoke = "invoke"
 // testdata/ephemeral_capture), so plan mode never yields an Open change: a
 // static HCL run does, for each ephemeral block.
 const Open = "open"
+
+// List is the Change of a `terraform query` list block, which static HCL mode
+// reads from .tfquery.hcl files. terraform query writes no plan, so plan mode
+// never yields a List change. The query calls the type's list resource, so
+// the change needs the type's list permissions, plus its read permissions
+// when the block sets include_resource.
+const List = "list"
 
 // Checked reports whether the change needs permissions checked: every change
 // but a no-op.

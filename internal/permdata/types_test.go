@@ -220,3 +220,66 @@ func TestEmbedded_ActionInvoke(t *testing.T) {
 		}
 	}
 }
+
+// TestEmbedded_ListQuery checks that the embedded table holds a list
+// operation on the entry of each resource type the provider has a list
+// resource for, that a call under request.IncludeResource carries the
+// include_resource gate, and that only 6.x has list operations: 269 of the
+// 273 list resources of v6.72.0 are read, and v5.100.0 has none. Four S3
+// bucket property types route their List through a handler chosen at run
+// time, so they keep no list operation.
+func TestEmbedded_ListQuery(t *testing.T) {
+	flowLog, err := Embedded().Resolve("aws_flow_log")
+	if err != nil {
+		t.Fatalf("Resolve(aws_flow_log): %v", err)
+	}
+	if got := flowLog.Actions("list"); !contains(got, "ec2:DescribeFlowLogs") {
+		t.Errorf("list = %v, want ec2:DescribeFlowLogs", got)
+	}
+
+	ingress, err := Embedded().Resolve("aws_mailmanager_ingress_point")
+	if err != nil {
+		t.Fatalf("Resolve(aws_mailmanager_ingress_point): %v", err)
+	}
+	if got := ingress.Actions("list"); !contains(got, "ses:ListIngressPoints") {
+		t.Errorf("list = %v, want ses:ListIngressPoints", got)
+	}
+	gates := ingress.Gates("list", "ses:GetIngressPoint")
+	if len(gates) != 1 || gates[0].Attribute != "include_resource" {
+		t.Errorf("ses:GetIngressPoint gates = %+v, want the include_resource gate", gates)
+	}
+
+	versioning, err := Embedded().Resolve("aws_s3_bucket_versioning")
+	if err != nil {
+		t.Fatalf("Resolve(aws_s3_bucket_versioning): %v", err)
+	}
+	if _, ok := versioning.Requirements("list"); ok {
+		t.Errorf("aws_s3_bucket_versioning has a list operation, want none: its List is a run-time handler")
+	}
+
+	tbl, err := Embedded().Table()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		ref   string
+		total int
+	}{
+		{"v6.72.0", 269},
+		{"v5.100.0", 0},
+	} {
+		n := 0
+		for key, s := range tbl.Schemas[tc.ref] {
+			if _, ok := s.Requirements("list"); !ok {
+				continue
+			}
+			n++
+			if strings.HasPrefix(key, "data.") || strings.HasPrefix(key, "ephemeral.") || strings.HasPrefix(key, "action.") {
+				t.Errorf("%s %s: a prefixed type holds a list operation", tc.ref, key)
+			}
+		}
+		if n != tc.total {
+			t.Errorf("%s holds %d types with a list operation, want %d", tc.ref, n, tc.total)
+		}
+	}
+}

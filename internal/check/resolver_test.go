@@ -97,6 +97,17 @@ func TestResolverFor_SharedPerSource(t *testing.T) {
 	}
 }
 
+// withoutList returns a copy of ops without the list operation.
+func withoutList(ops map[string][]iam.Requirement) map[string][]iam.Requirement {
+	out := make(map[string][]iam.Requirement, len(ops))
+	for op, reqs := range ops {
+		if op != "list" {
+			out[op] = reqs
+		}
+	}
+	return out
+}
+
 // TestEmbedded_CurrentNamesOfAliasedTypes checks that the embedded table
 // holds each type a provider file declares under a second @SDKResource name,
 // such as aws_lb_listener beside aws_alb_listener, with the same schema as
@@ -121,8 +132,12 @@ func TestEmbedded_CurrentNamesOfAliasedTypes(t *testing.T) {
 			t.Errorf("embedded table does not resolve %s: %v", alias, err)
 			continue
 		}
-		if !reflect.DeepEqual(got.Ops, want.Ops) {
-			t.Errorf("%s ops = %v, want those of %s: %v", current, got.Ops, alias, want.Ops)
+		// The provider declares a list resource for the current name only, so
+		// the alias keeps no list operation; the plan-mode operations must
+		// match.
+		gotOps, wantOps := withoutList(got.Ops), withoutList(want.Ops)
+		if !reflect.DeepEqual(gotOps, wantOps) {
+			t.Errorf("%s ops = %v, want those of %s: %v", current, gotOps, alias, wantOps)
 		}
 	}
 }

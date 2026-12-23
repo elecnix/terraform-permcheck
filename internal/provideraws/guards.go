@@ -168,6 +168,13 @@ func (r guardReader) atom(expr ast.Expr) ([]condGuard, bool) {
 			return gs, true
 		}
 		return frameworkGuard(e, r.ctx)
+	case *ast.SelectorExpr:
+		// request.IncludeResource of a list resource's List method: the path
+		// runs only when the list block asks for the full resource of each
+		// result. The check reads the same attribute from the block.
+		if id, ok := e.X.(*ast.Ident); ok && id.Name == "request" && e.Sel.Name == "IncludeResource" {
+			return []condGuard{{Attribute: "include_resource"}}, true
+		}
 	}
 	return nil, false
 }

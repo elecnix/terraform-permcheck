@@ -165,14 +165,21 @@ func runGit(dir string, buf *bytes.Buffer, args ...string) error {
 	return cmd.Run()
 }
 
-// parseAll discovers all AWS resource, data source and ephemeral resource Go
-// files and extracts permissions.
+// parseAll discovers all AWS resource, data source, ephemeral resource, action
+// and list resource files and extracts permissions. A list resource shares
+// its type with the resource it lists, so its list operation joins the entry
+// of that type.
 func (p *SourceProvider) parseAll() error {
 	resources, err := parseResources(p.repoPath)
 	if err != nil {
 		return err
 	}
+	var lists []resourceFile
 	for _, r := range resources {
+		if r.list {
+			lists = append(lists, r)
+			continue
+		}
 		// A framework resource none of whose methods makes a call the
 		// parser reads, such as aws_simpledb_domain on the v1 SDK, is left
 		// to the next provider in the chain rather than reported as needing
@@ -224,6 +231,33 @@ func (p *SourceProvider) parseAll() error {
 			}
 		}
 		p.schemas[r.key()] = schema
+	}
+	// A list resource of a type merges its list operation into the type's
+	// entry, which the resource file of that type builds, whatever order the
+	// two files came in. A type no resource declares keeps an entry of its own
+	// with the list operation alone.
+	for _, r := range lists {
+		key := r.key()
+		schema, ok := p.schemas[key]
+		if !ok {
+			schema = &iam.Schema{TypeName: key, Ops: make(map[string][]iam.Requirement, 1)}
+			p.schemas[key] = schema
+		}
+		actions, bound := r.pkg.actionsFor(r.funcs), boundFuncs(r.funcs)
+		if bound["list"] == "" || incompleteOperations(actions, bound, r.pkg.idx.reachesClient)["list"] {
+			// A list resource whose List method binds nothing, or whose List
+			// uses an SDK client yet reaches no call the parser reads, is not
+			// recorded as needing nothing: the type has no list operation, so
+			// a list block of the type is reported as an unresolved type, and
+			// another source such as the CloudFormation registry may fill the
+			// operation in.
+			if schema.Incomplete == nil {
+				schema.Incomplete = make(map[string]bool, 1)
+			}
+			schema.Incomplete["list"] = true
+			continue
+		}
+		schema.Ops["list"] = append([]iam.Requirement(nil), actions["list"]...)
 	}
 	return nil
 }
@@ -278,6 +312,7 @@ type resourceFile struct {
 	data      bool                // a data source, whose only operation is read
 	ephemeral bool                // an ephemeral resource, whose operations are open, renew and close
 	action    bool                // an action, whose only operation is invoke
+	list      bool                // a list resource, whose only operation is list
 }
 
 // key is the table key of the type: the terraform type for a resource, the
@@ -376,6 +411,22 @@ func indexService(svcDir, serviceName string) (*Package, []resourceFile) {
 					funcs:     pkg.frameworkEphemeralFuncs(typeName),
 					framework: true,
 					ephemeral: true,
+				})
+			}
+			continue
+		}
+		// A list resource is a Terraform Plugin Framework type that serves a
+		// terraform query list block: List is the method of the type its
+		// annotated constructor builds. Its type is the resource type it
+		// lists, so its key has no prefix.
+		if tfType := listResourceType(string(src)); tfType != "" {
+			if typeName := frameworkListStruct(parsed[name]); typeName != "" {
+				found = append(found, resourceFile{
+					pkg:       pkg,
+					tfType:    tfType,
+					funcs:     pkg.frameworkListFuncs(typeName),
+					framework: true,
+					list:      true,
 				})
 			}
 			continue
@@ -927,10 +978,11 @@ func resourceNameFromFile(f *ast.File) string {
 // is not incomplete. An ephemeral resource's open, renew and close are
 // lifecycle calls that only read or fetch, so a read call is complete for
 // them. An action's invoke is complete once it reaches any call, since an
-// action can read on its own behalf.
+// action can read on its own behalf. A list resource's list is complete once
+// it reaches any call too: listing is the work.
 func incompleteOperations(actions map[string][]iam.Requirement, bound map[string]string, usesClient func(string) bool) map[string]bool {
 	var out map[string]bool
-	for _, op := range []string{"create", "read", "delete", "open", "renew", "close", "invoke"} {
+	for _, op := range []string{"create", "read", "delete", "open", "renew", "close", "invoke", "list"} {
 		fn, ok := bound[op]
 		if !ok || fn == "" || !usesClient(fn) {
 			continue

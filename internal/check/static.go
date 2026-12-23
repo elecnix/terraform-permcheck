@@ -36,11 +36,19 @@ var staticMutationOps = []string{"create", "update", "delete"}
 // Skipped, with the reason the parser worked out. It is not checked and does
 // not count.
 //
+// A list block, which terraform query reads from a .tfquery.hcl file, emits
+// one list change of its own resource type, checked for the type's list
+// requirements plus its read requirements when the block sets
+// include_resource. A type that knows no list operation is reported as
+// unresolved, since a list never falls back to create. Like a resource block
+// of its type, it counts once per type.
+//
 // A type the resolver does not know gets one entry per block, an import block
 // as an import, a data block as a read, an ephemeral block as an open, an
-// action block as an invoke and a resource block as a create, so
-// validation reports every address of it as unresolved. It does not count as
-// checked. A failed lookup (iam.ErrLookupFailed) is returned as an error.
+// action block as an invoke, a list block as a list and a resource block as a
+// create, so validation reports every address of it as unresolved. It does not
+// count as checked. A failed lookup (iam.ErrLookupFailed) is returned as an
+// error.
 //
 // It returns the changes, the number of distinct resource types checked
 // (which is not len(changes)), and the blocks no call creates.
@@ -51,6 +59,7 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 
 	opsByType := make(map[string][]string)
 	importByType := make(map[string]bool)
+	listByType := make(map[string]bool)
 	resolved := make(map[string]bool)
 	unresolved := make(map[string]bool)
 	counted := make(map[string]bool)
@@ -75,6 +84,7 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 			} else {
 				opsByType[typ] = staticOpsFor(schema)
 				importByType[typ] = staticImportWorth(schema)
+				_, listByType[typ] = schema.Requirements("list")
 			}
 		}
 		change := "create"
@@ -87,26 +97,33 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 			change = plan.Open
 		case "action":
 			change = plan.Invoke
+		case "list":
+			change = plan.List
 		}
 
+		// A list block describes a query of the remote resources and not the
+		// resources themselves, so like an import it carries no attribute
+		// presence: a gate on a resource attribute holds. include_resource is
+		// the block's own argument and travels in its own field.
 		var attrs map[string]bool
-		if len(b.Attributes) > 0 {
+		if b.Mode != "list" && len(b.Attributes) > 0 {
 			attrs = make(map[string]bool, len(b.Attributes))
 			for _, a := range b.Attributes {
 				attrs[a] = true
 			}
 		}
+		includeResource := b.Mode == "list" && b.IncludeResource
 
-		if unresolved[typ] {
-			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs})
+		if unresolved[typ] || (b.Mode == "list" && !listByType[typ]) {
+			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs, IncludeResource: includeResource})
 			continue
 		}
-		if b.Mode == "data" || b.Mode == "ephemeral" || b.Mode == "action" {
+		if b.Mode == "data" || b.Mode == "ephemeral" || b.Mode == "action" || b.Mode == "list" {
 			if !counted[typ] {
 				counted[typ] = true
 				checked++
 			}
-			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs})
+			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs, IncludeResource: includeResource})
 			continue
 		}
 		if b.Mode == "import" {
