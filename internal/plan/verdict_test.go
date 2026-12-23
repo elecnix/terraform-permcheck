@@ -294,3 +294,38 @@ func TestParse_RealPlan(t *testing.T) {
 		t.Errorf("module queue configured = %v, want name from the module's configuration", changes[6].Configured)
 	}
 }
+
+// TestParse_DataSourceInstancesKeepIndexes verifies that a counted or for_each
+// data source keeps the instance key in its address. Terraform writes the
+// index into the state and plan "address" itself ("data.aws_x.y[0]") with an
+// "index" field beside it, so two instances are two addresses, InstanceName
+// keeps the key, and a deferred read replaces the prior_state entry of its
+// own instance rather than appearing twice.
+func TestParse_DataSourceInstancesKeepIndexes(t *testing.T) {
+	raw := []byte(`{
+		"prior_state": {"values": {"root_module": {"resources": [
+			{"address": "data.aws_secretsmanager_secret_version.s[0]", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "s", "index": 0, "values": {"secret_id": "a"}},
+			{"address": "data.aws_secretsmanager_secret_version.s[1]", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "s", "index": 1, "values": {"secret_id": "b"}}
+		]}}},
+		"resource_changes": [
+			{"address": "data.aws_secretsmanager_secret_version.s[1]", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "s", "index": 1,
+			 "change": {"actions": ["read"], "after": {"secret_id": "b"}, "after_unknown": {"secret_string": true}}}
+		]
+	}`)
+	changes, err := Parse(raw, "aws_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"data.aws_secretsmanager_secret_version.s[1] read",
+		"data.aws_secretsmanager_secret_version.s[0] read",
+	}
+	if got := summary(changes); !reflect.DeepEqual(got, want) {
+		t.Fatalf("changes = %v, want %v", got, want)
+	}
+	for i, wantName := range []string{"s[1]", "s[0]"} {
+		if got := changes[i].InstanceName(); got != wantName {
+			t.Errorf("change %d InstanceName = %q, want %q", i, got, wantName)
+		}
+	}
+}
