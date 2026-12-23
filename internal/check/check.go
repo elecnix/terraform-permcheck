@@ -448,10 +448,7 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 				outside := entry.Outside()
 				p.Outside = &outside
 				if entry.BoundaryARN != "" {
-					src, err := outsideBoundary(entry, in.changes, in.data)
-					if err != nil {
-						return Result{}, err
-					}
+					src := outsideBoundary(entry, in.changes, in.data)
 					p.Boundary = &src
 				}
 			}

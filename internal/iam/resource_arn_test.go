@@ -59,3 +59,17 @@ func TestLinkValueARNPatterns(t *testing.T) {
 		}
 	}
 }
+
+// TestResourcePolicyResource checks that ResourcePolicyResource names the
+// service and the ARN patterns of a resource whose policy the check reads, and
+// reports false for a resource whose policy it doesn't read.
+func TestResourcePolicyResource(t *testing.T) {
+	bucket := &plan.ResourceChange{Type: "aws_s3_bucket", AttributeValues: map[string]string{"bucket": "app-data"}}
+	if service, patterns, ok := ResourcePolicyResource(bucket); !ok || service != "s3" || strings.Join(patterns, " ") != "arn:*:s3:::app-data arn:*:s3:::app-data/*" {
+		t.Errorf("bucket = %q %v %v, want s3 with the bucket and object patterns", service, patterns, ok)
+	}
+	group := &plan.ResourceChange{Type: "aws_iam_group", AttributeValues: map[string]string{"name": "ops"}}
+	if service, patterns, ok := ResourcePolicyResource(group); ok || service != "" || patterns != nil {
+		t.Errorf("group = %q %v %v, want no resource policy", service, patterns, ok)
+	}
+}

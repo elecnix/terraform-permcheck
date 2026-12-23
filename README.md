@@ -870,6 +870,24 @@ whether it's a role or a user, so a `name` entry is a role unless it sets
 `"type": "user"`. The optional `type` is `role` or `user`. An `address` or an
 `arn` already gives the kind.
 
+An entry may also name policies the plan can't show. `boundary_arn` gives the
+permissions boundary of a role or user outside the plan (see
+[Permissions boundaries](#permissions-boundaries)). `policies_outside_plan`
+says that the plan isn't the whole set of the principal's identity policies.
+`resource_policies_outside_plan` says that another stack may set the resource
+policy of a resource the plan doesn't contain, and `kms_grants_outside_plan`
+that a KMS grant the plan doesn't show may grant the principal's needs (see
+[Assumptions and limits](#assumptions-and-limits)):
+
+```json
+{
+  "principals": {
+    "ops": { "name": "ops-admin", "boundary_arn": "arn:aws:iam::123456789012:policy/ops-boundary", "policies_outside_plan": true },
+    "task": { "address": "aws_iam_role.task", "resource_policies_outside_plan": true, "kms_grants_outside_plan": true }
+  }
+}
+```
+
 A need whose label is a key of the map is a mapped need. Without
 `--principal`, a run checks the needs of every mapped principal and the needs
 without a principal. `--principal NAME` checks the needs labelled NAME and the
@@ -898,6 +916,8 @@ A run fails with exit code 2 in these cases:
 - A `vpc_endpoints` address matches no resource change in the plan, isn't an
   `aws_vpc_endpoint`, or is an endpoint whose `service_name` the plan doesn't
   know.
+- A `boundary_arn` isn't the ARN of an IAM managed policy, or it is on an
+  `address` entry, whose boundary the plan shows as `permissions_boundary`.
 
 Releases from v0.11.0 on read `principals`. An older release ignores the key and
 checks every need against the `--policy-*` document.
@@ -1109,6 +1129,17 @@ The `policy` attribute of a resource such as `aws_sqs_queue` is a source only
 when the configuration writes it. When the configuration leaves it out, the
 attribute shows a policy that another resource sets, or AWS's default.
 
+A `data "aws_s3_bucket_policy"` block and a `data "aws_secretsmanager_secret"`
+block give the resource policy of a bucket or a secret that the plan doesn't
+create: the block reads the `policy` attribute, and the `bucket`, `arn` or
+`name` attribute names the resource it belongs to
+([bucket policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/s3_bucket_policy),
+[secret](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/secretsmanager_secret)).
+When terraform reads the data source during the plan, the plan holds its
+values in `prior_state` and PermCheck reads the policy there, with its `Deny`
+statements. A read whose `policy` attribute the plan doesn't hold leaves the
+policy text unknown.
+
 ##### Rules for a verdict
 
 In one account, AWS allows a request when an identity policy or a resource
@@ -1147,6 +1178,16 @@ doesn't give `s3:ListBucket` on the bucket. PermCheck assumes that the
 bucket's account is the owner of each object in it, as the bucket owner
 enforced setting of Object Ownership guarantees. An object whose owner is
 another account also needs a grant in the object's ACL.
+
+PermCheck reads the object ownership of a bucket from an
+`aws_s3_bucket_ownership_controls` resource of the plan. A bucket without the
+`BucketOwnerEnforced` setting, such as one with `ObjectWriter` or
+`BucketOwnerPreferred`, or with a setting terraform computes at apply time,
+may hold objects another account owns. A need on an object in such a bucket
+may be granted or denied by the object's ACL, which the plan doesn't show: it
+is covered by default and unverified with `policy_unknown` under
+`--strict-resources`, with a notice, and a definite `Deny` still makes it
+missing. A need on the bucket itself doesn't depend on an object's ACL.
 
 The `Principal` element of a statement says whom it applies to
 ([Principal element](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)).
@@ -1209,6 +1250,19 @@ boundary
 ([NotPrincipal](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html)),
 so PermCheck counts such a Deny as definite for a role whose plan sets
 `permissions_boundary`.
+
+A role or user outside the plan may have a boundary that the plan can't show.
+Set `boundary_arn` on its entry to the ARN of the managed policy that is its
+boundary. PermCheck resolves the policy text as it resolves the
+`permissions_boundary` of a role in the plan: from an `aws_iam_policy` of the
+plan or a `data "aws_iam_policy"` block with the same ARN. The boundary then
+limits the principal's needs as any boundary does, and a finding names the
+policy resource or the ARN. An ARN that the plan doesn't hold is an unknown
+boundary: it may allow every action, so a need is covered by default and
+unverified with `policy_unknown` under `--strict-resources`, with a notice
+that gives the fix. Without `boundary_arn`, PermCheck counts the boundary as
+allowing and prints a notice that says so. A boundary can only remove
+permissions, so a Missing verdict stays provable either way.
 
 The plan check takes its boundary from `--boundary-file`, or from the config
 key `boundary_file`. It needs the flag because the plan does not say which
@@ -1284,6 +1338,14 @@ A grant gives access to a key apart from key policies and IAM policies
 PermCheck counts an `aws_kms_grant` of the plan whose grantee may be the role
 as a grant of its operations that it can't check, with the reason `condition`.
 A retiring principal can retire the grant at any time.
+
+An `aws_kms_grant` that an AWS service or another stack creates isn't in the
+plan. With `kms_grants_outside_plan` on a `principals` entry, a need of the
+principal on a key is an unknown source that such a grant may grant: it is
+covered by default and unverified with `policy_unknown` under
+`--strict-resources`, with a notice. Without the key, PermCheck assumes the
+plan lists every grant, and a need that only an outside grant allows is
+missing.
 
 ###### Role trust policies
 
@@ -1389,6 +1451,17 @@ PermCheck can't tell whether it stays. It treats such a policy as one whose
 link to the role is undecidable. That way the removal can't turn into a
 missing need that the apply would disprove.
 
+Set `policies_outside_plan` on a `principals` entry to say that the plan isn't
+the whole set of the principal's policies. The principal then gets the same
+implicit unknown source as a principal outside the plan, for each kind of
+policy that no exclusive resource of the principal covers: `inline`,
+`managed` and, for a user, `groups`. A need that no listed policy grants is
+covered by default and unverified with `policy_unknown` under
+`--strict-resources`, unless the plan has the exclusive resources of every
+kind. Without the key, a policy that another stack attaches can still grant a
+need that PermCheck reports as missing, and a policy that it denies with an
+explicit `Deny` can hide a gap.
+
 A role or user outside the plan gets a different rule, since other stacks
 usually attach its policies. PermCheck adds an implicit unknown source for the
 policies attached outside the plan. A need that the plan's policies don't
@@ -1402,8 +1475,9 @@ groups and no resource lists every group of a user. A list that terraform
 computes at apply time still covers its kind, and PermCheck reads it as one
 unknown source. An inline policy that `policy_names` lists and that the plan
 doesn't define stays on the principal, so it's an unknown source too. The plan
-doesn't show the boundary of a role or user outside the plan, and PermCheck
-counts it as allowing.
+doesn't show the boundary of a role or user outside the plan, so PermCheck
+counts it as allowing and prints a notice, unless the entry gives its ARN in
+`boundary_arn` (see [Permissions boundaries](#permissions-boundaries)).
 
 A membership can put a user in a group that the plan doesn't create: a known
 group name with no `aws_iam_group` and no group policy in the plan. The plan
@@ -1427,10 +1501,32 @@ stack creates stay unknown as well, since the plan holds neither; a
 PermCheck assumes that the plan lists every resource policy too. For a
 resource that the plan doesn't contain, or whose policy the plan doesn't set,
 PermCheck sees an empty resource policy, and checks the need against the
-identity policies alone. A resource policy set outside the plan can grant a need that PermCheck
-reports as missing, or deny a need that it reports as covered. KMS grants that
+identity policies alone. A resource policy set outside the plan can grant a
+need that PermCheck reports as missing, or deny a need that it reports as
+covered. Two inputs narrow that gap. A `data "aws_s3_bucket_policy"` block or a
+`data "aws_secretsmanager_secret"` block gives the policy text of a bucket or
+a secret outside the plan, `Deny` statements included (see
+[Policies PermCheck reads](#policies-permcheck-reads)). And
+`resource_policies_outside_plan` on a `principals` entry says that another
+stack may set the policy of a resource the plan doesn't contain: a need of the
+principal on such a resource, of a service whose resource policies PermCheck
+reads, is then covered by default and unverified with `policy_unknown` under
+`--strict-resources`, with a notice. A resource that the plan contains keeps
+the closed-world rule, and so do a need on `"*"` and a need without
+`resources`, which act on no particular resource of the plan. KMS grants that
 AWS services or other stacks create aren't in the plan either, so PermCheck
-may report a need as missing when such a grant allows it.
+may report a need as missing when such a grant allows it;
+`kms_grants_outside_plan` on a `principals` entry makes a need on a key
+unverified under `--strict-resources` instead.
+
+For S3, PermCheck reads the object ownership of a bucket from an
+`aws_s3_bucket_ownership_controls` resource of the plan. A bucket without the
+`BucketOwnerEnforced` setting may hold objects another account owns, whose ACL
+the plan doesn't show. A need on an object in such a bucket is covered by
+default and unverified with `policy_unknown` under `--strict-resources`, with
+a notice. A need on the bucket itself stays independent of an object's ACL,
+and so do the bucket's own ACL and the ACL of an object in a bucket the plan
+doesn't contain.
 
 Some kinds of policy can only remove permissions, and PermCheck reads the
 ones the config supplies (see
@@ -1481,12 +1577,19 @@ A policy source whose text PermCheck can't read is an unknown source:
 - the implicit source of a role or user outside the plan, or of a group
   outside the plan.
 - the key policy of a KMS key outside the plan.
+- the resource policy of a resource that the plan doesn't contain, when the
+  entry sets `resource_policies_outside_plan`.
+- the grants on a KMS key that the plan doesn't show, when the entry sets
+  `kms_grants_outside_plan`.
+- the ACL of an S3 object in a bucket without bucket owner enforced ownership.
 
 An unknown source may grant the need, so PermCheck counts the need as covered
 by default and reports it unverified under `--strict-resources`, with the
 reason `policy_unknown`. An unknown boundary can only limit a need, so it
 never covers one, and it makes the need unverified under `--strict-resources`.
-An unknown source never denies.
+An unknown source never denies, apart from the object ACL of an S3 object: an
+ACL that may deny makes the need unverified under `--strict-resources` even
+when a policy the plan shows grants it.
 
 The plan leaves some links undecidable. A known ARN may match an `aws_iam_policy`
 whose ARN the plan doesn't know yet, such as one with `name_prefix`, so
@@ -1502,7 +1605,7 @@ grant covers is unverified with one of these reasons:
 |--------|---------------------------------|
 | `condition` | a policy whose link to the principal is undecidable, a resource policy grant to an ARN with the role's name in an unknown account, a session grant that the boundary doesn't allow, a KMS grant, or a condition PermCheck can't evaluate |
 | `resource_scope` | a resource policy whose resource may be the need's resource |
-| `policy_unknown` | an unknown source, including an unknown boundary and the key policy of a KMS key outside the plan |
+| `policy_unknown` | an unknown source, including an unknown boundary, the key policy of a KMS key outside the plan, the ACL of an S3 object, a resource policy outside the plan and a KMS grant outside the plan |
 | `cross_account` | a resource in another account whose resource policy the plan doesn't contain, or that PermCheck doesn't read |
 
 Every format but `json` prints one notice on stderr for each unknown source
@@ -1528,6 +1631,18 @@ notice: role ops-admin is outside the plan, and other stacks may attach inline a
 notice: user arn:aws:iam::123456789012:user/ci is outside the plan, and other stacks may attach inline and managed policies to it or add it to groups; needs of "ci" may be granted by them; an aws_iam_user_policies_exclusive and an aws_iam_user_policy_attachments_exclusive for the user make the plan list every policy of that kind
 ```
 
+The notices for the boundary of a principal outside the plan, the policies
+that an entry with `policies_outside_plan` or `resource_policies_outside_plan`
+adds, an object ACL and the KMS grants outside the plan:
+
+```
+notice: role ops-admin is outside the plan, so the plan doesn't show whether it has a permissions boundary; needs of "ops" may be limited by it; a "boundary_arn" on its entry gives PermCheck the text of the boundary
+notice: aws_iam_role.task: the config says other stacks may attach inline and managed policies to the role; needs of "task" may be granted by them; an aws_iam_role_policies_exclusive and an aws_iam_role_policy_attachments_exclusive for the role make the plan list every policy of that kind
+notice: arn:aws:s3:::app-data/report.csv isn't in the plan, so the plan doesn't show its resource policy, which another stack may set; needs of "task" on it may be granted by that policy
+notice: aws_s3_bucket.app_data: the bucket's object ownership isn't bucket owner enforced, so the ACL of arn:aws:s3:::app-data/report.csv, which the plan doesn't show, may grant or deny needs of "task" on it; set object_ownership to BucketOwnerEnforced in an aws_s3_bucket_ownership_controls for the bucket to check them
+notice: KMS key arn:aws:kms:us-east-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab may have grants that the plan doesn't show; needs of "task" on it may be granted by them
+```
+
 A finding of a mapped need shows the label, as in
 `needs "FetchSecrets" of task`. A finding that the permissions boundary makes
 missing carries `boundary`: the address of the `aws_iam_policy` or
@@ -1542,7 +1657,9 @@ report adds these keys only when a run checks a mapped need:
   `principal`, the `address`, `name` or `arn` from its entry, and its
   `sources`. A role or user outside the plan also has `complete`, which is
   `true` when the plan has both exclusive resources for a role. It's always
-  `false` for a user outside the plan.
+  `false` for a user outside the plan. A principal in the plan whose entry sets
+  `policies_outside_plan` has `complete` too. A principal outside the plan
+  whose entry sets no `boundary_arn` has `boundary_unknown: true`.
 - `plan_resources_skipped`: `true` when the run had no `--policy-*` source.
 - `not_evaluated`: the kinds of policy that PermCheck counts as allowing
   without reading them: `scp`, `rcp`, `session_policy` and
@@ -1557,14 +1674,14 @@ Each entry of `sources` has these fields:
 | `path` | the attribute path of the policy in that resource, such as `policy` or `inline_policy.0.policy` |
 | `kind` | `identity`, `boundary` or `resource`, or the kind of a limit policy from the config: `scp`, `rcp`, `session_policy` or `vpc_endpoint_policy` |
 | `text` | `known`, or `unknown` for an unknown source |
-| `unknown_reason` | for an unknown source: `computed`, `unread`, `outside_plan` for a managed policy, an inline policy that an exclusive resource lists, a group outside the plan, or the key policy of a KMS key outside the plan, `attached_outside_plan` for the implicit source of a principal outside the plan, or `cross_account` |
+| `unknown_reason` | for an unknown source: `computed`, `unread`, `outside_plan` for a managed policy, an inline policy that an exclusive resource lists, a group outside the plan, the key policy of a KMS key outside the plan, a resource policy outside the plan, a KMS grant outside the plan, or an object ACL, `attached_outside_plan` for the implicit source of a principal outside the plan, or `cross_account` |
 | `link` | `yes`, or `maybe` when PermCheck can't decide it from the plan. A resource policy is `yes` when its resource is the resource of a checked need, and `maybe` when it may be |
 | `policy_arn` | the known ARN of the managed policy that the source attaches |
 | `policy_name` | the known name of an inline policy |
 | `policy` | the address of the `aws_iam_policy` or `data "aws_iam_policy"` whose text PermCheck read |
 | `group` | for a group policy of a user, the address of the `aws_iam_group` it comes through, or the group's name for a group outside the plan |
-| `resource` | for the implicit source of a KMS key outside the plan or of a resource in another account, the need's resource |
-| `unlisted` | for the implicit source of a principal outside the plan, the kinds of policy the plan may not show: `inline`, `managed`, and `groups` for a user |
+| `resource` | for the implicit source of a KMS key outside the plan, of a resource policy outside the plan, of a KMS grant outside the plan or of an object ACL, the need's resource, and for the implicit source of a resource in another account, the same |
+| `unlisted` | for the implicit source of a principal outside the plan, or of one whose entry sets `policies_outside_plan`, the kinds of policy the plan may not show: `inline`, `managed`, and `groups` for a user |
 
 ## Supported clouds
 

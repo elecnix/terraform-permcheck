@@ -559,8 +559,6 @@ func TestKMSGrantsOutsidePlan(t *testing.T) {
 	if !strings.Contains(stderr, line+"\n") {
 		t.Errorf("stderr has no line %q:\n%s", line, stderr)
 	}
-	// The plan's grant of the key remains a grant the tool can't check: a
-	// need it covers is still unverified with condition.
 	// The json report names the implicit source once for the key.
 	r := outsideReport(t, "--plan-file", planPath, "--config", config, "--strict-resources")
 	var grants []string

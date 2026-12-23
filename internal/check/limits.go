@@ -119,7 +119,7 @@ func principalLimits(label string, entry principal.Entry, rcpLimits []principal.
 // plan or a data "aws_iam_policy" block with the same ARN gives its text,
 // and a policy the plan doesn't hold is an unknown source that may allow
 // every action.
-func outsideBoundary(entry principal.Entry, changes []*plan.ResourceChange, data []plan.DataSource) (plan.PolicySource, error) {
+func outsideBoundary(entry principal.Entry, changes []*plan.ResourceChange, data []plan.DataSource) plan.PolicySource {
 	arn := entry.BoundaryARN
 	address, text, found := plan.ManagedPolicyText(arn, changes, data)
 	src := plan.PolicySource{
@@ -140,7 +140,7 @@ func outsideBoundary(entry principal.Entry, changes []*plan.ResourceChange, data
 	default:
 		src.Address, src.Policy, src.Text = address, address, text
 	}
-	return src, nil
+	return src
 }
 
 // rcpLimits returns the resource control policy limits of the config's
