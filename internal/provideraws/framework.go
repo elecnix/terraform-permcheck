@@ -9,19 +9,35 @@ import (
 	"strings"
 )
 
-// frameworkResourceAnnotationRE matches the @FrameworkResource annotation of
-// a Terraform Plugin Framework resource. The provider spells it three ways:
+// frameworkAnnotationRE matches the @FrameworkResource or @FrameworkDataSource
+// annotation of a Terraform Plugin Framework type. The provider spells each
+// three ways:
 //
 //	// @FrameworkResource("aws_api_gateway_account", name="Account")
 //	// @FrameworkResource( "aws_datazone_domain", name="Domain")
 //	// @FrameworkResource(aws_verifiedpermissions_policy, name="Policy")
-var frameworkResourceAnnotationRE = regexp.MustCompile(`@FrameworkResource\(\s*"?(aws_[A-Za-z0-9_]+)"?\s*[,)]`)
+//	// @FrameworkDataSource("aws_synthetics_runtime_versions", name="Runtime Versions")
+var frameworkAnnotationRE = regexp.MustCompile(`@Framework(Resource|DataSource)\(\s*"?(aws_[A-Za-z0-9_]+)"?\s*[,)]`)
 
 // frameworkResourceType returns the resource type a @FrameworkResource
 // annotation in src names, or "".
 func frameworkResourceType(src string) string {
-	if m := frameworkResourceAnnotationRE.FindStringSubmatch(src); m != nil {
-		return m[1]
+	return frameworkAnnotationType(src, "Resource")
+}
+
+// frameworkDataSourceType returns the data source type a
+// @FrameworkDataSource annotation in src names, or "".
+func frameworkDataSourceType(src string) string {
+	return frameworkAnnotationType(src, "DataSource")
+}
+
+// frameworkAnnotationType returns the type the @Framework<kind> annotation in
+// src names, or "".
+func frameworkAnnotationType(src, kind string) string {
+	for _, m := range frameworkAnnotationRE.FindAllStringSubmatch(src, -1) {
+		if m[1] == kind {
+			return m[2]
+		}
 	}
 	return ""
 }
@@ -43,9 +59,21 @@ var frameworkOperations = []struct{ method, op string }{
 // the type is the first composite literal of a named type in its body. It
 // returns "" when the file has no such constructor.
 func frameworkResourceStruct(f *ast.File) string {
+	return frameworkStruct(f, frameworkResourceType)
+}
+
+// frameworkDataSourceStruct is frameworkResourceStruct for a
+// @FrameworkDataSource: the type the annotated constructor builds.
+func frameworkDataSourceStruct(f *ast.File) string {
+	return frameworkStruct(f, frameworkDataSourceType)
+}
+
+// frameworkStruct returns the type an annotated constructor builds, for the
+// annotation kind annotation matches.
+func frameworkStruct(f *ast.File, annotation func(string) string) string {
 	for _, decl := range f.Decls {
 		fd, ok := decl.(*ast.FuncDecl)
-		if !ok || fd.Recv != nil || fd.Body == nil || fd.Doc == nil || frameworkResourceType(fd.Doc.Text()) == "" {
+		if !ok || fd.Recv != nil || fd.Body == nil || fd.Doc == nil || annotation(fd.Doc.Text()) == "" {
 			continue
 		}
 		name := ""
@@ -84,6 +112,23 @@ func (p *Package) frameworkFuncs(typeName string) map[string][]string {
 			if v := p.idx.method(typeName, name); v != "" && v != key {
 				funcs[m.op] = append(funcs[m.op], v)
 			}
+		}
+	}
+	return funcs
+}
+
+// frameworkDataSourceFuncs binds the read operation of a framework data source
+// to the Read method of its type. A data source reads only, so no other
+// operation is bound.
+func (p *Package) frameworkDataSourceFuncs(typeName string) map[string][]string {
+	key := p.idx.method(typeName, "Read")
+	if key == "" {
+		return nil
+	}
+	funcs := map[string][]string{"read": {key}}
+	for _, name := range p.idx.virtual[key] {
+		if v := p.idx.method(typeName, name); v != "" && v != key {
+			funcs["read"] = append(funcs["read"], v)
 		}
 	}
 	return funcs
