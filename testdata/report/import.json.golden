@@ -1,0 +1,23 @@
+--- stdout ---
+{
+  "status": "gaps_found",
+  "checked": 1,
+  "label": "resource changes",
+  "missing": [
+    {
+      "resource_type": "aws_lambda_permission",
+      "resource_name": "invoke",
+      "change": "import",
+      "missing_action": "lambda:GetFunction",
+      "class": "[required]"
+    },
+    {
+      "resource_type": "aws_lambda_permission",
+      "resource_name": "invoke",
+      "change": "update",
+      "missing_action": "lambda:RemovePermission",
+      "class": "[required]"
+    }
+  ]
+}
+--- stderr ---

@@ -606,3 +606,21 @@ func TestRootResourceLocations(t *testing.T) {
 		t.Errorf("rootResourceLocations = %+v, want %+v", got, want)
 	}
 }
+
+// TestResourceLocations_ImportBlock pins where an import block maps: an
+// import block whose resource block exists does not override it, and an
+// import-only block still gives its type a location.
+func TestResourceLocations_ImportBlock(t *testing.T) {
+	blocks := []ResourceBlock{
+		{Mode: "import", Type: "aws_s3_bucket", Name: "logs", Filename: "/root/import.tf", Line: 2},
+		{Mode: "resource", Type: "aws_s3_bucket", Name: "logs", Filename: "/root/main.tf", Line: 8},
+		{Mode: "import", Type: "aws_kms_key", Name: "only", Filename: "/root/import.tf", Line: 6},
+	}
+	locs := resourceLocations("/root", "/root", blocks)
+	if got := locs["aws_s3_bucket.logs"]; got.Path != "main.tf" || got.Line != 8 {
+		t.Errorf("aws_s3_bucket.logs = %+v, want main.tf:8 (the resource block)", got)
+	}
+	if got := locs["aws_kms_key.only"]; got.Path != "import.tf" || got.Line != 6 {
+		t.Errorf("aws_kms_key.only = %+v, want import.tf:6 (the import block)", got)
+	}
+}

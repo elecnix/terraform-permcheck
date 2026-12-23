@@ -20,9 +20,11 @@ type ResourceChange struct {
 	// `module.a["x"].aws_iam_role.r[0]`. It is empty when the source has
 	// none (static HCL mode).
 	Address string
-	// Change is "create", "update", "delete", or NoOp. A replace becomes two
-	// changes, a delete that reads the prior state and a create that reads
-	// the planned state, in the order terraform runs them.
+	// Change is "create", "update", "delete", Import, or NoOp. A replace
+	// becomes two changes, a delete that reads the prior state and a create
+	// that reads the planned state, in the order terraform runs them. An
+	// import becomes an Import change, ahead of any update or replace the
+	// plan also lists, since the import and its read run first.
 	Change string
 
 	// Attributes records which top-level attributes are meaningfully set,
@@ -81,6 +83,12 @@ type ResourceChange struct {
 // that a change referencing it can read its values, but it needs no
 // permission.
 const NoOp = "no-op"
+
+// Import is the Change of a resource an import block adds to state. The apply
+// runs the type's import function and then a read to refresh the object, so
+// the change needs the type's read permissions and whatever the import
+// function itself calls.
+const Import = "import"
 
 // Checked reports whether the change needs permissions checked: every change
 // but a no-op.
@@ -184,6 +192,9 @@ type tfResourceChange struct {
 		Before       json.RawMessage `json:"before"`
 		After        json.RawMessage `json:"after"`
 		AfterUnknown json.RawMessage `json:"after_unknown"`
+		// Importing is an object, possibly with an id, when an import block
+		// targets the change, and null or absent otherwise.
+		Importing json.RawMessage `json:"importing"`
 	} `json:"change"`
 }
 
@@ -192,24 +203,41 @@ type tfResourceChange struct {
 // (["delete","create"] or ["create","delete"]) yields both. A forget removes
 // the object from state without calling the provider, so it yields nothing.
 // An empty action list reads as a no-op.
-func changeActions(actions []string) []string {
+//
+// importing reports that the change carries an importing object. The import
+// runs before the actions terraform lists, and takes the place of a no-op,
+// because the importer's read is the call a no-op would never make.
+func changeActions(actions []string, importing bool) []string {
 	if len(actions) == 0 {
-		return []string{NoOp}
+		actions = []string{NoOp}
 	}
 	var out []string
+	if importing {
+		out = append(out, Import)
+	}
 	for _, a := range actions {
-		if a != "forget" {
-			out = append(out, a)
+		if a == "forget" || (importing && a == NoOp) {
+			continue
 		}
+		out = append(out, a)
 	}
 	return out
+}
+
+// importingPresent reports whether a resource change carries an importing
+// object. Terraform writes importing as null, or leaves it out, when no
+// import block targets the change.
+func importingPresent(raw json.RawMessage) bool {
+	var obj map[string]json.RawMessage
+	return json.Unmarshal(raw, &obj) == nil && obj != nil
 }
 
 // Parse extracts every managed resource change from raw terraform plan JSON,
 // keeping only resources whose type starts with prefix (e.g. "aws_"). If
 // prefix is empty, all resource types are kept. Data sources are skipped: a
 // read calls no mutating API. A no-op is kept so that references can resolve
-// to it; Checked reports false for it.
+// to it; Checked reports false for it. A change an import block targets
+// becomes an Import change, instead of the no-op terraform lists for it.
 func Parse(raw []byte, prefix string) ([]*ResourceChange, error) {
 	var plan tfPlanJSON
 	if err := json.Unmarshal(raw, &plan); err != nil {
@@ -225,7 +253,7 @@ func Parse(raw []byte, prefix string) ([]*ResourceChange, error) {
 		if rc.Mode != "" && rc.Mode != "managed" {
 			continue
 		}
-		actions := changeActions(rc.Change.Actions)
+		actions := changeActions(rc.Change.Actions, importingPresent(rc.Change.Importing))
 		if len(actions) == 0 {
 			continue
 		}
@@ -283,6 +311,19 @@ func (e *planEntry) change(action string) *ResourceChange {
 	case "create":
 		changed = changedAttributes(nil, e.after, e.hasAfter, e.unknown)
 		paths.before = nil
+	case Import:
+		// The import reads the object the way the read function does, after
+		// the importer. A config-driven import plans the object in "after";
+		// a plan-only import carries no state, so presence stays unknown and
+		// the gated permissions stay. An import applies no diff, so nothing
+		// counts as changed.
+		if e.hasAfter {
+			paths = &pathState{state: e.afterValue, unknown: e.unknownValue, before: e.afterValue, after: e.afterValue}
+		} else {
+			state, hasState, unknown = e.before, e.hasBefore, nil
+			paths = &pathState{state: e.beforeValue}
+		}
+		changed = map[string]bool{}
 	default:
 		changed = changedAttributes(e.before, e.after, e.hasAfter, e.unknown)
 	}

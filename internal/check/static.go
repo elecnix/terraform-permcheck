@@ -19,14 +19,19 @@ var staticMutationOps = []string{"create", "update", "delete"}
 // type sets is checked, and reported on that block. Data blocks only read, so
 // they are skipped.
 //
+// An import block emits one import change, checked for the type's read and
+// import requirements, when those add any permission. Like a resource block
+// of its type, it counts once per type.
+//
 // A block that creates no instance, because its count or for_each is zero for
 // every module call, contributes no change and is returned instead as
 // Skipped, with the reason the parser worked out. It is not checked and does
 // not count.
 //
-// A type the resolver does not know gets one create entry per block, so
-// validation reports every address of it as unresolved. It does not count as
-// checked. A failed lookup (iam.ErrLookupFailed) is returned as an error.
+// A type the resolver does not know gets one entry per block, an import block
+// as an import and a resource block as a create, so validation reports every
+// address of it as unresolved. It does not count as checked. A failed lookup
+// (iam.ErrLookupFailed) is returned as an error.
 //
 // It returns the changes, the number of distinct resource types checked
 // (which is not len(changes)), and the blocks no call creates.
@@ -36,7 +41,10 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 	checked := 0
 
 	opsByType := make(map[string][]string)
+	importByType := make(map[string]bool)
+	resolved := make(map[string]bool)
 	unresolved := make(map[string]bool)
+	counted := make(map[string]bool)
 	for _, b := range blocks {
 		if b.Mode == "data" {
 			continue
@@ -45,29 +53,45 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 			skipped = append(skipped, Skipped{Resource: b.Type + "." + b.Name, File: b.DisplayPath, Line: b.Line, Reason: b.Absent})
 			continue
 		}
-		if unresolved[b.Type] {
-			changes = append(changes, &plan.ResourceChange{Type: b.Type, Name: b.Name, Change: "create"})
-			continue
-		}
-		ops, seen := opsByType[b.Type]
-		if !seen {
+		if !resolved[b.Type] {
+			resolved[b.Type] = true
 			schema, err := resolver.Resolve(b.Type)
 			if errors.Is(err, iam.ErrLookupFailed) {
 				return nil, 0, nil, err
 			}
 			if err != nil {
 				unresolved[b.Type] = true
-				changes = append(changes, &plan.ResourceChange{Type: b.Type, Name: b.Name, Change: "create"})
-				continue
-			}
-			ops = staticOpsFor(schema)
-			opsByType[b.Type] = ops
-			if len(ops) > 0 {
-				checked++
+			} else {
+				opsByType[b.Type] = staticOpsFor(schema)
+				importByType[b.Type] = staticImportWorth(schema)
 			}
 		}
+		change := "create"
+		if b.Mode == "import" {
+			change = plan.Import
+		}
+		if unresolved[b.Type] {
+			changes = append(changes, &plan.ResourceChange{Type: b.Type, Name: b.Name, Change: change})
+			continue
+		}
+		if b.Mode == "import" {
+			if !importByType[b.Type] {
+				continue
+			}
+			if !counted[b.Type] {
+				counted[b.Type] = true
+				checked++
+			}
+			changes = append(changes, &plan.ResourceChange{Type: b.Type, Name: b.Name, Change: plan.Import})
+			continue
+		}
+		ops := opsByType[b.Type]
 		if len(ops) == 0 {
 			continue
+		}
+		if !counted[b.Type] {
+			counted[b.Type] = true
+			checked++
 		}
 
 		var attrs map[string]bool
@@ -89,6 +113,18 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 	}
 
 	return changes, checked, skipped, nil
+}
+
+// staticImportWorth reports whether an import of the type is worth checking:
+// its read and import requirements are what the validator checks for an
+// import, and a schema that describes neither adds nothing to report.
+func staticImportWorth(schema *iam.Schema) bool {
+	read, hasRead := schema.Requirements("read")
+	imp, hasImport := schema.Requirements("import")
+	if !hasRead && !hasImport {
+		return false
+	}
+	return len(read)+len(imp) > 0
 }
 
 // staticOpsFor picks the mutation operations a schema makes worth checking.

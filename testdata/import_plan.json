@@ -1,0 +1,38 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.0",
+  "resource_changes": [
+    {
+      "address": "aws_iam_access_key.ci",
+      "mode": "managed",
+      "type": "aws_iam_access_key",
+      "name": "ci",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": null,
+        "after": {
+          "id": null,
+          "pgp_key": null,
+          "secret": null,
+          "ses_smtp_password_v4": null,
+          "status": "Active",
+          "user": "ci-deploy"
+        },
+        "after_unknown": {
+          "encrypted_secret": true,
+          "encrypted_ses_smtp_password_v4": true,
+          "id": true,
+          "key_fingerprint": true,
+          "secret": true,
+          "ses_smtp_password_v4": true
+        },
+        "importing": {
+          "id": "AKIAIOSFODNN7EXAMPLE"
+        }
+      }
+    }
+  ]
+}

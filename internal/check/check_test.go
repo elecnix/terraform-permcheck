@@ -445,3 +445,67 @@ func TestRun_PlanOnlyNoOpSkipsPolicy(t *testing.T) {
 		t.Errorf("Checked = %d, want 0", res.Checked)
 	}
 }
+
+// TestRun_ImportRequiresReadAndImportActions verifies that an import change
+// requires the type's read actions (the refresh after the importer) and the
+// import function's own actions where the schema records them, reported under
+// the import change.
+func TestRun_ImportRequiresReadAndImportActions(t *testing.T) {
+	schema := &iam.Schema{
+		TypeName: "aws_lambda_permission",
+		Ops: map[string][]iam.Requirement{
+			"create": iam.Unconditional("lambda:AddPermission", "lambda:GetPolicy"),
+			"read":   iam.Unconditional("lambda:GetPolicy"),
+			"import": iam.Unconditional("lambda:GetFunction"),
+			"update": iam.Unconditional("lambda:GetPolicy"),
+		},
+	}
+	in := FromPlan([]*plan.ResourceChange{
+		{Address: "aws_lambda_permission.invoke", Type: "aws_lambda_permission", Name: "invoke", Change: "import"},
+	})
+	res, err := Run(in, allowing("lambda:AddPermission"), Options{Resolver: fakeResolver{"aws_lambda_permission": schema}})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []string{
+		"aws_lambda_permission.import:lambda:GetPolicy",
+		"aws_lambda_permission.import:lambda:GetFunction",
+	}
+	if got := actions(res.Missing); !reflect.DeepEqual(got, want) {
+		t.Fatalf("missing = %v, want %v", got, want)
+	}
+	if res.Checked != 1 {
+		t.Errorf("Checked = %d, want 1", res.Checked)
+	}
+}
+
+// TestRun_ImportNeedsReadNotCreate verifies that an import does not fall back
+// to the create requirements when the schema has no import operation, and
+// needs nothing create does not when the policy grants the read actions.
+func TestRun_ImportNeedsReadNotCreate(t *testing.T) {
+	schema := &iam.Schema{
+		TypeName: "aws_example_thing",
+		Ops: map[string][]iam.Requirement{
+			"create": iam.Unconditional("example:CreateThing"),
+			"read":   iam.Unconditional("example:DescribeThing"),
+		},
+	}
+	in := FromPlan([]*plan.ResourceChange{
+		{Address: "aws_example_thing.a", Type: "aws_example_thing", Name: "a", Change: "import"},
+	})
+	res, err := Run(in, allowing("example:CreateThing"), Options{Resolver: fakeResolver{"aws_example_thing": schema}})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []string{"aws_example_thing.import:example:DescribeThing"}
+	if got := actions(res.Missing); !reflect.DeepEqual(got, want) {
+		t.Fatalf("missing = %v, want %v", got, want)
+	}
+	res, err = Run(in, allowing("example:CreateThing", "example:DescribeThing"), Options{Resolver: fakeResolver{"aws_example_thing": schema}})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(res.Missing) != 0 {
+		t.Errorf("missing = %v, want none when the read action is granted", actions(res.Missing))
+	}
+}

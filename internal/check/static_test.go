@@ -280,3 +280,35 @@ func TestStaticChanges_ChecksAnOperationCreateReachesOnlyOnAnotherPath(t *testin
 		})
 	}
 }
+
+// TestStaticChanges_ImportBlock verifies that an import block produces one
+// import change for its type, alongside the resource block it targets, and
+// that an import of a type with no read or import requirements produces none.
+func TestStaticChanges_ImportBlock(t *testing.T) {
+	blocks := []hcl.ResourceBlock{
+		{Type: "aws_kms_key", Name: "a", Mode: "resource"},
+		{Type: "aws_kms_key", Name: "a", Mode: "import"},
+		{Type: "aws_s3_bucket", Name: "logs", Mode: "import"},
+	}
+	resolver := fakePermResolver{
+		"aws_kms_key": {
+			"create": {"kms:CreateKey"},
+			"read":   {"kms:DescribeKey"},
+		},
+		"aws_s3_bucket": {
+			"create": {"s3:CreateBucket"},
+		},
+	}
+
+	changes, checked, _, err := staticChanges(blocks, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "aws_kms_key.create,aws_kms_key.import"
+	if got := staticOpChanges(changes); strings.Join(got, ",") != want {
+		t.Errorf("changes = %v, want [%s]", got, want)
+	}
+	if checked != 1 {
+		t.Errorf("checked = %d, want 1 (one resource type)", checked)
+	}
+}

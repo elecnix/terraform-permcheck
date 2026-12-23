@@ -1548,3 +1548,63 @@ func TestValidate_IAMRoleTagsNeedOnlyRoleTagActions(t *testing.T) {
 		t.Errorf("expected all-clear, got %s", out)
 	}
 }
+
+// TestValidate_ImportBlockNeedsReadAndImportActions runs a hand-built plan
+// whose only change is an import block target: actions ["no-op"] with
+// change.importing set. The policy grants only iam:CreateAccessKey, so the
+// read action iam:ListAccessKeys and the importer's iam:GetAccessKeyLastUsed
+// are both missing, reported as an import in the text and json reports.
+func TestValidate_ImportBlockNeedsReadAndImportActions(t *testing.T) {
+	textErr := captureStderr(t, func() {
+		err := run([]string{"validate",
+			"--plan-file", "testdata/import_plan.json",
+			"--policy-file", "testdata/import_policy.json",
+			"--cloud", "aws",
+			"--format", "text",
+		})
+		if !errors.Is(err, errGapsFound) {
+			t.Errorf("expected gaps, got %v", err)
+		}
+	})
+	if !strings.Contains(textErr, "iam:ListAccessKeys") || !strings.Contains(textErr, "iam:GetAccessKeyLastUsed") {
+		t.Errorf("text report misses the read or import action:\n%s", textErr)
+	}
+	if strings.Count(textErr, "(import)") != 2 {
+		t.Errorf("text report should name both findings (import):\n%s", textErr)
+	}
+	if !strings.Contains(textErr, "1 resource change checked") {
+		t.Errorf("text summary should count the imported resource once:\n%s", textErr)
+	}
+
+	out := captureStdout(t, func() {
+		err := run([]string{"validate",
+			"--plan-file", "testdata/import_plan.json",
+			"--policy-file", "testdata/import_policy.json",
+			"--cloud", "aws",
+			"--format", "json",
+		})
+		if !errors.Is(err, errGapsFound) {
+			t.Errorf("expected gaps, got %v", err)
+		}
+	})
+	var doc struct {
+		Checked int `json:"checked"`
+		Missing []struct {
+			Action string `json:"missing_action"`
+			Change string `json:"change"`
+		} `json:"missing"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("decode json report: %v\n%s", err, out)
+	}
+	if doc.Checked != 1 {
+		t.Errorf("json checked = %d, want 1", doc.Checked)
+	}
+	got := map[string]string{}
+	for _, m := range doc.Missing {
+		got[m.Action] = m.Change
+	}
+	if len(doc.Missing) != 2 || got["iam:ListAccessKeys"] != "import" || got["iam:GetAccessKeyLastUsed"] != "import" {
+		t.Errorf("json missing = %+v, want iam:ListAccessKeys and iam:GetAccessKeyLastUsed with change import", doc.Missing)
+	}
+}

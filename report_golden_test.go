@@ -251,6 +251,18 @@ func goldenCases() []goldenCase {
 			showExcluded: true,
 		},
 		{
+			// An import is checked as its own change, ahead of the update
+			// of the same resource.
+			name: "import",
+			res: check.Result{
+				Missing: []iam.MissingAction{
+					{ResourceType: "aws_lambda_permission", ResourceName: "invoke", Change: "import", Action: "lambda:GetFunction", Class: iam.ClassManagement},
+					{ResourceType: "aws_lambda_permission", ResourceName: "invoke", Change: "update", Action: "lambda:RemovePermission", Class: iam.ClassManagement},
+				},
+				Checked: 1, Label: planLabel,
+			},
+		},
+		{
 			name: "excluded_shown_all_clear",
 			res: check.Result{
 				Excluded: excluded,

@@ -71,7 +71,7 @@ type MissingAction struct {
 	ModuleAddress string
 	ResourceType  string // terraform resource type, e.g. "aws_backup_vault"
 	ResourceName  string // terraform resource name with any index, e.g. "this[0]"
-	Change        string // "create", "update", or "delete"
+	Change        string // "create", "update", "delete", or "import"
 	Action        string // required IAM action, e.g. "kms:CreateGrant"
 	Service       string // extracted service prefix, e.g. "kms"
 	Class         Class  // permission class of Action
@@ -214,7 +214,22 @@ func Validate(changes []*plan.ResourceChange, doc *policy.Document, resolver Res
 
 // operationRequirements returns the schema's requirements for op, or for
 // create when the schema does not know op.
+//
+// An import change needs the read requirements, since the provider refreshes
+// the imported object with its read function, plus the import requirements
+// where the schema records what the import function itself calls. A schema
+// that describes neither needs none: an import never runs the create calls,
+// so create is not a fallback for it.
 func operationRequirements(schema *Schema, op string) []Requirement {
+	if op == plan.Import {
+		read, hasRead := schema.Requirements("read")
+		imp, hasImport := schema.Requirements("import")
+		if hasRead || hasImport {
+			reqs := make([]Requirement, 0, len(read)+len(imp))
+			return append(append(reqs, read...), imp...)
+		}
+		return nil
+	}
 	if reqs, ok := schema.Requirements(op); ok {
 		return reqs
 	}

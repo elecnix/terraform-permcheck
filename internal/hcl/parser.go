@@ -24,11 +24,16 @@ import (
 	"sync"
 )
 
-// ResourceBlock is a single resource or data block extracted from a .tf file.
+// ResourceBlock is a single resource, data or import block extracted from a
+// .tf file.
 type ResourceBlock struct {
-	Type       string   // terraform resource type, e.g. "aws_backup_vault"
-	Name       string   // terraform resource name, e.g. "this"
-	Mode       string   // "resource" or "data"
+	Type string // terraform resource type, e.g. "aws_backup_vault"
+	// Name is the terraform resource name, e.g. "this". An import block has no
+	// label of its own, so its name comes from the address in its to
+	// attribute, with any count or for_each index kept as terraform writes it
+	// (this[0], this["k"]).
+	Name       string
+	Mode       string   // "resource", "data" or "import"
 	Filename   string   // path to the .tf file (populated by ParseDir)
 	Line       int      // 1-based line number of the resource declaration
 	Attributes []string // top-level attribute names set in the resource body
@@ -113,6 +118,10 @@ func readFileAt(path string) ([]byte, error) {
 // reaches its module cannot create an instance, and ParseDir marks it absent
 // with the reason, so a check can skip it and say why.
 //
+// An import block is reported with Mode "import", its type and name taken
+// from the traversal in its to attribute; an import block whose to names no
+// resource type is not reported.
+//
 // A local module source that does not exist is not followed, rather than
 // failing the parse: a static check may run on a partial tree.
 func ParseDir(dir string) ([]ResourceBlock, error) {
@@ -189,10 +198,26 @@ func configAt(configs map[string]*dirConfig, dir string) *dirConfig {
 }
 
 // resourcesOf projects the blocks of a file to the view a check reads,
-// keeping the aws_ types in the order they appear.
+// keeping the aws_ types in the order they appear. An import block is
+// projected to the resource its to attribute names, and is dropped when the
+// expression names no resource type.
 func resourcesOf(blocks []*bodyBlock) []ResourceBlock {
 	var out []ResourceBlock
 	for _, b := range blocks {
+		if b.kind == "import" {
+			typ, name, ok := importTarget(b)
+			if !ok || !strings.HasPrefix(typ, "aws_") {
+				continue
+			}
+			out = append(out, ResourceBlock{
+				Mode:     "import",
+				Type:     typ,
+				Name:     name,
+				Filename: b.file,
+				Line:     b.line,
+			})
+			continue
+		}
 		if b.kind != "resource" && b.kind != "data" {
 			continue
 		}
