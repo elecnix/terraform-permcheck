@@ -26,8 +26,8 @@ type Location struct {
 // declaration, keyed by its type and name (e.g. "aws_s3_bucket.cloudtrail"),
 // with data sources keyed as "data.<type>.<name>", ephemeral resources as
 // "ephemeral.<type>.<name>" and actions as "action.<type>.<name>". A list block
-// is keyed as "list.<label>", its terraform address, which keeps it apart from
-// a resource of the same type and label. Only
+// is keyed as "list.<type>.<label>", which keeps it apart from a resource of
+// the same type and label. Only
 // "resource", "data", "ephemeral", "action" and "list" blocks are included,
 // besides the import blocks that name a resource. Files inside hidden
 // directories (including .terraform) are skipped. When multiple resources
@@ -91,10 +91,12 @@ func resourceLocations(absDir, anchor string, blocks []ResourceBlock) map[string
 			case "data", "ephemeral", "action":
 				typ = b.Mode + "." + b.Type
 			case "list":
-				// Terraform addresses a list block as list.<label>, and its
-				// label is unique in the directory, so no resource of the same
-				// type and name can share the key.
-				key := "list." + name
+				// A list block is keyed under "list." so it never shares a key
+				// with a resource of the same type and name; its type is kept
+				// so two types with a label of the same name keep their own
+				// entries.
+				typ = "list." + b.Type
+				key := typ + "." + name
 				if _, exists := locations[key]; !exists {
 					locations[key] = Location{Path: anchoredPath(anchor, absDir, b.Filename), Line: b.Line}
 				}

@@ -66,7 +66,7 @@ func ValidateExclusions(exclusions []Exclusion) error {
 		for j, raw := range e.Operations {
 			op := strings.ToLower(strings.TrimSpace(raw))
 			if !knownOperations[op] {
-				return fmt.Errorf("exclude[%d]: unknown operation %q in operations (want create, update, delete, read, import, open, or invoke)", i, raw)
+				return fmt.Errorf("exclude[%d]: unknown operation %q in operations (want create, update, delete, read, import, open, invoke, or list)", i, raw)
 			}
 			e.Operations[j] = op
 		}

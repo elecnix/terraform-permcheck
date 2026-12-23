@@ -31,14 +31,18 @@ func TestLocations_Of(t *testing.T) {
 	if _, ok := Locations(nil).Of(iam.MissingAction{ResourceType: "aws_s3_bucket", ResourceName: "a"}); ok {
 		t.Error("a nil map must find nothing")
 	}
-	// A list block is addressed list.<label>, apart from a resource of the same
-	// type and name.
+	// A list block keeps its own entry, apart from a resource of the same type
+	// and name and from a list block of another type with the same label.
 	query := Locations{
-		"aws_flow_log.logs": {Path: "main.tf", Line: 3},
-		"list.logs":         {Path: "queries.tfquery.hcl", Line: 2},
+		"aws_flow_log.logs":       {Path: "main.tf", Line: 3},
+		"list.aws_flow_log.logs":  {Path: "queries.tfquery.hcl", Line: 2},
+		"list.aws_s3_bucket.logs": {Path: "other.tfquery.hcl", Line: 7},
 	}
 	if loc, ok := query.Of(iam.MissingAction{ResourceType: "aws_flow_log", ResourceName: "logs", Change: "list"}); !ok || loc.Path != "queries.tfquery.hcl" || loc.Line != 2 {
 		t.Errorf("list block: got %+v, %v; want queries.tfquery.hcl:2", loc, ok)
+	}
+	if loc, ok := query.Of(iam.MissingAction{ResourceType: "aws_s3_bucket", ResourceName: "logs", Change: "list"}); !ok || loc.Path != "other.tfquery.hcl" || loc.Line != 7 {
+		t.Errorf("second list block: got %+v, %v; want other.tfquery.hcl:7", loc, ok)
 	}
 	if loc, ok := query.Of(iam.MissingAction{ResourceType: "aws_flow_log", ResourceName: "logs", Change: "create"}); !ok || loc.Path != "main.tf" {
 		t.Errorf("resource: got %+v, %v; want main.tf", loc, ok)
