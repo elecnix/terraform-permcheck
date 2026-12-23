@@ -218,6 +218,34 @@ func TestReport_JSONNotEvaluated(t *testing.T) {
 			t.Errorf("not_evaluated = %v, want %v", got, want)
 		}
 	})
+	t.Run("partly supplied", func(t *testing.T) {
+		res := check.Result{Needs: 1, Principals: []check.PrincipalSources{
+			{Label: "a", Address: "aws_iam_role.a", LimitKinds: []string{"scp", "session_policy"}},
+			{Label: "b", Address: "aws_iam_role.b", LimitKinds: []string{"scp", "rcp", "session_policy", "vpc_endpoint_policy"}},
+		}}
+		raw, ok := keys(t, res)["not_evaluated"]
+		if !ok {
+			t.Fatal("json report of a mapped run has no not_evaluated key")
+		}
+		var got []string
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatal(err)
+		}
+		// Every mapped principal has an SCP and a session policy; b also has
+		// a resource control policy and an endpoint policy, and a doesn't.
+		want := []string{"rcp", "vpc_endpoint_policy"}
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("not_evaluated = %v, want %v", got, want)
+		}
+	})
+	t.Run("all supplied", func(t *testing.T) {
+		res := check.Result{Needs: 1, Principals: []check.PrincipalSources{
+			{Label: "a", Address: "aws_iam_role.a", LimitKinds: []string{"scp", "rcp", "session_policy", "vpc_endpoint_policy"}},
+		}}
+		if raw, ok := keys(t, res)["not_evaluated"]; ok {
+			t.Errorf("not_evaluated is present when the config supplies every kind: %s", raw)
+		}
+	})
 	t.Run("no mapped principal", func(t *testing.T) {
 		res := check.Result{Needs: 1, Checked: 2, Label: "resource changes"}
 		if raw, ok := keys(t, res)["not_evaluated"]; ok {

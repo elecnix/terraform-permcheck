@@ -80,7 +80,7 @@ func sourceNotice(p check.PrincipalSources, s principal.Applied) string {
 		}
 	}
 	effect := "granted"
-	if s.Kind == plan.KindBoundary {
+	if s.Kind == plan.KindBoundary || s.Limit != "" {
 		effect = "limited"
 	}
 	return fmt.Sprintf("notice: %s: %s; needs of %q may be %s by it%s", s.Address, why, label, effect, fix)

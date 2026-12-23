@@ -215,3 +215,54 @@ func TestParse_Principals(t *testing.T) {
 		}
 	}
 }
+
+// TestParse_LimitPolicies reads the limit policy keys of the config: the
+// files and ARNs of a principals entry, and the resource control policies
+// keyed by account or ARN pattern.
+func TestParse_LimitPolicies(t *testing.T) {
+	c, err := parse([]byte(`{
+		"principals": {"ci": {
+			"address": "aws_iam_role.ci",
+			"scp_files": ["org/baseline.json"],
+			"session_policy_files": ["ci-session.json"],
+			"session_policy_arns": ["arn:aws:iam::123456789012:policy/ci-scope"],
+			"vpc_endpoints": ["aws_vpc_endpoint.sqs"]
+		}},
+		"needs": [{"sid": "S", "principal": "ci", "actions": ["sqs:SendMessage"]}],
+		"resource_control_policies": {
+			"123456789012": ["rcp-account.json"],
+			"arn:aws:sqs:us-east-1:123456789012:*": ["rcp-sqs.json"]
+		}
+	}`))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	e := c.Principals["ci"]
+	if !slices.Equal(e.SCPFiles, []string{"org/baseline.json"}) ||
+		!slices.Equal(e.SessionPolicyFiles, []string{"ci-session.json"}) ||
+		!slices.Equal(e.SessionPolicyARNs, []string{"arn:aws:iam::123456789012:policy/ci-scope"}) ||
+		!slices.Equal(e.VPCEndpoints, []string{"aws_vpc_endpoint.sqs"}) {
+		t.Errorf("entry = %+v", e)
+	}
+	if len(c.ResourceControlPolicies) != 2 || len(c.ResourceControlPolicies["123456789012"]) != 1 {
+		t.Errorf("resource_control_policies = %+v", c.ResourceControlPolicies)
+	}
+
+	for body, want := range map[string]string{
+		`{"principals": {"ci": {"address": "aws_iam_role.ci", "scp_files": [""]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`:                                            "scp_files[0]: path is required",
+		`{"principals": {"ci": {"address": "aws_iam_role.ci", "session_policy_files": [" "]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`:                                "session_policy_files[0]: path is required",
+		`{"principals": {"ci": {"address": "aws_iam_role.ci", "session_policy_arns": ["not-an-arn"]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`:                        "is not the ARN of an IAM managed policy",
+		`{"principals": {"ci": {"address": "aws_iam_role.ci", "session_policy_arns": ["arn:aws:iam::123456789012:role/ci"]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`: "is not the ARN of an IAM managed policy",
+		// An IAM ARN has no region and needs an account field.
+		`{"principals": {"ci": {"address": "aws_iam_role.ci", "session_policy_arns": ["arn:aws:iam:eu-west-1::policy/x"]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`: "is not the ARN of an IAM managed policy",
+		`{"principals": {"ci": {"address": "aws_iam_role.ci", "session_policy_arns": ["arn:aws:iam:::policy/x"]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`:          "is not the ARN of an IAM managed policy",
+		`{"principals": {"ci": {"address": "aws_iam_role.ci", "vpc_endpoints": ["aws_iam_role.ci"]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`:                       "is not the terraform address of an aws_vpc_endpoint",
+		`{"resource_control_policies": {"app": ["rcp.json"]}}`:  "a key must be a 12-digit account id or an ARN pattern",
+		`{"resource_control_policies": {"123456789012": []}}`:   "at least one policy file is required",
+		`{"resource_control_policies": {"123456789012": [""]}}`: "path is required",
+	} {
+		if _, err := parse([]byte(body)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("parse(%s) error = %v, want one containing %q", body, err, want)
+		}
+	}
+}

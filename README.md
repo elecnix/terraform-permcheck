@@ -565,12 +565,11 @@ outside its list, and doesn't cover a target that a listed pattern contains.
 The check of the plan's resources against the `--policy-*` document applies
 the permissions boundary that `--boundary-file` names, when there is one, and
 leaves out resource-based policies, service control policies, resource
-control policies and session policies. The needs of a mapped role or user
-read the permissions boundary and the resource policies that the plan
-attaches to its role instead of the `--boundary-file`, and they still count
-service control policies, resource control policies and session policies as
-allowing (see
-[Needs of a role or user in the plan](#needs-of-a-role-or-user-in-the-plan)).
+control policies, session policies and VPC endpoint policies. The needs of a
+mapped role or user read the permissions boundary and the resource policies
+that the plan attaches to its role instead of the `--boundary-file`, and
+they count each limit kind as allowing unless the config supplies it (see
+[Limit policies from the config](#limit-policies-from-the-config)).
 
 ### Excluding known false positives
 
@@ -835,9 +834,10 @@ flowchart LR
 
 The diagram leaves out two rules. A need on a KMS key or on a resource in
 another account needs an `Allow` on both sides. Service control policies,
-resource control policies and session policies count as allowing, since
-PermCheck doesn't evaluate them (see
-[Assumptions and limits](#assumptions-and-limits)).
+resource control policies, session policies and VPC endpoint policies can
+only remove permissions, so PermCheck counts each as allowing unless the
+config supplies the document (see
+[Limit policies from the config](#limit-policies-from-the-config)).
 
 ##### The `principals` map
 
@@ -893,9 +893,146 @@ A run fails with exit code 2 in these cases:
   The error gives its address to use instead, so each role or user in the plan
   has one entry form.
 - The run is in static HCL mode, which has no plan, and selects a mapped need.
+- A limit policy file can't be read or doesn't parse, or a
+  `session_policy_arns` entry isn't the ARN of an IAM managed policy.
+- A `vpc_endpoints` address matches no resource change in the plan, isn't an
+  `aws_vpc_endpoint`, or is an endpoint whose `service_name` the plan doesn't
+  know.
 
 Releases from v0.11.0 on read `principals`. An older release ignores the key and
 checks every need against the `--policy-*` document.
+
+##### Limit policies from the config
+
+A policy that can only remove permissions can deny a need that the identity
+policies, the permissions boundary and a resource policy would grant. The
+plan doesn't show these policies, so PermCheck counts them as allowing
+unless the config supplies them. The config supplies them in three places:
+files or managed policy ARNs on a `principals` entry, the `vpc_endpoints` of
+an entry, and the top-level `resource_control_policies` map:
+
+```json
+{
+  "principals": {
+    "task": {
+      "address": "aws_iam_role.task",
+      "scp_files": ["org/baseline.json", "org/no-s3-writes.json"],
+      "session_policy_files": ["session-scope.json"],
+      "session_policy_arns": ["arn:aws:iam::123456789012:policy/session-scope"],
+      "vpc_endpoints": ["aws_vpc_endpoint.sqs"]
+    }
+  },
+  "resource_control_policies": {
+    "123456789012": ["org/rcp.json"],
+    "arn:aws:sqs:us-east-1:123456789012:*": ["org/rcp-sqs.json"]
+  }
+}
+```
+
+Paths resolve from the working directory, as `policy_files` does. Every
+mapped need must also pass each document that applies to it, as it must pass
+a permissions boundary. A limit that can't be read or doesn't parse is an
+error, since it would otherwise pass as allowing. A limit that can only
+remove permissions never turns a Missing verdict into a covered one, so a
+Missing verdict stays provable.
+
+**Service control policies (`scp_files`).** A service control policy applies
+to the IAM users and roles of the accounts it is attached to, and a request
+is denied when the applicable SCPs hold no `Allow` for it
+([SCPs](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html)).
+The enforcement code evaluates SCPs before resource-based policies
+([enforcement code logic](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html)),
+so an SCP limits every grant, including a resource policy grant to a session
+of the role. Each need must pass each named document: the document must
+allow the action on the need's resource, and a need on `*` needs an `Allow`
+on every resource. A document the plan doesn't show as applying is taken to
+apply because the config names it for the principal. PermCheck assumes the
+principal isn't a service-linked role, which no SCP restricts, and doesn't
+know whether it runs in the management account, which SCPs don't affect.
+
+**Resource control policies (`resource_control_policies`).** An RCP applies
+to the resources of the accounts it is attached to, and a request on them is
+denied when the applicable RCPs hold no `Allow` for it. It limits every
+grant, including one to a principal from another account
+([RCPs](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html)).
+Each key of the map is a 12-digit account id or an ARN pattern of the
+resources the documents cover. A need on a resource the key doesn't cover
+isn't checked against them. An ARN pattern the plan can't decide covers the
+need, such as one with a cross-segment wildcard, makes the need unverified
+with the reason `resource_scope` under `--strict-resources`, and so does an
+account key when the need's resource ARN has no account field, such as an S3
+bucket ARN, since the plan doesn't say which account holds that resource.
+Both keep a Missing verdict provable. The RCP list names the services that
+support RCPs; a need of any other service isn't checked against them, and
+neither is `kms:RetireGrant`. A need on `*` or without resources acts on no
+particular resource of the account, so no RCP applies to it. PermCheck
+assumes the principal isn't a service-linked role, and doesn't know whether
+the resource is in the management account or is an AWS managed KMS key.
+RCPs apply to mapped needs only, not to the plan's resources or to unmapped
+needs.
+
+**Session policies (`session_policy_files`, `session_policy_arns`).** A
+session policy is passed in the call that creates a session. The session's
+permissions are the intersection of the session policy with the identity
+policies and with a resource policy grant to the role or user ARN, and a
+resource policy grant to the session ARN isn't limited by it
+([session policies](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html#policies_session)).
+A session policy file or managed policy ARN is therefore checked as a
+permissions boundary is, with the same exception for a resource policy
+grant to a session of the role. The text of a managed policy ARN comes from
+the plan: an `aws_iam_policy` whose known ARN is the ARN, or a
+`data "aws_iam_policy"` block whose read gives it.
+
+**VPC endpoint policies (`vpc_endpoints`).** An endpoint policy is a
+resource-based policy of a VPC endpoint, and a request that goes through the
+endpoint must also pass it
+([endpoint policies](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html)).
+Each entry is the terraform address of an `aws_vpc_endpoint` of the plan.
+Its `policy` is the document, and its `service_name` gives the service whose
+needs go through the endpoint: `com.amazonaws.us-east-1.sqs` covers the `sqs`
+actions, `com.amazonaws.us-east-1.ecr.dkr` covers the `ecr` actions, and
+`com.amazonaws.us-east-1.monitoring` covers the `cloudwatch` actions. The
+service part is the action service prefix, apart from the endpoint names
+whose prefix differs from it: `monitoring` is `cloudwatch`, `kinesis-streams`
+is `kinesis`, `kinesis-firehose` is `firehose`, `git-codecommit` is
+`codecommit`, `api.pricing` is `pricing` and `email-smtp` is `ses`. An
+endpoint for an endpoint service of another provider,
+`com.amazonaws.vpce.<region>.<id>`, has no endpoint policy effect, so it
+limits nothing. An AWS endpoint name whose prefix differs and isn't listed
+limits nothing either, which never turns a covered need into a missing one. Each need of that service must pass the policy, read with its
+`Principal` and `NotPrincipal` elements as a resource policy is. An endpoint
+whose configuration sets no policy has the default policy, which allows
+full access, so it limits nothing. An endpoint whose policy terraform
+computes at apply time may allow any action: the need is covered by default,
+and unverified with the reason `policy_unknown` under `--strict-resources`.
+The check takes the config at its word that the principal's requests take
+that path.
+
+A finding names the document that caused it, in each format:
+
+```
+  s3:GetObject [required]
+    → needs "ReadData" of task on arn:aws:s3:::app-data/report.csv
+      not allowed by the service control policy org/no-s3-writes.json
+```
+
+The kinds and their wording are `service control policy` for `scp`,
+`resource control policy` for `rcp`, `session policy` for `session_policy`,
+and `policy of VPC endpoint <address>` for `vpc_endpoint_policy`. The
+`github-annotations` format appends `; not allowed by ...` to the need, and
+the `json` entry adds `limit_kind` and `limit_name`. A limit document whose
+text the plan doesn't hold, such as an endpoint policy terraform computes or
+a session policy ARN outside the plan, gets a notice that says the needs may
+be limited by it; a limit that changes no verdict prints no notice.
+
+Each limit is listed in the `policy_sources` of its principal, after the
+sources of the plan and before the implicit sources: `scp_files`,
+`session_policy_files` and `session_policy_arns` in the order given, then
+`vpc_endpoints`, then `resource_control_policies` in key order. Its `kind` is
+`scp`, `rcp`, `session_policy` or `vpc_endpoint_policy`, its `address` is the
+file path, the policy resource or ARN, or the endpoint address. A kind that
+every mapped principal of the run supplies leaves `not_evaluated`; a kind
+that any of them lacks stays in the list.
 
 ##### Policies PermCheck reads
 
@@ -1295,22 +1432,40 @@ reports as missing, or deny a need that it reports as covered. KMS grants that
 AWS services or other stacks create aren't in the plan either, so PermCheck
 may report a need as missing when such a grant allows it.
 
-Some kinds of policy can only remove permissions, and PermCheck doesn't read
-them. It counts each as allowing, so a missing verdict is still provable:
+Some kinds of policy can only remove permissions, and PermCheck reads the
+ones the config supplies (see
+[Limit policies from the config](#limit-policies-from-the-config)): service
+control policies from the `scp_files` of a `principals` entry, resource
+control policies from `resource_control_policies`, session policies from
+`session_policy_files` and `session_policy_arns`, and VPC endpoint policies
+from the `vpc_endpoints` of an entry. It counts each kind it doesn't supply
+as allowing, so a missing verdict is still provable:
 
-- Service control policies apply to the principal's account and resource
-  control policies to the resource's account, and both must allow the request
+- Without `scp_files`, service control policies apply to the principal's
+  account and must allow the request, and may be denied by the account's
+  other policies
   ([evaluating identity-based policies with SCPs or RCPs](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html#policy-eval-basics-id-scp)).
-  The plan may contain an `aws_organizations_policy`, but it doesn't show
-  which account the principal runs in.
-- A session policy comes from the call that created the session, and the plan
-  never shows it.
-- A VPC endpoint policy limits the requests that go through the endpoint
-  ([endpoint policies](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html)).
-  The plan doesn't show which path a request takes.
+  The plan doesn't show which account the principal runs in, nor its
+  organizational unit or its service-linked roles.
+- Without `resource_control_policies`, resource control policies apply to the
+  resource's account and must allow the request. The plan doesn't show
+  which account holds a resource, or which RCPs that account inherits.
+- Without `session_policy_files` or `session_policy_arns`, a session policy
+  passed in the call that created the session may limit the need. The plan
+  never shows that call.
+- Without `vpc_endpoints`, an endpoint policy limits the requests that go
+  through the endpoint, and the plan doesn't show which path a request takes.
+  Even with `vpc_endpoints`, the check takes the config's word for that path.
 
-The `json` report of a run that checks a mapped need lists these kinds in
-`not_evaluated`.
+A limit policy the config supplies is still unchecked where AWS conditions
+depend on the request: a statement condition the tool can't evaluate counts
+as allowing, an SCP or RCP of a service-linked role doesn't apply and
+PermCheck assumes the principal isn't one, and the management account is not
+restricted by SCPs or RCPs, which the plan doesn't show either.
+
+The `json` report of a run that checks a mapped need lists the kinds in
+`not_evaluated` that the config doesn't supply for every mapped principal it
+checked.
 
 ##### Unknown sources and the report
 
@@ -1377,8 +1532,10 @@ A finding of a mapped need shows the label, as in
 `needs "FetchSecrets" of task`. A finding that the permissions boundary makes
 missing carries `boundary`: the address of the `aws_iam_policy` or
 `data "aws_iam_policy"` that holds the boundary of a mapped principal, or the
-`--boundary-file` path of a plan check. The `json` report adds these keys only
-when a run checks a mapped need:
+`--boundary-file` path of a plan check. A finding that a limit policy makes
+missing carries `limit_kind` and `limit_name` (see
+[Limit policies from the config](#limit-policies-from-the-config)). The `json`
+report adds these keys only when a run checks a mapped need:
 
 - `principal` on each finding of a mapped need: the need's label.
 - `policy_sources`: one entry per mapped principal, in label order, with its
@@ -1388,8 +1545,9 @@ when a run checks a mapped need:
   `false` for a user outside the plan.
 - `plan_resources_skipped`: `true` when the run had no `--policy-*` source.
 - `not_evaluated`: the kinds of policy that PermCheck counts as allowing
-  without reading them, `scp`, `rcp`, `session_policy` and
-  `vpc_endpoint_policy`.
+  without reading them: `scp`, `rcp`, `session_policy` and
+  `vpc_endpoint_policy`. A kind leaves the list when the config supplies it
+  for every mapped principal the run checked.
 
 Each entry of `sources` has these fields:
 
@@ -1397,7 +1555,7 @@ Each entry of `sources` has these fields:
 |-------|-------|
 | `address` | the terraform address of the resource that sets the policy. The implicit source of a principal outside the plan has none |
 | `path` | the attribute path of the policy in that resource, such as `policy` or `inline_policy.0.policy` |
-| `kind` | `identity`, `boundary` or `resource` |
+| `kind` | `identity`, `boundary` or `resource`, or the kind of a limit policy from the config: `scp`, `rcp`, `session_policy` or `vpc_endpoint_policy` |
 | `text` | `known`, or `unknown` for an unknown source |
 | `unknown_reason` | for an unknown source: `computed`, `unread`, `outside_plan` for a managed policy, an inline policy that an exclusive resource lists, a group outside the plan, or the key policy of a KMS key outside the plan, `attached_outside_plan` for the implicit source of a principal outside the plan, or `cross_account` |
 | `link` | `yes`, or `maybe` when PermCheck can't decide it from the plan. A resource policy is `yes` when its resource is the resource of a checked need, and `maybe` when it may be |

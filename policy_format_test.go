@@ -263,6 +263,32 @@ func TestPolicyFormat_PolicySourceIsUsageError(t *testing.T) {
 	}
 }
 
+// TestPolicyFormat_IgnoresLimitPolicyFiles: the policy format reads no
+// policy, so it reads none of the limit policy files of the config either. A
+// config whose scp_files, session_policy_files and resource_control_policies
+// name files that don't exist still prints the document, because the run
+// leaves the needs of mapped principals out and with them every limit.
+func TestPolicyFormat_IgnoresLimitPolicyFiles(t *testing.T) {
+	config := writeConfig(t, t.TempDir(), `{
+		"principals": {"task": {
+			"address": "aws_iam_role.task",
+			"scp_files": ["no-such-scp.json"],
+			"session_policy_files": ["no-such-session.json"],
+			"session_policy_arns": ["arn:aws:iam::123456789012:policy/no-such-policy"],
+			"vpc_endpoints": ["aws_vpc_endpoint.no_such_endpoint"]
+		}},
+		"needs": [{"sid": "Fetch", "principal": "task", "actions": ["s3:GetObject"]}],
+		"resource_control_policies": {"123456789012": ["no-such-rcp.json"]}
+	}`)
+	doc, stderr, err := runPolicyFormat(t, "--plan-file", "testdata/plan.json", "--config", config)
+	if err != nil {
+		t.Fatalf("policy format with limit policy files: %v\nstderr:\n%s", err, stderr)
+	}
+	if len(doc.Statement) == 0 {
+		t.Errorf("policy format printed no statement:\n%+v", doc)
+	}
+}
+
 // TestPolicyFormat_UnresolvedFailsWithDocument: a run with an unresolved
 // resource type still prints the document, fails with exit code 1, and names
 // the type on stderr.

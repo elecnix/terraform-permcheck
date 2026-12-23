@@ -279,6 +279,8 @@ func validateCmd(args []string) error {
 		Principal:  *principal,
 		Principals: cfg.Principals,
 
+		ResourceControlPolicies: cfg.ResourceControlPolicies,
+
 		AllowUnresolvedTypes: allowUnresolvedTypes,
 		RequirementsOnly:     policyFormat,
 	}

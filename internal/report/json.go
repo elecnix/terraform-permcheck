@@ -2,6 +2,7 @@ package report
 
 import (
 	"encoding/json"
+	"slices"
 
 	"github.com/elecnix/terraform-permcheck/internal/iam"
 	"github.com/elecnix/terraform-permcheck/internal/principal"
@@ -39,7 +40,9 @@ type JSONResult struct {
 	PlanResourcesSkipped bool `json:"plan_resources_skipped,omitempty"`
 	// NotEvaluated lists the kinds of policy that the check of a mapped
 	// principal's needs counts as allowing without reading them (see
-	// notEvaluated). It is absent when the run checked no mapped need.
+	// notEvaluated). A kind the config supplies for every mapped principal
+	// the run checked leaves the list. It is absent when the run checked no
+	// mapped need, or when the list is empty.
 	NotEvaluated []string `json:"not_evaluated,omitempty"`
 }
 
@@ -57,29 +60,59 @@ type JSONSkipped struct {
 	Reason string `json:"reason"`
 }
 
-// notEvaluated lists the kinds of policy that the check of a mapped
-// principal's needs never reads, in the order the json report gives them.
-// Each can only remove permissions that the other policies grant, so the
-// check counts each as allowing: a covered verdict means covered by the
-// policies the plan shows, and a missing verdict stays provable.
+// notEvaluated lists the kinds of limit policy of a mapped principal's
+// needs, in the order the json report gives them. Each can only remove
+// permissions that the other policies grant, so the check counts each as
+// allowing when the config doesn't supply it: a covered verdict means covered
+// by the policies the plan shows, and a missing verdict stays provable. The
+// config's principals entries supply service control policies, session
+// policies and VPC endpoint policies, and its resource_control_policies key
+// supplies resource control policies; a kind the config supplies leaves the
+// list (see Report.notEvaluatedFor).
 //
-//   - "scp" and "rcp": service control policies apply to the principal's
-//     account and resource control policies to the resource's account, and
-//     both must allow the request
-//     (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html#policy-eval-basics-id-scp).
+//   - "scp": service control policies apply to the principal's account and
+//     must allow the request
+//     (https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html).
 //     The plan doesn't show which account a principal runs in.
+//   - "rcp": resource control policies apply to the resource's account and
+//     must allow the request
+//     (https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html).
+//     The plan doesn't show which account holds a resource, or which RCPs
+//     that account inherits.
 //   - "session_policy": the call that creates a session passes it, and the
 //     plan never shows it
 //     (https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html#policies_session).
 //   - "vpc_endpoint_policy": an endpoint policy limits the requests that go
 //     through the endpoint
 //     (https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html).
-//     The plan doesn't show which path a request takes, and the check
-//     doesn't read the policy of aws_vpc_endpoint.
+//     The plan doesn't show which path a request takes.
 //
 // A role's trust policy left the list when the check started to read
 // assume_role_policy (#220).
 var notEvaluated = []string{"scp", "rcp", "session_policy", "vpc_endpoint_policy"}
+
+// notEvaluatedFor returns the kinds of notEvaluated that the config doesn't
+// supply for every mapped principal the run checked. A run without a mapped
+// principal returns nil, since it has no not_evaluated key.
+func (r *Report) notEvaluatedFor() []string {
+	if len(r.principals) == 0 {
+		return nil
+	}
+	var out []string
+	for _, kind := range notEvaluated {
+		supplied := true
+		for _, p := range r.principals {
+			if !slices.Contains(p.LimitKinds, kind) {
+				supplied = false
+				break
+			}
+		}
+		if !supplied {
+			out = append(out, kind)
+		}
+	}
+	return out
+}
 
 // JSONPrincipalSources is a mapped principal and the policy sources that may
 // apply to its checked needs.
@@ -119,7 +152,9 @@ type JSONPolicySource struct {
 	// policy, inline_policy.0.policy, policy_arn or policy_names.0. It is
 	// absent for the implicit source of a role outside the plan.
 	Path string `json:"path,omitempty"`
-	// Kind is "identity", "boundary" or "resource".
+	// Kind is "identity", "boundary", "resource", or the kind of a limit
+	// policy from the config: "scp", "rcp", "session_policy" or
+	// "vpc_endpoint_policy".
 	Kind string `json:"kind"`
 	// Text is "known" when the check read the policy text, and "unknown"
 	// when it couldn't. An unknown source may grant any action and never
@@ -256,6 +291,13 @@ type JSONMissing struct {
 	// mapped principal's boundary, or the --boundary-file path of a plan
 	// check. It is absent for any other finding.
 	Boundary string `json:"boundary,omitempty"`
+	// LimitKind and LimitName name the limit policy that makes
+	// missing_action missing while the policies allow it: "scp", "rcp",
+	// "session_policy" or "vpc_endpoint_policy", and the file path, policy
+	// address or endpoint address of the document. They are absent for any
+	// other finding.
+	LimitKind string `json:"limit_kind,omitempty"`
+	LimitName string `json:"limit_name,omitempty"`
 }
 
 // json renders the report as one JSON object. Unlike the other formats it
@@ -334,6 +376,8 @@ func (r *Report) json() string {
 				Reason:             f.Reason,
 				GrantedOn:          f.GrantedOn,
 				Boundary:           f.Boundary,
+				LimitKind:          f.LimitKind,
+				LimitName:          f.LimitName,
 			}
 			if reason := f.unverifiedReason(); reason != iam.ReasonNone {
 				item.Unverified = reason.Value()
@@ -358,9 +402,7 @@ func (r *Report) json() string {
 		result.PolicySources = append(result.PolicySources, item)
 	}
 	result.PlanResourcesSkipped = r.resourcesSkipped
-	if len(r.principals) > 0 {
-		result.NotEvaluated = notEvaluated
-	}
+	result.NotEvaluated = r.notEvaluatedFor()
 
 	out, _ := json.MarshalIndent(result, "", "  ")
 	return string(out) + "\n"
@@ -380,6 +422,9 @@ func jsonPolicySource(s principal.Applied) JSONPolicySource {
 		Group:      s.Group,
 		Resource:   s.Resource,
 		Link:       s.Match.String(),
+	}
+	if s.Limit != "" {
+		out.Kind = s.Limit
 	}
 	if s.Unknown {
 		out.Text = "unknown"

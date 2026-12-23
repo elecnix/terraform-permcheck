@@ -4,7 +4,9 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/elecnix/terraform-permcheck/internal/iam"
@@ -46,6 +48,20 @@ type Config struct {
 	// BoundaryFile is the permissions boundary that limits the policies
 	// (--boundary-file). The flag, when given, overrides it.
 	BoundaryFile string `json:"boundary_file,omitempty"`
+	// ResourceControlPolicies maps the account id or the ARN pattern of the
+	// resources that a resource control policy covers to the files of its
+	// policy documents. A mapped need on a matching resource must also pass
+	// them.
+	ResourceControlPolicies map[string][]string `json:"resource_control_policies,omitempty"`
+}
+
+// isRCPKey reports whether key of resource_control_policies is a 12-digit
+// account id or an ARN pattern of the resources an RCP covers.
+func isRCPKey(key string) bool {
+	if len(key) == 12 && strings.Trim(key, "0123456789") == "" {
+		return true
+	}
+	return strings.HasPrefix(key, "arn:") && len(key) > len("arn:")
 }
 
 // Load reads and validates the config file at filePath.
@@ -78,6 +94,20 @@ func parse(raw []byte) (*Config, error) {
 	for i, p := range c.PolicyFiles {
 		if strings.TrimSpace(p) == "" {
 			return nil, fmt.Errorf("policy_files[%d]: path is required", i)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(c.ResourceControlPolicies)) {
+		if !isRCPKey(key) {
+			return nil, fmt.Errorf("resource_control_policies[%q]: a key must be a 12-digit account id or an ARN pattern of the resources the policy covers, such as 123456789012 or arn:aws:sqs:us-east-1:123456789012:*", key)
+		}
+		files := c.ResourceControlPolicies[key]
+		if len(files) == 0 {
+			return nil, fmt.Errorf("resource_control_policies[%q]: at least one policy file is required", key)
+		}
+		for i, p := range files {
+			if strings.TrimSpace(p) == "" {
+				return nil, fmt.Errorf("resource_control_policies[%q][%d]: path is required", key, i)
+			}
 		}
 	}
 	if v := c.AWSProviderVersion; v != "" {

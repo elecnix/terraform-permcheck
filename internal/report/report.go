@@ -14,6 +14,7 @@ import (
 	"github.com/elecnix/terraform-permcheck/internal/check"
 	"github.com/elecnix/terraform-permcheck/internal/hcl"
 	"github.com/elecnix/terraform-permcheck/internal/iam"
+	"github.com/elecnix/terraform-permcheck/internal/principal"
 )
 
 // Format names an output format of the validate command.
@@ -402,14 +403,25 @@ func grantNote(m iam.MissingAction) string {
 	return "granted only on " + strings.Join(m.GrantedOn, ", ")
 }
 
-// boundaryNote says which permissions boundary makes the finding's action
-// missing while the principal's other policies allow it. It is empty for a
-// finding that no boundary causes.
+// boundaryNote says which limit policy makes the finding's action missing
+// while the principal's other policies allow it: the permissions boundary of
+// a plan check or a mapped principal, or a service control policy, a resource
+// control policy, a session policy or a VPC endpoint policy the config
+// supplies. It is empty for a finding that no limit causes.
 func boundaryNote(m iam.MissingAction) string {
-	if m.Boundary == "" {
-		return ""
+	switch {
+	case m.Boundary != "":
+		return "not allowed by the permissions boundary " + m.Boundary
+	case m.LimitKind == principal.KindVPCEndpointPolicy:
+		return "not allowed by the policy of VPC endpoint " + m.LimitName
+	case m.LimitKind == principal.KindSCP:
+		return "not allowed by the service control policy " + m.LimitName
+	case m.LimitKind == principal.KindRCP:
+		return "not allowed by the resource control policy " + m.LimitName
+	case m.LimitKind == principal.KindSessionPolicy:
+		return "not allowed by the session policy " + m.LimitName
 	}
-	return "not allowed by the permissions boundary " + m.Boundary
+	return ""
 }
 
 // classTag is the tag of a permission class in every format. The json

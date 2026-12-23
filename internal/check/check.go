@@ -221,6 +221,11 @@ type Options struct {
 	// document. Without Principal, Run checks the needs of every mapped
 	// principal.
 	Principals map[string]principal.Entry
+	// ResourceControlPolicies is the config's resource_control_policies
+	// map: the account id or ARN pattern of the resources an RCP covers to
+	// the files of its policy documents. A mapped need on a matching
+	// resource must also pass them.
+	ResourceControlPolicies map[string][]string
 	// AllowUnresolvedTypes keeps unresolved resource types from failing the
 	// run (--allow-unresolved-types or the allow_unresolved_types config
 	// key). They are still reported.
@@ -306,6 +311,9 @@ type PrincipalSources struct {
 	// Complete is true when the plan shows every policy of the principal
 	// (see principal.Result.Complete).
 	Complete bool
+	// LimitKinds are the kinds of limit policy the config supplies for the
+	// principal (see principal.Result.LimitKinds).
+	LimitKinds []string
 	// Sources are in the order of principal.Result.Sources.
 	Sources []principal.Applied
 }
@@ -411,6 +419,10 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 		sources := plan.PolicySources(in.changes, in.data)
 		exclusives := plan.Exclusives(in.changes)
 		groups := plan.ParseGroups(in.changes, sources, exclusives)
+		rcpLimitsOf, err := rcpLimits(opts.ResourceControlPolicies)
+		if err != nil {
+			return Result{}, err
+		}
 		for _, label := range slices.Sorted(maps.Keys(mapped)) {
 			entry := opts.Principals[label]
 			p := principal.Principal{Label: label, Groups: groups}
@@ -427,13 +439,18 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 				outside := entry.Outside()
 				p.Outside = &outside
 			}
+			limits, err := principalLimits(label, entry, rcpLimitsOf, in.changes, in.data)
+			if err != nil {
+				return Result{}, err
+			}
+			p.Limits = limits
 			pr, err := principal.Check(p, mapped[label], sources, exclusives, opts.Filter.StrictResources)
 			if err != nil {
 				return Result{}, err
 			}
 			missing = append(missing, pr.Missing...)
 			res.Principals = append(res.Principals, PrincipalSources{Label: label, Address: entry.Address, Name: entry.Name, ARN: entry.ARN,
-				User: entry.User(), Complete: pr.Complete, Sources: pr.Sources})
+				User: entry.User(), Complete: pr.Complete, LimitKinds: limitKinds(limits), Sources: pr.Sources})
 		}
 	}
 
