@@ -196,7 +196,7 @@ resource "aws_iam_role" "hidden" {
 		t.Fatalf("write .terraform/module.tf: %v", err)
 	}
 
-	// Create a data source — should NOT appear in MapResources (only resources)
+	// Create a data source — it appears in MapResources under a "data." key
 	if err := os.WriteFile(filepath.Join(dir, "data.tf"), []byte(`
 data "aws_iam_role" "admin" {
   name = "admin"
@@ -210,9 +210,10 @@ data "aws_iam_role" "admin" {
 		t.Fatalf("MapResources failed: %v", err)
 	}
 
-	// Should have 3 resource entries (not the data source, not the .terraform content)
-	if len(locations) != 3 {
-		t.Fatalf("expected 3 locations, got %d: %+v", len(locations), locations)
+	// Should have 4 entries: 3 resources and the data source, not the
+	// .terraform content
+	if len(locations) != 4 {
+		t.Fatalf("expected 4 locations, got %d: %+v", len(locations), locations)
 	}
 
 	// Check main.tf resources
@@ -254,9 +255,11 @@ data "aws_iam_role" "admin" {
 		}
 	}
 
-	// Data source should NOT be present
-	if _, ok := locations["aws_iam_role.admin"]; ok {
-		t.Error("data source should not appear in MapResources")
+	// Data source appears under its data. key
+	if loc, ok := locations["data.aws_iam_role.admin"]; !ok {
+		t.Error("missing data.aws_iam_role.admin")
+	} else if loc.Path != "data.tf" || loc.Line != 2 {
+		t.Errorf("data.aws_iam_role.admin = %+v, want data.tf:2", loc)
 	}
 
 	// Hidden directory content should NOT be present

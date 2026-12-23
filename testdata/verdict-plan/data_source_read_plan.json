@@ -1,0 +1,1 @@
+{"resource_changes":[{"address":"data.aws_secretsmanager_secret_version.s","mode":"data","type":"aws_secretsmanager_secret_version","name":"s","change":{"actions":["read"],"before":null,"after":{"secret_id":"app"},"after_unknown":{"secret_string":true,"version_id":true}}}]}

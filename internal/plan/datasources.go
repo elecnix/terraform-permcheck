@@ -61,9 +61,9 @@ type tfStateModule struct {
 
 // ParseDataSources returns the data sources of raw terraform plan JSON: those
 // terraform read during the plan, with their values, and those whose read it
-// deferred to the apply. Parse skips data sources, since a read calls no
-// mutating API. A policy check reads them for the text of a managed policy
-// that the plan doesn't create.
+// deferred to the apply. Parse returns the same reads as resource changes of
+// type "data." + the type and change read; this view carries the values for
+// the text of a managed policy that the plan doesn't create.
 func ParseDataSources(raw []byte) ([]DataSource, error) {
 	var p tfDataPlanJSON
 	if err := json.Unmarshal(raw, &p); err != nil {

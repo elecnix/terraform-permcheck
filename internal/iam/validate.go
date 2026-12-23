@@ -4,6 +4,7 @@ package iam
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/elecnix/terraform-permcheck/internal/plan"
 	"github.com/elecnix/terraform-permcheck/internal/policy"
@@ -206,7 +207,11 @@ func Validate(changes []*plan.ResourceChange, doc *policy.Document, resolver Res
 			reqs = operationRequirements(schema, rc.Change)
 		}
 		paths := append(withTargets(reqs, actionTargets(rc, set), resourceConditions(rc), resourceEveryResource(rc)), impliedRequirements(rc, set)...)
-		missing = append(missing, checkChange(rc, paths, doc, isDedicated(schema), inPlan, filter)...)
+		// A data source exists to make the calls its read makes, so on it an
+		// action the rules class as data-plane or optional is the work, as on
+		// a dedicated resource (see isDedicated).
+		dedicated := isDedicated(schema) || isDataSourceRead(rc)
+		missing = append(missing, checkChange(rc, paths, doc, dedicated, inPlan, filter)...)
 	}
 
 	return missing, nil
@@ -418,4 +423,10 @@ func conditionMet(attr string, valueGuarded bool, rc *plan.ResourceChange) bool 
 		return true
 	}
 	return rc.Attributes[top]
+}
+
+// isDataSourceRead reports whether rc is the read of a data source, whose
+// finding is checked on the calls the read makes.
+func isDataSourceRead(rc *plan.ResourceChange) bool {
+	return rc.Change == plan.Read && strings.HasPrefix(rc.Type, "data.")
 }

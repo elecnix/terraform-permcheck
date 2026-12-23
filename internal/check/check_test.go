@@ -513,3 +513,163 @@ func TestRun_ImportNeedsReadNotCreate(t *testing.T) {
 		t.Errorf("missing = %v, want none when only the read action is granted", actions(res.Missing))
 	}
 }
+
+// dataSourceSecretVersion is the schema of aws_secretsmanager_secret_version
+// as a data source: reading the version calls secretsmanager:GetSecretValue.
+var dataSourceSecretVersion = &iam.Schema{
+	TypeName: "data.aws_secretsmanager_secret_version",
+	Ops:      map[string][]iam.Requirement{"read": iam.Unconditional("secretsmanager:GetSecretValue")},
+}
+
+// TestRun_PlanChecksDataSourceRead verifies that a data source read requires
+// its read actions, whether the plan reads it during the plan (prior_state)
+// or defers it to the apply (resource_changes with mode data), and that the
+// finding carries the data source address and change read.
+func TestRun_PlanChecksDataSourceRead(t *testing.T) {
+	raw := []byte(`{
+		"prior_state": {"values": {"root_module": {"resources": [
+			{"address": "data.aws_secretsmanager_secret_version.during", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "during", "values": {"secret_id": "app"}}
+		]}}},
+		"resource_changes": [
+			{"address": "data.aws_secretsmanager_secret_version.deferred", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "deferred",
+			 "change": {"actions": ["read"], "after": {"secret_id": "app"}, "after_unknown": {"secret_string": true}}}
+		]
+	}`)
+	changes, err := plan.Parse(raw, "aws_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{Resolver: fakeResolver{"data.aws_secretsmanager_secret_version": dataSourceSecretVersion}}
+
+	res, err := Run(FromPlan(changes), allowing("ec2:DescribeRegions"), opts)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []string{
+		"data.aws_secretsmanager_secret_version.read:secretsmanager:GetSecretValue",
+		"data.aws_secretsmanager_secret_version.read:secretsmanager:GetSecretValue",
+	}
+	if got := actions(res.Missing); !reflect.DeepEqual(got, want) {
+		t.Fatalf("missing = %v, want %v", got, want)
+	}
+	wantAddr := []string{
+		"data.aws_secretsmanager_secret_version.deferred",
+		"data.aws_secretsmanager_secret_version.during",
+	}
+	if got := addresses(res.Missing); !reflect.DeepEqual(got, wantAddr) {
+		t.Errorf("addresses = %v, want %v", got, wantAddr)
+	}
+	if res.Checked != 2 {
+		t.Errorf("checked = %d, want 2", res.Checked)
+	}
+
+	covered, err := Run(FromPlan(changes), allowing("secretsmanager:GetSecretValue"), opts)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(covered.Missing) != 0 || covered.HasGaps() {
+		t.Errorf("a policy granting the read action has gaps: %+v", covered.Missing)
+	}
+}
+
+// TestRun_DataSourceReadKeepsDataPlaneAction verifies that the default filter,
+// which drops s3:GetObject and kms:Decrypt on a resource, keeps the action a
+// data source read makes: the read is the type's own work, and the plan fails
+// without it.
+func TestRun_DataSourceReadKeepsDataPlaneAction(t *testing.T) {
+	schema := &iam.Schema{
+		TypeName: "data.aws_s3_object",
+		Ops:      map[string][]iam.Requirement{"read": iam.Unconditional("s3:GetObject")},
+	}
+	in := FromPlan([]*plan.ResourceChange{{Type: "data.aws_s3_object", Name: "o", Change: plan.Read}})
+	res, err := Run(in, allowing("ec2:DescribeRegions"), Options{Resolver: fakeResolver{"data.aws_s3_object": schema}})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got, want := actions(res.Missing), []string{"data.aws_s3_object.read:s3:GetObject"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("missing = %v, want %v", got, want)
+	}
+}
+
+// TestRun_DataSourceExclusionAndFlags verifies that a config exclusion can
+// name the data source read, and that --only-required and --no-filter apply to
+// a data source as to a resource read.
+func TestRun_DataSourceExclusionAndFlags(t *testing.T) {
+	schema := &iam.Schema{
+		TypeName: "data.aws_demo_thing",
+		Ops: map[string][]iam.Requirement{
+			"read": {
+				{Action: "demo:GetThing"},
+				{Action: "demo:GetOptional", Gate: iam.Gate{Attribute: "optional"}},
+			},
+		},
+	}
+	in := FromPlan([]*plan.ResourceChange{{Type: "data.aws_demo_thing", Name: "t", Change: plan.Read}})
+	opts := Options{Resolver: fakeResolver{"data.aws_demo_thing": schema}}
+
+	exclusions := []iam.Exclusion{{
+		Permission: "demo:GetThing",
+		Resource:   "data.aws_demo_thing.t",
+		Operations: []string{"read"},
+		Reason:     "checked by hand",
+	}}
+	if err := iam.ValidateExclusions(exclusions); err != nil {
+		t.Fatal(err)
+	}
+	opts.Exclusions = exclusions
+	res, err := Run(in, allowing("ec2:DescribeRegions"), opts)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(res.Excluded) != 1 || res.Excluded[0].Action != "demo:GetThing" || res.Excluded[0].Change != plan.Read {
+		t.Errorf("excluded = %+v, want demo:GetThing on read", res.Excluded)
+	}
+	if got, want := actions(res.Missing), []string{"data.aws_demo_thing.read:demo:GetOptional"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("missing = %v, want %v", got, want)
+	}
+
+	// A narrower operation list, such as create, does not exclude a read.
+	opts.Exclusions = []iam.Exclusion{{Permission: "demo:*", Resource: "data.aws_demo_thing.t", Operations: []string{"create"}}}
+	if err := iam.ValidateExclusions(opts.Exclusions); err != nil {
+		t.Fatal(err)
+	}
+	res, err = Run(in, allowing("ec2:DescribeRegions"), opts)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(res.Excluded) != 0 {
+		t.Errorf("a create exclusion excluded a read: %+v", res.Excluded)
+	}
+
+	// --only-required drops the gated action; --no-filter keeps it too.
+	onlyReq, err := Run(in, allowing("demo:GetThing"), Options{Resolver: opts.Resolver, Filter: Filter{OnlyRequired: true}})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(onlyReq.Missing) != 0 {
+		t.Errorf("--only-required kept a conditional action: %+v", onlyReq.Missing)
+	}
+	noFilter, err := Run(in, allowing("demo:GetThing"), Options{Resolver: opts.Resolver, Filter: Filter{NoFilter: true}})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got, want := actions(noFilter.Missing), []string{"data.aws_demo_thing.read:demo:GetOptional"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("missing = %v, want %v", got, want)
+	}
+}
+
+// TestRun_UnresolvedDataSource verifies that a data source type the table
+// lacks is reported as an unresolved type, with the data source address.
+func TestRun_UnresolvedDataSource(t *testing.T) {
+	in := FromPlan([]*plan.ResourceChange{{Type: "data.aws_eks_cluster_auth", Name: "a", Change: plan.Read}})
+	res, err := Run(in, allowing("ec2:DescribeRegions"), Options{Resolver: fakeResolver{}})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got, want := addresses(res.Unresolved), []string{"data.aws_eks_cluster_auth.a"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("unresolved = %v, want %v", got, want)
+	}
+	if !res.HasGaps() {
+		t.Error("an unresolved data source type should fail the run")
+	}
+}
