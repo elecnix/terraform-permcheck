@@ -90,6 +90,35 @@ func (a *localAction) Invoke(ctx context.Context, req action.InvokeRequest, resp
 }
 `
 
+// actionShadowedLocalSrc is an action whose constructor declares its type in a
+// local variable that an inner block redeclares under the same name. The
+// returned local of the constructor's own scope is the action's type.
+const actionShadowedLocalSrc = `package demo
+
+// @Action("aws_demo_shadow", name="Shadow")
+func newShadowAction(_ context.Context) (action.ActionWithConfigure, error) {
+	var r shadowAction
+	{
+		var r otherType
+		_ = r
+	}
+	return &r, nil
+}
+
+type shadowAction struct {
+	framework.ActionWithModel[shadowActionModel]
+}
+
+type otherType struct{}
+
+func (a *shadowAction) Invoke(ctx context.Context, req action.InvokeRequest, resp *action.InvokeResponse) {
+	conn := a.Meta().SNSClient(ctx)
+	if _, err := conn.Publish(ctx, &sns.PublishInput{}); err != nil {
+		resp.Diagnostics.AddError("publishing", err.Error())
+	}
+}
+`
+
 // actionDemoResourceSrc is a resource that shares its type with the
 // aws_demo_invoke action, so the test can check that their keys never
 // collide.
@@ -119,6 +148,7 @@ func actionProvider(t *testing.T) *SourceProvider {
 	for name, src := range map[string]string{
 		"invoke_action.go":  actionInvokeSrc,
 		"local_action.go":   actionLocalVarSrc,
+		"shadow_action.go":  actionShadowedLocalSrc,
 		"publish_action.go": actionUnquotedSrc,
 		"nothing_action.go": actionNoCallSrc,
 		"demo_resource.go":  actionDemoResourceSrc,
@@ -158,6 +188,14 @@ func TestSourceProvider_Actions(t *testing.T) {
 		t.Fatalf("Resolve(action.aws_demo_publish): %v", err)
 	}
 	if got := pub.Actions("invoke"); len(got) != 1 || got[0] != "sns:Publish" {
+		t.Errorf("invoke actions = %v, want [sns:Publish]", got)
+	}
+
+	shadow, err := p.Resolve("action.aws_demo_shadow")
+	if err != nil {
+		t.Fatalf("Resolve(action.aws_demo_shadow): %v", err)
+	}
+	if got := shadow.Actions("invoke"); len(got) != 1 || got[0] != "sns:Publish" {
 		t.Errorf("invoke actions = %v, want [sns:Publish]", got)
 	}
 

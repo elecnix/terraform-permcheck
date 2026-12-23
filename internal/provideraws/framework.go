@@ -151,45 +151,81 @@ func frameworkStruct(f *ast.File, annotation func(string) string) string {
 // first composite literal of a named type in it, or, when it builds none, the
 // type of the local variable its return statement returns the address of. A
 // constructor that declares the type in a local variable and returns its
-// address, as some actions do, names its type only that way.
+// address, as some actions do, names its type only that way. Only the
+// constructor's own top-level statements declare the returned variable, so a
+// local a nested block or function literal redeclares under the same name
+// cannot change the type found.
 func returnedStructType(body *ast.BlockStmt) string {
-	name := ""
+	if name := firstCompositeType(body); name != "" {
+		return name
+	}
 	locals := map[string]string{}
-	var returned []string
-	ast.Inspect(body, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.CompositeLit:
-			if name == "" {
-				if id, ok := n.Type.(*ast.Ident); ok {
-					name = id.Name
-				}
-			}
-		case *ast.ValueSpec:
-			if n.Type != nil {
-				if id, ok := n.Type.(*ast.Ident); ok {
-					for _, v := range n.Names {
-						locals[v.Name] = id.Name
+	for _, stmt := range body.List {
+		switch stmt := stmt.(type) {
+		case *ast.DeclStmt:
+			if gd, ok := stmt.Decl.(*ast.GenDecl); ok && gd.Tok == token.VAR {
+				for _, spec := range gd.Specs {
+					vs, ok := spec.(*ast.ValueSpec)
+					if !ok || vs.Type == nil {
+						continue
+					}
+					if id, ok := vs.Type.(*ast.Ident); ok {
+						for _, name := range vs.Names {
+							locals[name.Name] = id.Name
+						}
 					}
 				}
 			}
-		case *ast.ReturnStmt:
-			for _, r := range n.Results {
-				if id := returnedIdent(r); id != "" {
-					returned = append(returned, id)
+		case *ast.AssignStmt:
+			for i, rhs := range stmt.Rhs {
+				lit, ok := rhs.(*ast.UnaryExpr)
+				if ok && lit.Op == token.AND {
+					rhs = lit.X
 				}
+				cl, ok := rhs.(*ast.CompositeLit)
+				if !ok || i >= len(stmt.Lhs) {
+					continue
+				}
+				if id, ok := cl.Type.(*ast.Ident); ok {
+					if lhs, ok := stmt.Lhs[i].(*ast.Ident); ok {
+						locals[lhs.Name] = id.Name
+					}
+				}
+			}
+		}
+	}
+	for _, stmt := range body.List {
+		ret, ok := stmt.(*ast.ReturnStmt)
+		if !ok {
+			continue
+		}
+		for _, r := range ret.Results {
+			if id := returnedIdent(r); id != "" {
+				if t := locals[id]; t != "" {
+					return t
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// firstCompositeType returns the type of the first composite literal of a
+// named type in body, or "".
+func firstCompositeType(body *ast.BlockStmt) string {
+	name := ""
+	ast.Inspect(body, func(n ast.Node) bool {
+		if name != "" {
+			return false
+		}
+		if lit, ok := n.(*ast.CompositeLit); ok {
+			if id, ok := lit.Type.(*ast.Ident); ok {
+				name = id.Name
 			}
 		}
 		return true
 	})
-	if name != "" {
-		return name
-	}
-	for _, id := range returned {
-		if t := locals[id]; t != "" {
-			return t
-		}
-	}
-	return ""
+	return name
 }
 
 // returnedIdent returns the identifier a return expression returns, directly
