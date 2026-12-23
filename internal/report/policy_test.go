@@ -106,8 +106,15 @@ func TestPolicy_SidIsAlphanumericAndUnique(t *testing.T) {
 
 // TestPolicy_SidFitsIAMsLimit: the Sid of a long source and target is cut to
 // the 128 characters IAM accepts, and a counter that makes it unique fits too.
+// The name is long enough that the composed Sid of the two target groups of
+// one source exceeds the limit before the cut, so a cap applied to the source
+// and the target apart, which allowed 202-character Sids, fails the test.
 func TestPolicy_SidFitsIAMsLimit(t *testing.T) {
-	longName := "aws_" + strings.Repeat("very_long_resource_name_", 5)
+	longName := "aws_" + strings.Repeat("very_long_resource_name_", 10)
+	composed := policySidBase("aws_iam_role."+longName+"a") + "On" + policySidBase("iam")
+	if len(composed) <= maxSidLen {
+		t.Fatalf("the test needs a composed Sid longer than %d characters, got %d", maxSidLen, len(composed))
+	}
 	doc := policyOf(t,
 		required("aws_iam_role", longName+"a", "iam:CreateRole"),
 		required("aws_iam_role", longName+"a", "iam:PassRole", "arn:*:iam::*:role/x"),
@@ -116,8 +123,8 @@ func TestPolicy_SidFitsIAMsLimit(t *testing.T) {
 	)
 	seen := map[string]bool{}
 	for _, s := range doc.Statement {
-		if len(s.Sid) == 0 || len(s.Sid) > maxSidLen {
-			t.Errorf("Sid %q has %d characters, want 1 to %d", s.Sid, len(s.Sid), maxSidLen)
+		if len(s.Sid) != maxSidLen {
+			t.Errorf("Sid %q has %d characters, want it cut to %d", s.Sid, len(s.Sid), maxSidLen)
 		}
 		if seen[s.Sid] {
 			t.Errorf("Sid %q is used twice", s.Sid)
