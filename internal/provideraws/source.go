@@ -182,12 +182,18 @@ func (p *SourceProvider) parseAll() error {
 		}
 		schema := r.schema()
 		if r.data {
-			// A data source whose read binds no function, or whose read uses
-			// an SDK client yet reaches no call the parser reads, is left out
-			// of the table rather than recorded as needing nothing. No
-			// schema source fills a data source, so a type the table lacks
-			// is reported as unresolved instead of passing in silence.
-			if schema.Incomplete["read"] || boundFuncs(r.funcs)["read"] == "" {
+			if _, corrected := dataSourceCorrectionFor(r.tfType); corrected {
+				// The read is known and needs no IAM action: record it with an
+				// empty read list.
+				schema.Ops = map[string][]iam.Requirement{"read": nil}
+				schema.Incomplete = nil
+			} else if schema.Incomplete["read"] || boundFuncs(r.funcs)["read"] == "" {
+				// A data source whose read binds no function, or whose read
+				// uses an SDK client yet reaches no call the parser reads, is
+				// left out of the table rather than recorded as needing
+				// nothing. No schema source fills a data source, so a type the
+				// table lacks is reported as unresolved instead of passing in
+				// silence.
 				continue
 			}
 		}
@@ -453,6 +459,42 @@ func (r resourceFile) setsTagsOut(op string) bool {
 		}
 	}
 	return false
+}
+
+// dataSourceCorrection names a data source whose read reaches a call the
+// parser cannot see, so the parser marks its read incomplete and would leave
+// the type out of the table, although the read is known to need no IAM action.
+// It records that data source with an empty read list.
+type dataSourceCorrection struct {
+	tfType string
+	// provider names the file and function of terraform-provider-aws that
+	// makes the call, and why the call needs no IAM action.
+	provider string
+}
+
+// dataSourceCorrections is the list of hand-written data source corrections.
+var dataSourceCorrections = []dataSourceCorrection{
+	// internal/service/eks/cluster_auth_data_source.go, dataSourceClusterAuthRead,
+	// calls generator.GetWithSTS, which in internal/service/eks/token.go
+	// (GetWithSTS) builds the token with
+	// sts.NewPresignClient(...).PresignGetCallerIdentity. That signs a request
+	// locally and sends nothing to AWS; the signed request is the STS
+	// GetCallerIdentity action, which AWS documents as requiring no
+	// permissions (https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html).
+	// The read makes no AWS call that needs an IAM action, so the data source
+	// is recorded with an empty read list rather than left out.
+	{tfType: "aws_eks_cluster_auth", provider: "internal/service/eks/token.go GetWithSTS"},
+}
+
+// dataSourceCorrectionFor returns the correction for the data source tfType,
+// if one is listed.
+func dataSourceCorrectionFor(tfType string) (dataSourceCorrection, bool) {
+	for _, c := range dataSourceCorrections {
+		if c.tfType == tfType {
+			return c, true
+		}
+	}
+	return dataSourceCorrection{}, false
 }
 
 // schemaCorrection records an action that the parser includes unconditionally

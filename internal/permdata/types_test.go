@@ -96,40 +96,53 @@ func TestEmbedded_DataSourceRead(t *testing.T) {
 }
 
 // TestEmbedded_DataSourceCoverage pins how many of the provider's data source
-// types the table holds. v6.72.0 has 689 data source types. The table holds
-// 688 of them: data.aws_eks_cluster_auth presigns an STS GetCallerIdentity
-// request, which the parser cannot read as an SDK call, so it is left out and
-// reported unresolved rather than recorded as needing nothing.
+// types the table holds. v6.72.0 has 689 data source types and the table holds
+// all 689: 667 with read actions and 22 with an empty read. The v5.100.0 table
+// holds all 608 of its types.
 func TestEmbedded_DataSourceCoverage(t *testing.T) {
 	tbl, err := Embedded().Table()
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref, err := Embedded().Ref()
-	if err != nil {
-		t.Fatal(err)
-	}
-	schemas := tbl.Schemas[ref]
-	v6 := 0
-	empty := 0
-	for key, s := range schemas {
-		if !strings.HasPrefix(key, "data.") {
-			continue
+	for _, tc := range []struct {
+		ref   string
+		total int
+		empty int
+	}{
+		{"v6.72.0", 689, 22},
+		{"v5.100.0", 608, 23},
+	} {
+		schemas := tbl.Schemas[tc.ref]
+		total, empty := 0, 0
+		for key, s := range schemas {
+			if !strings.HasPrefix(key, "data.") {
+				continue
+			}
+			total++
+			if reqs, ok := s.Ops["read"]; !ok {
+				t.Errorf("%s %s: no read operation", tc.ref, key)
+			} else if len(reqs) == 0 {
+				empty++
+			}
 		}
-		v6++
-		if reqs, ok := s.Ops["read"]; !ok {
-			t.Errorf("%s: no read operation", key)
-		} else if len(reqs) == 0 {
-			empty++
+		if total != tc.total {
+			t.Errorf("%s holds %d data source types, want %d", tc.ref, total, tc.total)
 		}
-	}
-	if v6 != 688 {
-		t.Errorf("%s holds %d data source types, want 688", ref, v6)
-	}
-	if empty != 21 {
-		t.Errorf("%d data source types have an empty read, want 21", empty)
-	}
-	if _, ok := schemas["data.aws_eks_cluster_auth"]; ok {
-		t.Error("data.aws_eks_cluster_auth is in the table, want it left out")
+		if empty != tc.empty {
+			t.Errorf("%s has %d data source types with an empty read, want %d", tc.ref, empty, tc.empty)
+		}
+		for _, key := range []string{"data.aws_eks_cluster_auth", "data.aws_iam_policy_document"} {
+			s, ok := schemas[key]
+			if !ok {
+				t.Errorf("%s lacks %s, want it in the table", tc.ref, key)
+				continue
+			}
+			if reqs, ok := s.Requirements("read"); !ok || len(reqs) != 0 {
+				t.Errorf("%s %s read = %v, %v; want an empty known read", tc.ref, key, reqs, ok)
+			}
+			if len(s.Incomplete) != 0 {
+				t.Errorf("%s %s incomplete = %v, want none", tc.ref, key, s.Incomplete)
+			}
+		}
 	}
 }

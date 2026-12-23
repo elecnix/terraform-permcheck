@@ -55,6 +55,16 @@ func TestValidate_PlanVerdicts(t *testing.T) {
 			wantNone: []string{"aws_iam_policy_document"},
 		},
 		{
+			// data.aws_eks_cluster_auth presigns an STS GetCallerIdentity
+			// request, which needs no IAM permission. The data source reads
+			// nothing that fails for want of a grant, so it passes instead of
+			// being reported unresolved.
+			name:     "data source read that needs no permission passes from the table",
+			args:     planArgs("data_source_eks_cluster_auth_plan.json", "none_policy.json"),
+			want:     []string{"All required permissions covered (1 resource change checked)."},
+			wantNone: []string{"aws_eks_cluster_auth", "unresolved"},
+		},
+		{
 			// A data source read needs the action its read function calls, and
 			// the report names it as a read of the data source.
 			name: "data source read requires its read action",

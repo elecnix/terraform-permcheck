@@ -304,3 +304,55 @@ func dataSourceKeyRead(ctx context.Context, d *schema.ResourceData, meta any) di
 		t.Errorf("data source read actions = %v, want [s3:GetBucketLocation]", got)
 	}
 }
+
+// TestSourceProvider_EKSClusterAuthCorrection verifies that the hand-written
+// data source correction records data.aws_eks_cluster_auth with an empty read
+// although its read obtains an STS client and calls only a presigner the
+// parser cannot read.
+func TestSourceProvider_EKSClusterAuthCorrection(t *testing.T) {
+	dir := t.TempDir()
+	svc := filepath.Join(dir, "internal", "service", "eks")
+	if err := os.MkdirAll(svc, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := `package eks
+
+// @SDKDataSource("aws_eks_cluster_auth", name="Cluster Authentication Token")
+func dataSourceClusterAuth() *schema.Resource {
+	return &schema.Resource{
+		ReadWithoutTimeout: dataSourceClusterAuthRead,
+	}
+}
+
+func dataSourceClusterAuthRead(ctx context.Context, d *schema.ResourceData, meta any) diag.Diagnostics {
+	conn := meta.(*conns.AWSClient).STSClient(ctx)
+	token, err := generator.GetWithSTS(ctx, name, conn)
+	if err != nil {
+		return sdkdiag.AppendErrorf(diags, "reading: %s", err)
+	}
+	d.SetId(name)
+	d.Set("token", token.Token)
+	return diags
+}
+`
+	if err := os.WriteFile(filepath.Join(svc, "cluster_auth_data_source.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p := NewSourceProviderWithPath(dir)
+	if err := p.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	s, err := p.Resolve("data.aws_eks_cluster_auth")
+	if err != nil {
+		t.Fatalf("Resolve(data.aws_eks_cluster_auth): %v", err)
+	}
+	if reqs, ok := s.Requirements("read"); !ok || len(reqs) != 0 {
+		t.Errorf("read = %v, %v; want an empty known read", reqs, ok)
+	}
+	if len(s.Incomplete) != 0 {
+		t.Errorf("incomplete = %v, want none", s.Incomplete)
+	}
+	if len(s.Ops) != 1 {
+		t.Errorf("ops = %v, want read only", s.Ops)
+	}
+}
