@@ -93,11 +93,11 @@ func TestAccountIDs_PrincipalAccount(t *testing.T) {
 		config:     accountIDsConfig(t, principal, "", nil, crossNeed("FetchSecrets", "secretsmanager:GetSecretValue", otherSecret("absent-db"))),
 		wantStrict: []string{fetchSecrets + " unverified cross_account"},
 	}, {
-		// The identity policy of the computed-role plan allows the logs
-		// actions only.
-		name:       "identity side doesn't allow",
+		// The identity policy denies GetSecretValue on id-denied-*, while the
+		// secret policy grants the role.
+		name:       "identity policy denies the secret",
 		plan:       accountIDsPlan,
-		config:     accountIDsConfig(t, principal, "", nil, crossNeed("FetchSecrets", "secretsmanager:GetSecretValue", otherSecret("other-db"))),
+		config:     accountIDsConfig(t, principal, "", nil, crossNeed("FetchSecrets", "secretsmanager:GetSecretValue", otherSecret("id-denied-db"))),
 		want:       []string{fetchSecrets},
 		wantStrict: []string{fetchSecrets},
 	}} {
@@ -254,6 +254,7 @@ func TestAccountIDs_ConfigErrors(t *testing.T) {
 		{"key is not an ARN", `resource_accounts["app-data"]: a key must be an ARN whose account field is empty`, "", `"resource_accounts": {"app-data": "` + resourceAccount + `"}`, nil},
 		{"key has an account", `resource_accounts["arn:aws:sqs:us-east-1:111122223333:jobs"]: a key must be an ARN whose account field is empty`, "", `"resource_accounts": {"arn:aws:sqs:us-east-1:111122223333:jobs": "` + resourceAccount + `"}`, nil},
 		{"value is not an account id", `resource_accounts["` + otherAccountBucket + `"]: "12345" is not a 12-digit account id`, "", `"resource_accounts": {"` + otherAccountBucket + `": "12345"}`, nil},
+		{"account differs from the plan role", `principals["task"]: account "999988887777" differs from the account of aws_iam_role.task`, `, "account": "999988887777"`, "", nil},
 		{"policy key is not an ARN", `resource_policies["absent-db"]: a key must be one ARN, without a wildcard`, "", `"resource_policies": {"absent-db": "p.json"}`, map[string]string{"p.json": "{}"}},
 		{"policy key has a wildcard", `resource_policies["arn:aws:s3:::app-*"]: a key must be one ARN, without a wildcard`, "", `"resource_policies": {"arn:aws:s3:::app-*": "p.json"}`, map[string]string{"p.json": "{}"}},
 		{"policy path is empty", `resource_policies["` + otherAccountBucket + `"]: path is required`, "", `"resource_policies": {"` + otherAccountBucket + `": " "}`, nil},
@@ -267,10 +268,19 @@ func TestAccountIDs_ConfigErrors(t *testing.T) {
 	// An account that agrees with the arn entry, and a policy file that
 	// parses, pass validation.
 	ok := writeConfig(t, t.TempDir(), `{
-		"principals": {"task": {"name": "ops-admin", "account": "111122223333"}},
+		"principals": {"task": {"name": "ops-admin", "account": "444455556666"}},
 		"needs": [{"sid": "FetchSecrets", "principal": "task", "actions": ["secretsmanager:GetSecretValue"], "resources": ["`+otherSecret("app-db")+`"]}]
 	}`)
 	if _, _, err := runValidate(t, "--plan-file", crossAccountPlan, "--config", ok); err != nil {
 		t.Errorf("a sound config fails: %v", err)
+	}
+	// A name entry whose account differs from the same-named role in the plan
+	// names another role, so it doesn't fail as that role.
+	otherAccount := writeConfig(t, t.TempDir(), `{
+		"principals": {"other": {"name": "app-task", "account": "444455556666"}},
+		"needs": [{"sid": "FetchSecrets", "principal": "other", "actions": ["secretsmanager:GetSecretValue"], "resources": ["`+otherSecret("app-db")+`"]}]
+	}`)
+	if _, _, err := runValidate(t, "--plan-file", crossAccountPlan, "--config", otherAccount); err != nil {
+		t.Errorf("a name entry of another account fails: %v", err)
 	}
 }

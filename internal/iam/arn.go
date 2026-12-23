@@ -281,7 +281,13 @@ func ResourcePolicyResource(rc *plan.ResourceChange) (service string, patterns [
 // since a bucket policy grants on both.
 func ResourceARNPatterns(rc *plan.ResourceChange) []string {
 	own := ownARNPatterns[rc.Type]
-	return own.withObjects(plannedARN(rc, own.derive))
+	patterns := plannedARN(rc, own.derive)
+	if own.service == "dynamodb" && len(patterns) == 1 {
+		// plannedARN returned the table's known ARN and skipped derive, which
+		// also builds the pattern of the table's indexes.
+		return ARNPatternsOf(patterns[0])
+	}
+	return own.withObjects(patterns)
 }
 
 // LinkValueARNPatterns returns the ARN patterns of the resource of type typ

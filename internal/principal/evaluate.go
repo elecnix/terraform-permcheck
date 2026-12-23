@@ -145,7 +145,7 @@ func (p Principal) Identity() policy.Principal {
 		kind = policy.KindUser
 	}
 	if p.Outside != nil {
-		return policy.Principal{Kind: kind, ARN: p.Outside.ARN, Name: p.Outside.Name, PermissionsBoundary: p.Boundary != nil}
+		return policy.Principal{Kind: kind, ARN: p.Outside.ARN, Name: p.Outside.Name, Account: p.Account, PermissionsBoundary: p.Boundary != nil}
 	}
 	out := policy.Principal{Kind: kind}
 	if p.Change != nil {
@@ -154,7 +154,11 @@ func (p Principal) Identity() policy.Principal {
 		out.Path = p.Change.AttributeValues["path"]
 		out.PermissionsBoundary = p.Change.AttributeValues["permissions_boundary"] != "" || p.Change.Attributes["permissions_boundary"]
 	}
-	out.Account = p.Account
+	if out.ARN == "" {
+		// The plan doesn't give the principal's ARN, so the config may give
+		// its account. When the ARN is known it decides the account.
+		out.Account = p.Account
+	}
 	return out
 }
 

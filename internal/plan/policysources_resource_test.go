@@ -202,3 +202,29 @@ func TestPolicySources_NewServices(t *testing.T) {
 		t.Errorf("sources =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// An aws_efs_file_system_policy that sets file_system_id also has a
+// provider-computed file_system_ref, which the plan leaves unknown or empty.
+// The link follows the attribute that gives a value or a reference.
+func TestPolicySources_EFSFileSystemIDWithComputedRef(t *testing.T) {
+	plan := `{
+		"resource_changes": [
+			{"address": "aws_efs_file_system.new", "type": "aws_efs_file_system", "name": "new",
+			 "change": {"actions": ["create"], "after": {"name": "data"}, "after_unknown": {"id": true, "arn": true}}},
+			{"address": "aws_efs_file_system_policy.new", "type": "aws_efs_file_system_policy", "name": "new",
+			 "change": {"actions": ["create"], "after": {"file_system_id": "fs-01234567", "policy": "{}"}, "after_unknown": {"file_system_ref": true}}}
+		],
+		"configuration": {"root_module": {"resources": [
+			{"address": "aws_efs_file_system_policy.new", "mode": "managed", "type": "aws_efs_file_system_policy", "name": "new",
+			 "expressions": {"policy": {}, "file_system_id": {"references": ["aws_efs_file_system.new.id", "aws_efs_file_system.new"]}}}
+		]}}
+	}`
+	sources := PolicySources(parseRaw(t, plan), nil)
+	if len(sources) != 1 {
+		t.Fatalf("got %d sources, want 1", len(sources))
+	}
+	s := sources[0]
+	if s.ResourceUnknown || len(s.Resources) != 1 || s.Resources[0].Value != "fs-01234567" || s.Resources[0].Match != LinkYes {
+		t.Errorf("source = %+v, want a link to fs-01234567", s)
+	}
+}

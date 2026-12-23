@@ -351,6 +351,13 @@ func FindOutside(changes []*plan.ResourceChange, label string, e Entry) error {
 			same = name != "" && strings.EqualFold(name, r.Name)
 		}
 		if same {
+			if e.Account != "" && r.ARN == "" && arn != "" && arnAccount(arn) != e.Account {
+				// The entry names the account of another role with the same
+				// name, so the plan's role is a different role.
+				same = false
+			}
+		}
+		if same {
 			given := `"name": ` + fmt.Sprintf("%q", e.Name)
 			if e.ARN != "" {
 				given = `"arn": ` + fmt.Sprintf("%q", e.ARN)

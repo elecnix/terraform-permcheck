@@ -143,9 +143,9 @@ func TestCrossAccount_SecretPolicies(t *testing.T) {
 	}
 }
 
-// PermCheck doesn't read a role's trust policy, or the resource policy of a
-// DynamoDB table. Across accounts, that policy must allow the request too,
-// and the plan doesn't show it.
+// PermCheck doesn't read a role's trust policy, and the plan holds no resource
+// policy of the DynamoDB table in the need. Across accounts, that policy must
+// allow the request too, and the plan doesn't show it.
 func TestCrossAccount_UnreadResourcePolicies(t *testing.T) {
 	for _, c := range []resourcePolicyCase{{
 		name:       "sts:AssumeRole with an identity grant",

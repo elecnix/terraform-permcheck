@@ -183,6 +183,10 @@ func configResourcePolicies(policies map[string]string) ([]plan.PolicySource, er
 	var out []plan.PolicySource
 	for _, arn := range slices.Sorted(maps.Keys(policies)) {
 		path := policies[arn]
+		parts := strings.SplitN(arn, ":", 6)
+		if len(parts) != 6 || parts[0] != "arn" || parts[1] == "" || parts[2] == "" || parts[5] == "" {
+			return nil, fmt.Errorf("resource_policies[%q]: a key must be one ARN, such as arn:aws:s3:::app-data", arn)
+		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			return nil, fmt.Errorf("resource_policies[%q]: read %s: %w", arn, path, err)
@@ -190,7 +194,7 @@ func configResourcePolicies(policies map[string]string) ([]plan.PolicySource, er
 		if _, err := policy.Parse(raw); err != nil {
 			return nil, fmt.Errorf("resource_policies[%q]: parse %s: %w", arn, path, err)
 		}
-		service := strings.SplitN(arn, ":", 6)[2]
+		service := parts[2]
 		if service == "iam" {
 			// An IAM ARN names a role's trust policy, whose needs are sts
 			// actions (see requiredResourcePolicy).

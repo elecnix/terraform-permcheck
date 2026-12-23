@@ -1091,11 +1091,13 @@ func readText(rc *ResourceChange, path string) policyText {
 }
 
 // efsPolicyLink links an aws_efs_file_system_policy to its file system
-// through file_system_ref, which takes an id or an ARN, or through the older
-// file_system_id. It returns the link of the attribute that the plan sets.
+// through file_system_id or file_system_ref, which takes an id or an ARN. It
+// prefers an attribute that gives a known value or a reference, since the
+// provider computes the other one, and otherwise takes the attribute the
+// plan holds.
 func efsPolicyLink(rc *ResourceChange) PolicyLink {
-	for _, attr := range []string{"file_system_ref", "file_system_id"} {
-		if rc.AttributeValues[attr] != "" || len(rc.References[attr]) > 0 || (rc.Attributes != nil && rc.Attributes[attr]) {
+	for _, attr := range []string{"file_system_id", "file_system_ref"} {
+		if rc.AttributeValues[attr] != "" || len(rc.References[attr]) > 0 {
 			return PolicyLink{
 				Type:       "aws_efs_file_system",
 				Module:     rc.ModuleAddress,
@@ -1103,6 +1105,11 @@ func efsPolicyLink(rc *ResourceChange) PolicyLink {
 				References: rc.References[attr],
 				Value:      rc.AttributeValues[attr],
 			}
+		}
+	}
+	for _, attr := range []string{"file_system_ref", "file_system_id"} {
+		if rc.Attributes != nil && rc.Attributes[attr] {
+			return PolicyLink{Type: "aws_efs_file_system", Module: rc.ModuleAddress, Attribute: attr}
 		}
 	}
 	return PolicyLink{Type: "aws_efs_file_system", Module: rc.ModuleAddress, Attribute: "file_system_ref"}

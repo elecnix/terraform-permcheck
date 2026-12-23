@@ -1432,7 +1432,7 @@ When the plan doesn't contain the resource's policy, PermCheck counts the need
 as covered by default and prints a notice for the resource. Under
 `--strict-resources` it reports the need unverified with the reason
 `cross_account`. A resource policy that PermCheck doesn't read, such as the
-policy of a DynamoDB table, or the trust policy of a role outside the plan,
+policy of an OpenSearch domain, or the trust policy of a role outside the plan,
 gets the `cross_account` reason too:
 
 ```

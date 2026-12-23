@@ -452,6 +452,13 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 				if err != nil {
 					return Result{}, err
 				}
+				if entry.Account != "" {
+					if arn := change.AttributeValues["arn"]; arn != "" {
+						if parts := strings.SplitN(arn, ":", 6); len(parts) == 6 && parts[4] != entry.Account {
+							return Result{}, fmt.Errorf("principals[%q]: account %q differs from the account of %s (%q)", label, entry.Account, change.Address, arn)
+						}
+					}
+				}
 				p.Change = change
 			} else {
 				if err := principal.FindOutside(in.changes, label, entry); err != nil {
