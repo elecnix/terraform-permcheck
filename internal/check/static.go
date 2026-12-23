@@ -20,8 +20,10 @@ var staticMutationOps = []string{"create", "update", "delete"}
 //
 // A data block emits one read change of type "data." + its type, which needs
 // the read actions of the data source, or is reported as unresolved when the
-// table lacks the type. Like a resource block of its type, it counts once per
-// type.
+// table lacks the type. An ephemeral block emits one open change of type
+// "ephemeral." + its type, checked for the actions its open needs, or is
+// reported unresolved the same way. Like a resource block of its type, each
+// counts once per type.
 //
 // An import block emits one import change, checked for the type's read and
 // import requirements, when those add any permission. Like a resource block
@@ -33,7 +35,8 @@ var staticMutationOps = []string{"create", "update", "delete"}
 // not count.
 //
 // A type the resolver does not know gets one entry per block, an import block
-// as an import, a data block as a read and a resource block as a create, so
+// as an import, a data block as a read, an ephemeral block as an open and a
+// resource block as a create, so
 // validation reports every address of it as unresolved. It does not count as
 // checked. A failed lookup (iam.ErrLookupFailed) is returned as an error.
 //
@@ -51,8 +54,9 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 	counted := make(map[string]bool)
 	for _, b := range blocks {
 		typ := b.Type
-		if b.Mode == "data" {
-			typ = "data." + b.Type
+		switch b.Mode {
+		case "data", "ephemeral":
+			typ = b.Mode + "." + b.Type
 		}
 		if b.Absent != "" {
 			skipped = append(skipped, Skipped{Resource: typ + "." + b.Name, File: b.DisplayPath, Line: b.Line, Reason: b.Absent})
@@ -77,6 +81,8 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 			change = plan.Import
 		case "data":
 			change = plan.Read
+		case "ephemeral":
+			change = plan.Open
 		}
 
 		var attrs map[string]bool
@@ -91,12 +97,12 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs})
 			continue
 		}
-		if b.Mode == "data" {
+		if b.Mode == "data" || b.Mode == "ephemeral" {
 			if !counted[typ] {
 				counted[typ] = true
 				checked++
 			}
-			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: plan.Read, Attributes: attrs})
+			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs})
 			continue
 		}
 		if b.Mode == "import" {

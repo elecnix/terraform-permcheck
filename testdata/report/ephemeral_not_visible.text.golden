@@ -1,0 +1,8 @@
+--- stdout ---
+--- stderr ---
+Missing IAM permissions (1):
+  sqs:CreateQueue [required]
+    → aws_sqs_queue.q (create)
+
+1 resource change checked, 1 distinct missing permission found.
+Note: ephemeral resources are not visible to plan mode; terraform's plan JSON lists none. Run static HCL mode (--terraform-root without --plan-file) to check them.

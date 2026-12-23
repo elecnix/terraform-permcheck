@@ -15,9 +15,12 @@ type ResourceChange struct {
 	// resource in the root module.
 	ModuleAddress string
 	// Type is the terraform type: the resource type, e.g. "aws_backup_vault",
-	// or for a data source read "data." followed by the data source type,
-	// e.g. "data.aws_secretsmanager_secret_version", so a data source can
-	// never be mistaken for a resource of the same name.
+	// for a data source read "data." followed by the data source type, e.g.
+	// "data.aws_secretsmanager_secret_version", and for an ephemeral
+	// resource open "ephemeral." followed by its type, e.g.
+	// "ephemeral.aws_kms_secrets", so the three kinds never collide when two
+	// share a type name. A plan that terraform wrote carries no ephemeral
+	// change (see Open): its type appears in static HCL mode only.
 	Type string
 	Name string // terraform resource name, e.g. "this"
 	// Address is the full instance address as terraform prints it, e.g.
@@ -98,6 +101,15 @@ const Import = "import"
 // deferred to the apply. The read calls the provider's read function with the
 // caller's credentials, so the change needs the type's read permissions.
 const Read = "read"
+
+// Open is the Change of an ephemeral resource: terraform opens one during the
+// plan when it can and otherwise during the apply, and the open calls the
+// provider's Open method with the caller's credentials, so the change needs
+// the type's open permissions. Terraform's plan JSON lists no ephemeral
+// resource, in resource_changes or in the configuration section (see
+// testdata/ephemeral_capture), so plan mode never yields an Open change: a
+// static HCL run does, for each ephemeral block.
+const Open = "open"
 
 // Checked reports whether the change needs permissions checked: every change
 // but a no-op.

@@ -21,10 +21,12 @@ type Location struct {
 }
 
 // MapResources walks a terraform root directory, parses all .tf files, and
-// returns the file path and line number of each resource and data source
-// declaration, keyed by its type and name (e.g. "aws_s3_bucket.cloudtrail"),
-// with data sources keyed as "data.<type>.<name>". Only "resource" and
-// "data" blocks are included. Files inside hidden directories (including
+// returns the file path and line number of each resource, data source and
+// ephemeral resource declaration, keyed by its type and name (e.g.
+// "aws_s3_bucket.cloudtrail"), with data sources keyed as
+// "data.<type>.<name>" and ephemeral resources as
+// "ephemeral.<type>.<name>". Only "resource", "data" and "ephemeral" blocks
+// are included, besides the import blocks that name a resource. Files inside hidden directories (including
 // .terraform) are skipped. When multiple resources share the same key (e.g.
 // two files with identical type+name), the first one encountered wins.
 //
@@ -57,8 +59,8 @@ func MapResources(dir, anchor string) (map[string]Location, error) {
 }
 
 // resourceLocations projects parsed resource blocks into the type.name →
-// Location view. A data block is keyed "data.<type>.<name>", the type field
-// of its finding. An import block names the resource it targets, so it gives
+// Location view. A data block is keyed "data.<type>.<name>" and an ephemeral
+// block "ephemeral.<type>.<name>", the type field of its finding. An import block names the resource it targets, so it gives
 // that type.name a location only when no resource block of the same name
 // exists; its count or for_each index is dropped, as readers drop it from an
 // address. When several blocks share a key the first one (in ParseDir's walk
@@ -73,7 +75,7 @@ func resourceLocations(absDir, anchor string, blocks []ResourceBlock) map[string
 
 	// A resource block wins over an import block that targets the same
 	// resource, whatever order the walk put them in.
-	for _, mode := range []string{"resource", "data", "import"} {
+	for _, mode := range []string{"resource", "data", "ephemeral", "import"} {
 		for _, b := range blocks {
 			if b.Mode != mode {
 				continue
@@ -81,8 +83,8 @@ func resourceLocations(absDir, anchor string, blocks []ResourceBlock) map[string
 			name := b.Name
 			typ := b.Type
 			switch b.Mode {
-			case "data":
-				typ = "data." + b.Type
+			case "data", "ephemeral":
+				typ = b.Mode + "." + b.Type
 			case "import":
 				// An import block carries the index of its address, which a
 				// reader strips before a lookup.

@@ -19,6 +19,24 @@ import (
 //	// @FrameworkDataSource("aws_synthetics_runtime_versions", name="Runtime Versions")
 var frameworkAnnotationRE = regexp.MustCompile(`@Framework(Resource|DataSource)\(\s*"?(aws_[A-Za-z0-9_]+)"?\s*[,)]`)
 
+// ephemeralAnnotationRE matches the @EphemeralResource annotation of a
+// Terraform Plugin Framework ephemeral resource. The provider spells the type
+// quoted or unquoted, as in:
+//
+//	// @EphemeralResource("aws_kms_secrets", name="Secrets")
+//	// @EphemeralResource(aws_eks_cluster_auth, name="ClusterAuth")
+//	// @EphemeralResource( "aws_demo_thing", name="Thing")
+var ephemeralAnnotationRE = regexp.MustCompile(`@EphemeralResource\(\s*"?(aws_[A-Za-z0-9_]+)"?\s*[,)]`)
+
+// frameworkEphemeralType returns the ephemeral resource type an
+// @EphemeralResource annotation in src names, or "".
+func frameworkEphemeralType(src string) string {
+	if m := ephemeralAnnotationRE.FindStringSubmatch(src); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
 // frameworkResourceType returns the resource type a @FrameworkResource
 // annotation in src names, or "".
 func frameworkResourceType(src string) string {
@@ -48,6 +66,14 @@ var frameworkOperations = []struct{ method, op string }{
 	{"Create", "create"}, {"Read", "read"}, {"Update", "update"}, {"Delete", "delete"}, {"ImportState", "import"},
 }
 
+// frameworkEphemeralOperations maps the lifecycle methods of a framework
+// ephemeral resource type to the operation each implements. The framework's
+// embedded base types implement Renew and Close as no-ops, so a type that
+// defines neither binds nothing for them and its entry carries open only.
+var frameworkEphemeralOperations = []struct{ method, op string }{
+	{"Open", "open"}, {"Renew", "renew"}, {"Close", "close"},
+}
+
 // frameworkResourceStruct returns the type a framework resource's annotated
 // constructor builds, as in
 //
@@ -66,6 +92,12 @@ func frameworkResourceStruct(f *ast.File) string {
 // @FrameworkDataSource: the type the annotated constructor builds.
 func frameworkDataSourceStruct(f *ast.File) string {
 	return frameworkStruct(f, frameworkDataSourceType)
+}
+
+// frameworkEphemeralStruct is frameworkResourceStruct for an
+// @EphemeralResource: the type the annotated constructor builds.
+func frameworkEphemeralStruct(f *ast.File) string {
+	return frameworkStruct(f, frameworkEphemeralType)
 }
 
 // frameworkStruct returns the type an annotated constructor builds, for the
@@ -101,8 +133,22 @@ func frameworkStruct(f *ast.File, annotation func(string) string) string {
 // implements. Those methods of typeName are bound to the operation too,
 // without the guards of their call sites.
 func (p *Package) frameworkFuncs(typeName string) map[string][]string {
+	return p.frameworkMethods(typeName, frameworkOperations)
+}
+
+// frameworkEphemeralFuncs binds each lifecycle operation of a framework
+// ephemeral resource to the Open, Renew or Close method of its type. An
+// operation the type does not declare itself is absent: the embedded base
+// types of the provider framework implement Renew and Close as no-ops.
+func (p *Package) frameworkEphemeralFuncs(typeName string) map[string][]string {
+	return p.frameworkMethods(typeName, frameworkEphemeralOperations)
+}
+
+// frameworkMethods binds each operation of a framework type to the method
+// that implements it.
+func (p *Package) frameworkMethods(typeName string, operations []struct{ method, op string }) map[string][]string {
 	funcs := make(map[string][]string)
-	for _, m := range frameworkOperations {
+	for _, m := range operations {
 		key := p.idx.method(typeName, m.method)
 		if key == "" {
 			continue

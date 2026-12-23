@@ -129,6 +129,11 @@ type Report struct {
 	// declaration covered, with the reason. They are reported in every
 	// format, like skipped.
 	outOfBand []iam.ExcludedAction
+
+	// ephemeralHidden reports that the run checked a plan, whose JSON lists
+	// no ephemeral resource, so no ephemeral block was checked. The text
+	// report says so and points at static HCL mode.
+	ephemeralHidden bool
 }
 
 // New builds the report of res. locations gives the file and line of each
@@ -137,7 +142,7 @@ type Report struct {
 func New(res check.Result, locations Locations, showExcluded bool) *Report {
 	r := &Report{checked: res.Checked, label: res.Label, needs: res.Needs, unresolvedAllowed: res.UnresolvedAllowed, hasGaps: res.HasGaps(),
 		principals: res.Principals, resourcesSkipped: res.PlanResourcesSkipped, skipped: res.Skipped,
-		outOfBand: res.OutOfBand}
+		outOfBand: res.OutOfBand, ephemeralHidden: res.EphemeralNotVisible}
 	locate := func(m iam.MissingAction) finding {
 		f := finding{MissingAction: m}
 		if loc, ok := locations.Of(m); ok {
@@ -226,6 +231,7 @@ func (r *Report) Write(f Format, stdout, stderr io.Writer) {
 		fmt.Fprint(stderr, r.excludedText())
 		fmt.Fprint(stderr, r.skippedText())
 		fmt.Fprint(stderr, r.outOfBandText())
+		fmt.Fprint(stderr, r.ephemeralText())
 	}
 }
 

@@ -24,8 +24,8 @@ import (
 	"sync"
 )
 
-// ResourceBlock is a single resource, data or import block extracted from a
-// .tf file.
+// ResourceBlock is a single resource, data, ephemeral or import block
+// extracted from a .tf file.
 type ResourceBlock struct {
 	Type string // terraform resource type, e.g. "aws_backup_vault"
 	// Name is the terraform resource name, e.g. "this". An import block has no
@@ -33,7 +33,7 @@ type ResourceBlock struct {
 	// attribute, with any count or for_each index kept as terraform writes it
 	// (this[0], this["k"]).
 	Name       string
-	Mode       string   // "resource", "data" or "import"
+	Mode       string   // "resource", "data", "ephemeral" or "import"
 	Filename   string   // path to the .tf file (populated by ParseDir)
 	Line       int      // 1-based line number of the resource declaration
 	Attributes []string // top-level attribute names set in the resource body
@@ -108,7 +108,7 @@ func readFileAt(path string) ([]byte, error) {
 }
 
 // ParseDir walks a directory recursively, parses all .tf files, and extracts
-// every resource and data block of known cloud types (aws_*). Modules that a
+// every resource, data and ephemeral block of known cloud types (aws_*). Modules that a
 // local module "source" names are parsed too, whether they sit inside the
 // walked tree or beside it, because a call is the only thing that decides
 // whether their resources are created.
@@ -218,7 +218,7 @@ func resourcesOf(blocks []*bodyBlock) []ResourceBlock {
 			})
 			continue
 		}
-		if b.kind != "resource" && b.kind != "data" {
+		if b.kind != "resource" && b.kind != "data" && b.kind != "ephemeral" {
 			continue
 		}
 		if !strings.HasPrefix(b.typ, "aws_") {

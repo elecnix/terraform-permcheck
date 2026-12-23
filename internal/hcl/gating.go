@@ -47,7 +47,7 @@ func newDirConfig(dir string) *dirConfig {
 func (c *dirConfig) absorb(blocks []*bodyBlock) {
 	for _, b := range blocks {
 		switch b.kind {
-		case "resource", "data":
+		case "resource", "data", "ephemeral":
 			c.resources = append(c.resources, b)
 		case "variable":
 			decl := &variableDecl{name: b.name, nullable: true}
@@ -321,8 +321,8 @@ func callCreatesNoInstance(env *evalEnv, call *moduleCall, root string) (string,
 	return "", false
 }
 
-// blockAbsent reports whether a resource or data block creates no instance,
-// and says why. It returns false when any call or context may create one,
+// blockAbsent reports whether a resource, data or ephemeral block creates no
+// instance, and says why. It returns false when any call or context may create one,
 // including when the evaluator cannot tell.
 func blockAbsent(b *bodyBlock, ctxs []*gateContext, callers []callSite, zeroCalls map[*moduleCall]string, root string) (string, bool) {
 	// A module that no call creates makes every block in it absent, gated

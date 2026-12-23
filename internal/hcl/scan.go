@@ -38,10 +38,10 @@ type exprAttr struct {
 }
 
 // bodyBlock is one block of a terraform file that matters to a check: a
-// resource, a data source, a variable, a module call, an import or a locals
-// block.
+// resource, a data source, an ephemeral resource, a variable, a module call,
+// an import or a locals block.
 type bodyBlock struct {
-	kind  string // "resource", "data", "variable", "module", "import" or "locals"
+	kind  string // "resource", "data", "ephemeral", "variable", "module", "import" or "locals"
 	typ   string // resource and data: the terraform type
 	name  string // resource, data, variable and module: the label
 	file  string
@@ -229,7 +229,7 @@ func scanBlocks(file string, toks []token) []*bodyBlock {
 			continue
 		}
 		switch t.text {
-		case "resource", "data":
+		case "resource", "data", "ephemeral":
 			labels, open, ok := blockLabels(toks, i+1, 2)
 			if !ok {
 				i++

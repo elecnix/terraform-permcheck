@@ -51,6 +51,13 @@ import (
 //	        ]
 //	      }
 //	    },
+//	    "ephemeral.aws_widget": {
+//	      "ops": {
+//	        "open": [
+//	          {"action":"demo:GetWidgetValue"}
+//	        ]
+//	      }
+//	    },
 //	    "aws_gadget": {
 //	      "providers": ["5"],
 //	      "ops": {...}
@@ -58,15 +65,22 @@ import (
 //	  }
 //	}
 //
-// A key of "resources" is a terraform resource type, or "data." followed by
-// a terraform data source type. A data source key cannot collide with a
-// resource type, and a data source of the same name as a resource (an
-// aws_kms_key data source and resource, say) has an entry of its own. A data
-// source entry lists its "read" operation only: the calls the provider's read
-// function makes. A read that needs no permission has an empty "read" list.
-// A data source the parser could not read is left out of the table, so a
-// consumer reports its type as unresolved rather than as needing nothing,
-// since no source fills in a data source it lacks.
+// A key of "resources" is a terraform resource type, "data." followed by a
+// terraform data source type, or "ephemeral." followed by a terraform
+// ephemeral resource type. The three prefixes keep keys of the three kinds
+// apart: a data source or ephemeral resource of the same name as a resource
+// (an aws_kms_key or aws_kms_secrets resource, data source and ephemeral
+// resource, say) has an entry of its own. A data source entry lists its
+// "read" operation only: the calls the provider's read function makes. An
+// ephemeral resource entry lists the lifecycle operations its type
+// implements, "open", "renew" and "close": the calls the provider's Open,
+// Renew and Close methods make. A renew or a close the type inherits from the
+// provider framework's no-op base is absent, so most entries carry "open"
+// only. A read or an open that needs no permission has an empty list. A data
+// source the parser could not read, or an ephemeral resource whose open it
+// could not read, is left out of the table, so a consumer reports its type as
+// unresolved rather than as needing nothing, since no source fills in a type
+// it lacks.
 //
 // refs maps each major version to the provider ref its requirements come
 // from. Anything every version has is written once, as format 1 wrote it.
@@ -92,13 +106,14 @@ const formatVersion = 2
 const providerName = "hashicorp/terraform-provider-aws"
 
 // Version is the requirements of one provider version, as its parse found
-// them: an input of Generate. A key of Schemas is a resource type, or
-// "data." followed by a data source type.
+// them: an input of Generate. A key of Schemas is a resource type, "data."
+// followed by a data source type, or "ephemeral." followed by an ephemeral
+// resource type.
 type Version struct {
 	// Ref is the provider ref, such as "v5.100.0".
 	Ref string
-	// Schemas maps each terraform resource type and each "data." data
-	// source type to its schema.
+	// Schemas maps each terraform resource type, each "data." data source
+	// type and each "ephemeral." ephemeral resource type to its schema.
 	Schemas map[string]*iam.Schema
 }
 
