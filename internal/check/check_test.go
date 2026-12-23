@@ -479,9 +479,11 @@ func TestRun_ImportRequiresReadAndImportActions(t *testing.T) {
 	}
 }
 
-// TestRun_ImportNeedsReadNotCreate verifies that an import does not fall back
-// to the create requirements when the schema has no import operation, and
-// needs nothing create does not when the policy grants the read actions.
+// TestRun_ImportNeedsReadNotCreate verifies that an import takes only its
+// read requirements and does not fall back to the create requirements when the
+// schema has no import operation: a policy granting only the read action
+// covers the import, and a policy granting only the create action still
+// reports the read action.
 func TestRun_ImportNeedsReadNotCreate(t *testing.T) {
 	schema := &iam.Schema{
 		TypeName: "aws_example_thing",
@@ -501,11 +503,13 @@ func TestRun_ImportNeedsReadNotCreate(t *testing.T) {
 	if got := actions(res.Missing); !reflect.DeepEqual(got, want) {
 		t.Fatalf("missing = %v, want %v", got, want)
 	}
-	res, err = Run(in, allowing("example:CreateThing", "example:DescribeThing"), Options{Resolver: fakeResolver{"aws_example_thing": schema}})
+	// Only the read action is granted: a fallback to create would report
+	// example:CreateThing here.
+	res, err = Run(in, allowing("example:DescribeThing"), Options{Resolver: fakeResolver{"aws_example_thing": schema}})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	if len(res.Missing) != 0 {
-		t.Errorf("missing = %v, want none when the read action is granted", actions(res.Missing))
+		t.Errorf("missing = %v, want none when only the read action is granted", actions(res.Missing))
 	}
 }
