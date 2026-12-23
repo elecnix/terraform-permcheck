@@ -86,3 +86,20 @@ func TestLinkValueARNPatterns_Secret(t *testing.T) {
 		}
 	}
 }
+
+// A resource_accounts key is an ARN whose account field is empty, and its
+// patterns cover a bucket's objects. A string that is not such an ARN gives
+// no patterns rather than a panic, so a direct caller of the check cannot
+// crash it.
+func TestResourceAccountPatterns(t *testing.T) {
+	for _, bad := range []string{"", "app-data", "s3://app-data", "arn:aws", "arn:aws:s3"} {
+		if got := ResourceAccountPatterns(bad); got != nil {
+			t.Errorf("ResourceAccountPatterns(%q) = %v, want nil", bad, got)
+		}
+	}
+	got := ResourceAccountPatterns("arn:aws:s3:::app-data")
+	want := []string{"arn:aws:s3:::app-data", "arn:aws:s3:::app-data/*"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("ResourceAccountPatterns(bucket) = %v, want %v", got, want)
+	}
+}

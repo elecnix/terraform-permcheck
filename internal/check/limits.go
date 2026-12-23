@@ -167,7 +167,14 @@ func rcpLimits(rcps map[string][]string) ([]principal.Limit, error) {
 func resourceAccountsConfig(accounts map[string]string) []principal.ResourceAccount {
 	var out []principal.ResourceAccount
 	for _, arn := range slices.Sorted(maps.Keys(accounts)) {
-		out = append(out, principal.ResourceAccount{Patterns: iam.ResourceAccountPatterns(arn), Account: accounts[arn]})
+		patterns := iam.ResourceAccountPatterns(arn)
+		if patterns == nil {
+			// Not an ARN with an empty account field. The config rejects
+			// such a key, and a pattern it gave nothing to match applies to
+			// no need.
+			continue
+		}
+		out = append(out, principal.ResourceAccount{Patterns: patterns, Account: accounts[arn]})
 	}
 	return out
 }
