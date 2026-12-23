@@ -58,9 +58,18 @@ func (l PolicyLink) MatchOutside(r OutsidePrincipal) LinkMatch {
 		if o.Type != r.Type {
 			return LinkNo
 		}
-		if o.ARN != "" && r.ARN != "" {
+		switch {
+		case o.ARN != "" && r.ARN != "":
 			if strings.EqualFold(o.ARN, r.ARN) {
 				return LinkYes
+			}
+			return LinkNo
+		case o.ARN != "" || r.ARN != "":
+			// One side gives an ARN and the other only a name: the provider
+			// resolves a name in the account of its credentials, which the
+			// plan doesn't show, so the name may be the principal of the ARN.
+			if o.Name != "" && strings.EqualFold(o.Name, r.Name) {
+				return LinkMaybe
 			}
 			return LinkNo
 		}

@@ -54,6 +54,16 @@ func secretARPattern(name string) string {
 	return "arn:*:secretsmanager:*:*:secret:" + name + "-??????"
 }
 
+// secretARNPatternsOfValue builds the ARN pattern of a secret from the known
+// value of a link attribute that names it: the ARN itself, or its name, which
+// gets the random suffix AWS appends.
+func secretARNPatternsOfValue(v string) []string {
+	if isARN(v) {
+		return []string{v}
+	}
+	return []string{secretARPattern(v)}
+}
+
 // sqsQueueARNPatterns builds the ARN pattern of a planned SQS queue from its
 // name, the last ARN segment. It returns nil when the name is unknown.
 func sqsQueueARNPatterns(queue *plan.ResourceChange) []string {
@@ -182,7 +192,7 @@ type ownARN struct {
 // onto the functions that build its ARN patterns. A type that the plan reads
 // resource policies for has a row here.
 var ownARNPatterns = map[string]ownARN{
-	"aws_secretsmanager_secret": {service: "secretsmanager", derive: secretARNPatterns, value: func(name string) []string { return []string{secretARPattern(name)} }},
+	"aws_secretsmanager_secret": {service: "secretsmanager", derive: secretARNPatterns, value: secretARNPatternsOfValue},
 	"aws_s3_bucket":             {service: "s3", derive: attributePatterns("bucket", s3BucketARNPatterns), value: s3BucketARNPatterns, objects: true},
 	"aws_sqs_queue":             {service: "sqs", derive: sqsQueueARNPatterns, value: sqsQueueURLPatterns},
 	"aws_sns_topic":             {service: "sns", derive: snsTopicARNPatterns},
