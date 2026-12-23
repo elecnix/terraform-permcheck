@@ -1343,13 +1343,13 @@ notice: user arn:aws:iam::123456789012:user/ci is outside the plan, and other st
 ```
 
 A finding of a mapped need shows the label, as in
-`needs "FetchSecrets" of task`. The `json` report adds these keys only when a
-run checks a mapped need:
+`needs "FetchSecrets" of task`. A finding that the permissions boundary makes
+missing carries `boundary`: the address of the `aws_iam_policy` or
+`data "aws_iam_policy"` that holds the boundary of a mapped principal, or the
+`--boundary-file` path of a plan check. The `json` report adds these keys only
+when a run checks a mapped need:
 
 - `principal` on each finding of a mapped need: the need's label.
-- `boundary` on a finding that the permissions boundary makes missing: the
-  address of the `aws_iam_policy` or `data "aws_iam_policy"` of a mapped
-  principal, or the `--boundary-file` path of a plan check.
 - `policy_sources`: one entry per mapped principal, in label order, with its
   `principal`, the `address`, `name` or `arn` from its entry, and its
   `sources`. A role or user outside the plan also has `complete`, which is

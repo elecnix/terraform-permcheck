@@ -1070,10 +1070,35 @@ func (s Set) CoverageOfEveryResource(action string, strict bool) policy.Result {
 // WorstVerdict reports whether the set grants action on every one of targets,
 // which is the worst of its verdicts over the targets (see Set). With no
 // targets the action alone decides, as in Coverage.
+//
+// A Missing verdict names the boundary only when the boundary is why every
+// target that is missing falls short. When the identity policies grant the
+// action on no target, or miss a target of their own, that gap is what the
+// finding must point at: the boundary changed nothing there, so the result
+// keeps the identity policies' verdict and names no boundary.
 func (s Set) WorstVerdict(action string, targets [][]string, conds policy.Conditions, strict bool) policy.Result {
-	return policy.WorstOverTargets(targets, func(forms []string) policy.Result {
-		return s.Coverage(action, forms, conds, strict)
-	})
+	if len(targets) == 0 {
+		return s.Coverage(action, nil, conds, strict)
+	}
+	worst := policy.Result{Verdict: policy.Covered}
+	missing := false // worst is Missing, and every missing target so far is the boundary's
+	for _, forms := range targets {
+		res := s.Coverage(action, forms, conds, strict)
+		switch res.Verdict {
+		case policy.Missing:
+			if res.Boundary == "" {
+				return res
+			}
+			if !missing {
+				worst, missing = res, true
+			}
+		case policy.Unverified:
+			if !missing {
+				worst = res
+			}
+		}
+	}
+	return worst
 }
 
 // verdict combines the verdicts that coverage gives for each document of the
