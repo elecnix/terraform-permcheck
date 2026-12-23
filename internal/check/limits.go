@@ -63,9 +63,14 @@ func principalLimits(label string, entry principal.Entry, rcpLimits []principal.
 		if rc.Type != principal.VPCEndpointType {
 			return nil, fmt.Errorf("principals[%q]: vpc_endpoints: address %s has the type %s, and must be an %s", label, address, rc.Type, principal.VPCEndpointType)
 		}
-		service := endpointService(rc.AttributeValues["service_name"])
-		if service == "" {
-			return nil, fmt.Errorf("principals[%q]: vpc_endpoints: the plan doesn't know the service_name of %s, so the check can't tell which needs take the path through it", label, address)
+		service, applies, err := endpointService(rc.AttributeValues["service_name"])
+		if err != nil {
+			return nil, fmt.Errorf("principals[%q]: vpc_endpoints: %w of %s, so the check can't tell which needs take the path through it", label, err, address)
+		}
+		if !applies {
+			// AWS gives the endpoint policy of an endpoint service of another
+			// provider no effect, so the endpoint limits nothing.
+			continue
 		}
 		text := rc.AttributeValues["policy"]
 		var src plan.PolicySource
@@ -104,15 +109,43 @@ func rcpLimits(rcps map[string][]string) ([]principal.Limit, error) {
 	return out, nil
 }
 
-// endpointService returns the service prefix of a VPC endpoint's service
-// name, such as sqs for com.amazonaws.us-east-1.sqs, or "" when the plan
-// doesn't know the name.
-func endpointService(serviceName string) string {
-	i := strings.LastIndex(serviceName, ".")
-	if i < 0 || i == len(serviceName)-1 {
-		return ""
+// endpointService returns the action service prefix of the AWS service that a
+// VPC endpoint's service_name names, and whether an endpoint policy applies
+// to it at all. It returns an error when the plan doesn't know the name or
+// it isn't an AWS service name. The name of an AWS service is
+// com.amazonaws.<region>.<service>, and the service part may hold several
+// labels: com.amazonaws.us-east-1.ecr.dkr is the ECR Docker endpoint, whose
+// needs are ecr actions, and com.amazonaws.us-east-1.monitoring is the
+// CloudWatch endpoint, whose needs are cloudwatch actions. An endpoint for an
+// endpoint service of another provider (com.amazonaws.vpce.<region>.<id>) has
+// no service prefix, and AWS allows full access through it whatever its
+// policy says
+// (https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html).
+func endpointService(serviceName string) (service string, applies bool, err error) {
+	name := strings.ToLower(strings.TrimSpace(serviceName))
+	if name == "" {
+		return "", false, fmt.Errorf("the plan doesn't know the service_name")
 	}
-	return strings.ToLower(serviceName[i+1:])
+	name = strings.TrimPrefix(name, "cn.")
+	rest, ok := strings.CutPrefix(name, "com.amazonaws.")
+	if !ok {
+		return "", false, fmt.Errorf("service_name %q is not an AWS service name, such as com.amazonaws.us-east-1.sqs", serviceName)
+	}
+	if strings.HasPrefix(rest, "vpce.") {
+		return "", false, nil
+	}
+	// rest is <region>.<service>.
+	_, svc, found := strings.Cut(rest, ".")
+	if !found || svc == "" {
+		return "", false, fmt.Errorf("service_name %q is not an AWS service name, such as com.amazonaws.us-east-1.sqs", serviceName)
+	}
+	// The first label of the service part is the action service prefix, apart
+	// from CloudWatch, whose endpoint is named monitoring.
+	first, _, _ := strings.Cut(svc, ".")
+	if first == "monitoring" {
+		return "cloudwatch", true, nil
+	}
+	return first, true, nil
 }
 
 // limitKinds returns the kinds of the limits in the order of their first

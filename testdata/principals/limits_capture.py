@@ -39,6 +39,7 @@ entries = [
             allow("logs:PutLogEvents", f"arn:aws:logs:us-east-1:{ACCOUNT}:log-group:app:*"),
             allow("iam:ListRoles", "*"),
             allow("sqs:ListQueues", "*"),
+            allow("ecr:GetAuthorizationToken", "*"),
         ])}),
     change("aws_iam_policy.session_s3", "aws_iam_policy", "session_s3", {
         "name": "app-session-s3", "path": "/", "arn": f"arn:aws:iam::{ACCOUNT}:policy/app-session-s3", "id": "app-session-s3",
@@ -70,6 +71,24 @@ entries = [
             "Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::app-worker-data/*",
             "Principal": {"AWS": f"arn:aws:iam::{ACCOUNT}:role/app-worker"}}])},
         expressions={"policy": {}, "bucket": {"references": ["aws_s3_bucket.worker_data.id", "aws_s3_bucket.worker_data"]}}),
+    # The ECR Docker endpoint: its needs are ecr actions.
+    change("aws_vpc_endpoint.ecr_dkr", "aws_vpc_endpoint", "ecr_dkr", {
+        "service_name": "com.amazonaws.us-east-1.ecr.dkr", "vpc_id": "vpc-0", "id": "vpce-3",
+        "policy": doc([{"Effect": "Allow", "Principal": "*", "Action": "logs:PutLogEvents", "Resource": "*"}])}),
+    # An endpoint for an endpoint service of another provider: AWS gives its
+    # policy no effect.
+    change("aws_vpc_endpoint.gwlb", "aws_vpc_endpoint", "gwlb", {
+        "service_name": "com.amazonaws.vpce.us-east-1.vpce-svc-0abc", "vpc_id": "vpc-0", "id": "vpce-4",
+        "policy": doc([{"Effect": "Allow", "Principal": "*", "Action": "logs:PutLogEvents", "Resource": "*"}])}),
+    # A bucket policy that grants a session of the worker role, which a
+    # session policy does not limit.
+    change("aws_s3_bucket.worker_session", "aws_s3_bucket", "worker_session", {
+        "bucket": "app-worker-session", "arn": "arn:aws:s3:::app-worker-session", "id": "app-worker-session", "force_destroy": False}),
+    change("aws_s3_bucket_policy.worker_session", "aws_s3_bucket_policy", "worker_session", {
+        "bucket": "app-worker-session", "id": "app-worker-session", "policy": doc([{
+            "Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::app-worker-session/*",
+            "Principal": {"AWS": f"arn:aws:sts::{ACCOUNT}:assumed-role/app-worker/session"}}])},
+        expressions={"policy": {}, "bucket": {"references": ["aws_s3_bucket.worker_session.id", "aws_s3_bucket.worker_session"]}}),
     # No policy is configured, so AWS attaches the default policy, which allows everything.
     change("aws_vpc_endpoint.s3_default", "aws_vpc_endpoint", "s3_default", {
         "service_name": "com.amazonaws.us-east-1.s3", "vpc_id": "vpc-0", "id": "vpce-2", "policy": None}),

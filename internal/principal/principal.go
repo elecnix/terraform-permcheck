@@ -158,7 +158,10 @@ func validateEntry(label string, e Entry) error {
 	case e.Type != "" && e.Type != TypeRole && e.Type != TypeUser:
 		return fmt.Errorf("principals[%q]: type %q must be %q or %q", label, e.Type, TypeRole, TypeUser)
 	case e.Name != "":
-		return validateName(label, e.Name)
+		if err := validateName(label, e.Name); err != nil {
+			return err
+		}
+		return validateLimitPolicies(label, e)
 	case e.ARN != "":
 		if err := validateARN(label, e.ARN); err != nil {
 			return err

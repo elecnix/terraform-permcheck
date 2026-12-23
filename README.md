@@ -960,8 +960,10 @@ Each key of the map is a 12-digit account id or an ARN pattern of the
 resources the documents cover. A need on a resource the key doesn't cover
 isn't checked against them. An ARN pattern the plan can't decide covers the
 need, such as one with a cross-segment wildcard, makes the need unverified
-with the reason `resource_scope` under `--strict-resources`, because a
-Missing verdict must stay provable. The RCP list names the services that
+with the reason `resource_scope` under `--strict-resources`, and so does an
+account key when the need's resource ARN has no account field, such as an S3
+bucket ARN, since the plan doesn't say which account holds that resource.
+Both keep a Missing verdict provable. The RCP list names the services that
 support RCPs; a need of any other service isn't checked against them, and
 neither is `kms:RetireGrant`. A need on `*` or without resources acts on no
 particular resource of the account, so no RCP applies to it. PermCheck
@@ -988,8 +990,12 @@ endpoint must also pass it
 ([endpoint policies](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html)).
 Each entry is the terraform address of an `aws_vpc_endpoint` of the plan.
 Its `policy` is the document, and its `service_name` gives the service whose
-needs go through the endpoint: `com.amazonaws.us-east-1.sqs` covers the
-`sqs` actions. Each need of that service must pass the policy, read with its
+needs go through the endpoint: `com.amazonaws.us-east-1.sqs` covers the `sqs`
+actions, `com.amazonaws.us-east-1.ecr.dkr` covers the `ecr` actions, and
+`com.amazonaws.us-east-1.monitoring` covers the `cloudwatch` actions. An
+endpoint for an endpoint service of another provider,
+`com.amazonaws.vpce.<region>.<id>`, has no endpoint policy effect, so it
+limits nothing. Each need of that service must pass the policy, read with its
 `Principal` and `NotPrincipal` elements as a resource policy is. An endpoint
 whose configuration sets no policy has the default policy, which allows
 full access, so it limits nothing. An endpoint whose policy terraform

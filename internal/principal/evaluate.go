@@ -285,10 +285,17 @@ func rcpCovers(key, action, resource string) LimitMatch {
 		return LimitNo
 	}
 	if len(key) == 12 && strings.Trim(key, "0123456789") == "" {
-		if arnAccount(resource) == key {
+		switch account := arnAccount(resource); {
+		case account == key:
 			return LimitYes
+		case account == "":
+			// The plan doesn't say which account holds the resource, as for
+			// an S3 bucket ARN whose account field is empty (see
+			// crossAccount). The RCP may cover it.
+			return LimitMaybe
+		default:
+			return LimitNo
 		}
-		return LimitNo
 	}
 	overlap, decidable := policy.ARNOverlap(resource, key)
 	switch {
@@ -553,8 +560,11 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 		if len(boundaries) > 0 {
 			set.Boundary = policy.Merge(boundaries...)
 			set.BoundaryName = strings.Join(boundaryNames, " or ")
-			set.BeyondBoundary = policy.Merge(beyond...)
 		}
+		// BeyondBoundary holds the resource policy grants that neither a
+		// permissions boundary nor a session policy limits. A session policy
+		// reads it whether or not the principal has a permissions boundary.
+		set.BeyondBoundary = policy.Merge(beyond...)
 		for _, l := range limits {
 			switch l.match(action, resource) {
 			case LimitNo:

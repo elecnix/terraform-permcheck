@@ -596,6 +596,9 @@ func PolicySources(changes []*ResourceChange, data []DataSource) []PolicySource 
 // It reports false for a managed policy that the plan doesn't contain, such
 // as an AWS managed policy without a data source.
 func ManagedPolicyText(arn string, changes []*ResourceChange, data []DataSource) (address, text string, found bool) {
+	if arn == "" {
+		return "", "", false
+	}
 	for _, rc := range changes {
 		if rc.Type == policyType && rc.Change != "delete" && rc.AttributeValues["arn"] == arn {
 			return rc.Address, rc.AttributeValues["policy"], true

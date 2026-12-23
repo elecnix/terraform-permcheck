@@ -810,7 +810,7 @@
           "name": "worker",
           "role": "app-worker",
           "id": "worker",
-          "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::app-data/*\"}, {\"Effect\": \"Allow\", \"Action\": \"sqs:SendMessage\", \"Resource\": \"arn:aws:sqs:us-east-1:123456789012:app-jobs\"}, {\"Effect\": \"Allow\", \"Action\": \"logs:PutLogEvents\", \"Resource\": \"arn:aws:logs:us-east-1:123456789012:log-group:app:*\"}, {\"Effect\": \"Allow\", \"Action\": \"iam:ListRoles\", \"Resource\": \"*\"}, {\"Effect\": \"Allow\", \"Action\": \"sqs:ListQueues\", \"Resource\": \"*\"}]}"
+          "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::app-data/*\"}, {\"Effect\": \"Allow\", \"Action\": \"sqs:SendMessage\", \"Resource\": \"arn:aws:sqs:us-east-1:123456789012:app-jobs\"}, {\"Effect\": \"Allow\", \"Action\": \"logs:PutLogEvents\", \"Resource\": \"arn:aws:logs:us-east-1:123456789012:log-group:app:*\"}, {\"Effect\": \"Allow\", \"Action\": \"iam:ListRoles\", \"Resource\": \"*\"}, {\"Effect\": \"Allow\", \"Action\": \"sqs:ListQueues\", \"Resource\": \"*\"}, {\"Effect\": \"Allow\", \"Action\": \"ecr:GetAuthorizationToken\", \"Resource\": \"*\"}]}"
         },
         "after_unknown": {}
       }
@@ -930,6 +930,81 @@
           "bucket": "app-worker-data",
           "id": "app-worker-data",
           "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::app-worker-data/*\", \"Principal\": {\"AWS\": \"arn:aws:iam::123456789012:role/app-worker\"}}]}"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_vpc_endpoint.ecr_dkr",
+      "mode": "managed",
+      "type": "aws_vpc_endpoint",
+      "name": "ecr_dkr",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "service_name": "com.amazonaws.us-east-1.ecr.dkr",
+          "vpc_id": "vpc-0",
+          "id": "vpce-3",
+          "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": \"*\", \"Action\": \"logs:PutLogEvents\", \"Resource\": \"*\"}]}"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_vpc_endpoint.gwlb",
+      "mode": "managed",
+      "type": "aws_vpc_endpoint",
+      "name": "gwlb",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "service_name": "com.amazonaws.vpce.us-east-1.vpce-svc-0abc",
+          "vpc_id": "vpc-0",
+          "id": "vpce-4",
+          "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": \"*\", \"Action\": \"logs:PutLogEvents\", \"Resource\": \"*\"}]}"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket.worker_session",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "worker_session",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "bucket": "app-worker-session",
+          "arn": "arn:aws:s3:::app-worker-session",
+          "id": "app-worker-session",
+          "force_destroy": false
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_policy.worker_session",
+      "mode": "managed",
+      "type": "aws_s3_bucket_policy",
+      "name": "worker_session",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "bucket": "app-worker-session",
+          "id": "app-worker-session",
+          "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::app-worker-session/*\", \"Principal\": {\"AWS\": \"arn:aws:sts::123456789012:assumed-role/app-worker/session\"}}]}"
         },
         "after_unknown": {}
       }
@@ -1467,6 +1542,22 @@
               "references": [
                 "aws_s3_bucket.worker_data.id",
                 "aws_s3_bucket.worker_data"
+              ]
+            }
+          }
+        },
+        {
+          "address": "aws_s3_bucket_policy.worker_session",
+          "mode": "managed",
+          "type": "aws_s3_bucket_policy",
+          "name": "worker_session",
+          "provider_config_key": "aws",
+          "expressions": {
+            "policy": {},
+            "bucket": {
+              "references": [
+                "aws_s3_bucket.worker_session.id",
+                "aws_s3_bucket.worker_session"
               ]
             }
           }

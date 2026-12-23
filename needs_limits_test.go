@@ -284,6 +284,13 @@ func TestRCP_ServiceListAndUnscopedNeeds(t *testing.T) {
 	star := limitConfig(t, "worker", "", `"resource_control_policies": {"123456789012": ["`+rcp+`"]}`,
 		[2]string{"ListQueues", listQueuesNeed})
 	checkLimitCase(t, star, nil, nil)
+	// A need on an S3 bucket ARN names a resource whose account the plan
+	// doesn't know, because the ARN has no account field. An RCP keyed by an
+	// account may cover it: covered by default, unverified resource_scope
+	// under --strict-resources.
+	unknownAccount := limitConfig(t, "worker", "", `"resource_control_policies": {"123456789012": ["`+rcp+`"]}`,
+		[2]string{"ReadData", limitReadData})
+	checkLimitCase(t, unknownAccount, nil, []string{"ReadData s3:GetObject unverified resource_scope"})
 }
 
 // An RCP key that is an ARN pattern with a cross-segment wildcard does not
@@ -367,6 +374,23 @@ func TestSessionPolicy_DoesNotLimitGrantToSession(t *testing.T) {
 	checkLimitCase(t, config, nil, []string{"ReadShared s3:GetObject unverified condition"})
 }
 
+// A resource policy grant to a session ARN is not limited by a session
+// policy, whether or not the principal has a permissions boundary. The worker
+// role has no permissions boundary, and the bucket policy of app-worker-session
+// grants a session of it. The session policy allows logs only and doesn't deny
+// the need: covered by default, unverified with the reason condition under
+// --strict-resources, as for a session grant to a role without a session
+// policy.
+func TestSessionPolicy_DoesNotLimitSessionGrantWithoutBoundary(t *testing.T) {
+	dir := t.TempDir()
+	sp := writeLimitFile(t, dir, "logs-only.json", allowOnly("logs:PutLogEvents"))
+	readWorkerSession := `"actions": ["s3:GetObject"], "resources": ["arn:aws:s3:::app-worker-session/report.csv"]`
+	withSP := limitConfig(t, "worker", `"session_policy_files": ["`+sp+`"]`, "", [2]string{"ReadSession", readWorkerSession})
+	checkLimitCase(t, withSP, nil, []string{"ReadSession s3:GetObject unverified condition"})
+	noSP := limitConfig(t, "worker", "", "", [2]string{"ReadSession", readWorkerSession})
+	checkLimitCase(t, noSP, nil, []string{"ReadSession s3:GetObject unverified condition"})
+}
+
 // The session policy is a boundary like the permissions boundary, so an
 // explicit Deny in it denies the need, and it limits a grant to the role's
 // ARN.
@@ -406,6 +430,21 @@ func TestVPCEndpoint_LimitForItsService(t *testing.T) {
 	if line := "      not allowed by the policy of VPC endpoint aws_vpc_endpoint.sqs\n"; !strings.Contains(text, line) {
 		t.Errorf("text report has no line %q:\n%s", line, text)
 	}
+}
+
+// An endpoint of a dotted service name covers the needs of its action
+// service prefix: the ECR Docker endpoint, com.amazonaws.us-east-1.ecr.dkr,
+// limits ecr actions. An endpoint for an endpoint service of another
+// provider, com.amazonaws.vpce.<region>.<id>, has no endpoint policy effect.
+func TestVPCEndpoint_ServiceNames(t *testing.T) {
+	ecr := limitConfig(t, "worker", `"vpc_endpoints": ["aws_vpc_endpoint.ecr_dkr"]`, "",
+		[2]string{"EcrAuth", `"actions": ["ecr:GetAuthorizationToken"], "resources": ["*"]`})
+	checkLimitCase(t, ecr,
+		[]string{"EcrAuth ecr:GetAuthorizationToken limit vpc_endpoint_policy aws_vpc_endpoint.ecr_dkr"},
+		[]string{"EcrAuth ecr:GetAuthorizationToken limit vpc_endpoint_policy aws_vpc_endpoint.ecr_dkr"})
+	gwlb := limitConfig(t, "worker", `"vpc_endpoints": ["aws_vpc_endpoint.gwlb"]`, "",
+		[2]string{"ReadData", limitReadData})
+	checkLimitCase(t, gwlb, nil, nil)
 }
 
 // An endpoint policy whose text is known only after apply may limit the
@@ -571,6 +610,8 @@ func TestLimits_Errors(t *testing.T) {
 		"bad scp document": `{"principals": {"worker": {"address": "aws_iam_role.worker", "scp_files": ["` + writeLimitFile(t, dir, "bad.json", "{not json") + `"]}},
 			"needs": [{"sid": "S", "principal": "worker", ` + limitReadData + `}]}`,
 		"bad session ARN": `{"principals": {"worker": {"address": "aws_iam_role.worker", "session_policy_arns": ["arn:aws:s3:::app-data/*"]}},
+			"needs": [{"sid": "S", "principal": "worker", ` + limitReadData + `}]}`,
+		"empty session ARN": `{"principals": {"worker": {"address": "aws_iam_role.worker", "session_policy_arns": [""]}},
 			"needs": [{"sid": "S", "principal": "worker", ` + limitReadData + `}]}`,
 		"endpoint type": `{"principals": {"worker": {"address": "aws_iam_role.worker", "vpc_endpoints": ["aws_iam_role.worker"]}},
 			"needs": [{"sid": "S", "principal": "worker", ` + limitReadData + `}]}`,
