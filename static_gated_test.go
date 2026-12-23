@@ -254,7 +254,7 @@ func TestStaticHCL_TextReportSaysWhyItSkipped(t *testing.T) {
 
 	for _, want := range []string{
 		"Skipped, no instance is created (3):",
-		"aws_iam_policy_document.reader_trust [" + filepath.Join("modules", "reader", "main.tf") + ":",
+		"data.aws_iam_policy_document.reader_trust [" + filepath.Join("modules", "reader", "main.tf") + ":",
 		"aws_iam_role.reader [" + filepath.Join("modules", "reader", "main.tf") + ":",
 		"aws_iam_role_policy.reader [",
 		"var.reader_role == null ? 0 : 1",

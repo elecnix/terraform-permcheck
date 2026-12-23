@@ -256,7 +256,7 @@ func TestRun_StaticUnresolvedDataSource(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	if got, want := addresses(res.Unresolved), []string{"data.aws_unknown_service_thing.s"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("unresolved = %v, want %v", got, want)
+		t.Fatalf("unresolved = %v, want %v", got, want)
 	}
 	if res.Unresolved[0].Change != plan.Read || res.Checked != 0 {
 		t.Errorf("change = %q, checked = %d; want read, 0", res.Unresolved[0].Change, res.Checked)

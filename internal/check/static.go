@@ -50,13 +50,13 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 	unresolved := make(map[string]bool)
 	counted := make(map[string]bool)
 	for _, b := range blocks {
-		if b.Absent != "" {
-			skipped = append(skipped, Skipped{Resource: b.Type + "." + b.Name, File: b.DisplayPath, Line: b.Line, Reason: b.Absent})
-			continue
-		}
 		typ := b.Type
 		if b.Mode == "data" {
 			typ = "data." + b.Type
+		}
+		if b.Absent != "" {
+			skipped = append(skipped, Skipped{Resource: typ + "." + b.Name, File: b.DisplayPath, Line: b.Line, Reason: b.Absent})
+			continue
 		}
 		if !resolved[typ] {
 			resolved[typ] = true
