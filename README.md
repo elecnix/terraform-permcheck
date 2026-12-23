@@ -565,12 +565,11 @@ outside its list, and doesn't cover a target that a listed pattern contains.
 The check of the plan's resources against the `--policy-*` document applies
 the permissions boundary that `--boundary-file` names, when there is one, and
 leaves out resource-based policies, service control policies, resource
-control policies and session policies. The needs of a mapped role or user
-read the permissions boundary and the resource policies that the plan
-attaches to its role instead of the `--boundary-file`, and they still count
-service control policies, resource control policies and session policies as
-allowing (see
-[Needs of a role or user in the plan](#needs-of-a-role-or-user-in-the-plan)).
+control policies, session policies and VPC endpoint policies. The needs of a
+mapped role or user read the permissions boundary and the resource policies
+that the plan attaches to its role instead of the `--boundary-file`, and
+they count each limit kind as allowing unless the config supplies it (see
+[Limit policies from the config](#limit-policies-from-the-config)).
 
 ### Excluding known false positives
 

@@ -391,6 +391,23 @@ func TestSessionPolicy_DoesNotLimitSessionGrantWithoutBoundary(t *testing.T) {
 	checkLimitCase(t, noSP, nil, []string{"ReadSession s3:GetObject unverified condition"})
 }
 
+// A need that an SCP or another limit already makes missing stays missing
+// when a session policy is also configured, even when a resource policy
+// grants the session ARN: the session policy's beyond-boundary rule doesn't
+// reach the other limits. The SCP allows logs only, the shared bucket policy
+// grants the session ARN of session_reader, and the session policy allows
+// logs only. The finding names the SCP.
+func TestSessionPolicy_KeepsEarlierLimitVerdict(t *testing.T) {
+	dir := t.TempDir()
+	scp := writeLimitFile(t, dir, "scp-logs.json", allowOnly("logs:PutLogEvents"))
+	sp := writeLimitFile(t, dir, "session-logs.json", allowOnly("logs:PutLogEvents"))
+	withSP := limitConfig(t, "session_reader",
+		`"scp_files": ["`+scp+`"], "session_policy_files": ["`+sp+`"]`, "", [2]string{"ReadShared", readShared})
+	checkLimitCase(t, withSP,
+		[]string{"ReadShared s3:GetObject limit scp " + scp},
+		[]string{"ReadShared s3:GetObject limit scp " + scp})
+}
+
 // An explicit Deny in the permissions boundary still denies a need that a
 // resource policy grants to a session ARN, whatever the session policy
 // allows. The worker_denied role's boundary denies s3:GetObject on

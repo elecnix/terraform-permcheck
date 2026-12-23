@@ -214,11 +214,14 @@ func validateLimitPolicies(label string, e Entry) error {
 
 // isManagedPolicyARN reports whether s has the shape of the ARN of an IAM
 // managed policy, such as arn:aws:iam::123456789012:policy/session-scope or
-// arn:aws:iam::aws:policy/ReadOnlyAccess
+// arn:aws:iam::aws:policy/ReadOnlyAccess. An IAM ARN has no region and always
+// has an account field, which is the account id or aws for an AWS managed
+// policy
 // (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html#identifiers-arns).
 func isManagedPolicyARN(s string) bool {
 	parts := strings.SplitN(s, ":", 6)
 	return len(parts) == 6 && parts[0] == "arn" && parts[1] != "" && parts[2] == "iam" &&
+		parts[3] == "" && parts[4] != "" &&
 		strings.HasPrefix(parts[5], "policy/") && len(parts[5]) > len("policy/") && !strings.ContainsAny(s, "*?")
 }
 

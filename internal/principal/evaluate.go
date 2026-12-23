@@ -1370,7 +1370,16 @@ func (s Set) verdict(coverage func(*policy.Document) policy.Result, strict bool)
 // plan doesn't decide applies to the need is reported unverified with the
 // reason resource_scope under strict mode: it can't prove a gap.
 func (s Set) applyLimits(res policy.Result, coverage func(*policy.Document) policy.Result, strict bool) policy.Result {
+	// Session policies go first: each limits the base verdict with the
+	// beyond-boundary rule, and the verdict they produce is then only made
+	// worse by the other limits. Applying a session policy after an SCP, RCP
+	// or endpoint policy would let its beyond-boundary grants discard the
+	// Missing that limit already gave.
+	res = s.applySessionLimits(res, coverage)
 	for _, l := range s.Limits {
+		if l.Session {
+			continue
+		}
 		if l.Maybe {
 			if strict {
 				res = worst(res, policy.Result{Verdict: policy.Unverified, Reason: policy.ReasonResourceScope})
@@ -1384,33 +1393,44 @@ func (s Set) applyLimits(res policy.Result, coverage func(*policy.Document) poli
 			// mode.
 			doc = policy.UnknownSource()
 		}
-		if l.Session {
-			// A session policy limits the identity policies and a resource
-			// policy grant to the principal's ARN, as a permissions boundary
-			// does, and doesn't limit a resource policy grant to a session of
-			// the role. An explicit Deny in the permissions boundary or in any
-			// session policy still denies the need. See the rule of
-			// Set.Boundary.
-			docs := []*policy.Document{s.BeyondBoundary, s.Policies.Denies(), doc.Denies()}
-			if s.Boundary != nil {
-				docs = append(docs, s.Boundary.Denies())
-			}
-			for _, other := range s.Limits {
-				if other.Session && !other.Maybe && other.Doc != nil && !other.Source.Unknown {
-					docs = append(docs, other.Doc.Denies())
-				}
-			}
-			bounded := worst(res, coverage(doc))
-			beyond := coverage(policy.Merge(docs...))
-			res = namedLimit(res, best(bounded, beyond), l)
-			continue
-		}
 		// An SCP, an RCP and an endpoint policy are checked before the
 		// resource-based policy logic, so they limit every grant, including
 		// a resource policy grant to a session of the role.
 		res = namedLimit(res, worst(res, coverage(doc)), l)
 	}
 	return res
+}
+
+// applySessionLimits applies the session policy limits of the set to res. A
+// session policy limits the identity policies and a resource policy grant to
+// the principal's ARN, as a permissions boundary does, and doesn't limit a
+// resource policy grant to a session of the role. An explicit Deny in the
+// permissions boundary or in any session policy still denies the need. See
+// the rule of Set.Boundary.
+func (s Set) applySessionLimits(res policy.Result, coverage func(*policy.Document) policy.Result) policy.Result {
+	cur := res
+	for _, l := range s.Limits {
+		if !l.Session || l.Maybe {
+			continue
+		}
+		doc := l.Doc
+		if l.Source.Unknown {
+			doc = policy.UnknownSource()
+		}
+		docs := []*policy.Document{s.BeyondBoundary, s.Policies.Denies(), doc.Denies()}
+		if s.Boundary != nil {
+			docs = append(docs, s.Boundary.Denies())
+		}
+		for _, other := range s.Limits {
+			if other.Session && !other.Maybe && other.Doc != nil && !other.Source.Unknown {
+				docs = append(docs, other.Doc.Denies())
+			}
+		}
+		bounded := worst(cur, coverage(doc))
+		beyond := coverage(policy.Merge(docs...))
+		cur = namedLimit(cur, best(bounded, beyond), l)
+	}
+	return cur
 }
 
 // namedLimit records the limit that makes after missing when before allowed

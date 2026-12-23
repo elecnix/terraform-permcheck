@@ -253,7 +253,10 @@ func TestParse_LimitPolicies(t *testing.T) {
 		`{"principals": {"ci": {"address": "aws_iam_role.ci", "session_policy_files": [" "]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`:                                "session_policy_files[0]: path is required",
 		`{"principals": {"ci": {"address": "aws_iam_role.ci", "session_policy_arns": ["not-an-arn"]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`:                        "is not the ARN of an IAM managed policy",
 		`{"principals": {"ci": {"address": "aws_iam_role.ci", "session_policy_arns": ["arn:aws:iam::123456789012:role/ci"]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`: "is not the ARN of an IAM managed policy",
-		`{"principals": {"ci": {"address": "aws_iam_role.ci", "vpc_endpoints": ["aws_iam_role.ci"]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`:                         "is not the terraform address of an aws_vpc_endpoint",
+		// An IAM ARN has no region and needs an account field.
+		`{"principals": {"ci": {"address": "aws_iam_role.ci", "session_policy_arns": ["arn:aws:iam:eu-west-1::policy/x"]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`: "is not the ARN of an IAM managed policy",
+		`{"principals": {"ci": {"address": "aws_iam_role.ci", "session_policy_arns": ["arn:aws:iam:::policy/x"]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`:          "is not the ARN of an IAM managed policy",
+		`{"principals": {"ci": {"address": "aws_iam_role.ci", "vpc_endpoints": ["aws_iam_role.ci"]}}, "needs": [{"sid": "S", "principal": "ci", "actions": ["s3:GetObject"]}]}`:                       "is not the terraform address of an aws_vpc_endpoint",
 		`{"resource_control_policies": {"app": ["rcp.json"]}}`:  "a key must be a 12-digit account id or an ARN pattern",
 		`{"resource_control_policies": {"123456789012": []}}`:   "at least one policy file is required",
 		`{"resource_control_policies": {"123456789012": [""]}}`: "path is required",
