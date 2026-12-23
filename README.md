@@ -937,6 +937,20 @@ the data source's values in `prior_state`, and PermCheck reads the `policy`
 attribute from there. When terraform defers the read to the apply, the policy
 text stays unknown.
 
+A `data "aws_iam_policy_document"` whose arguments hold a value terraform
+computes at apply time stays an unknown source too, even when that value is
+the ARN of a resource the plan creates. Terraform's plan JSON records the
+references of an expression and its constant value, not the expression's
+text, so a bare `aws_s3_bucket.b.arn` and a string built from it such as
+`"${aws_s3_bucket.b.arn}/*"`, `"${aws_s3_bucket.b.arn}*"`,
+`join("/", [aws_s3_bucket.b.arn, "*"])` or `format("%s/*", aws_s3_bucket.b.arn)`
+all show the same references. The `policy` attribute that reads the
+document's `json` attribute has the same shape whether it names the attribute
+directly or wraps it in `replace`, `trimspace` or a template. PermCheck
+therefore can't tell what the applied policy says, so it keeps the source
+unknown with its notice. The capture in
+`internal/plan/testdata/computed_document_capture` holds this evidence.
+
 The `permissions_boundary` of an `aws_iam_role` or an `aws_iam_user` is a
 policy ARN. PermCheck finds its text as it finds the text of an attached
 managed policy.
@@ -1263,6 +1277,16 @@ name at apply time. When the plan has both
 `aws_iam_group_policy_attachments_exclusive` for the group, the plan lists
 every policy of the group, and the source goes away.
 
+A `data "aws_iam_policy_document"` that terraform reads during the apply stays
+an unknown source (see [Policies PermCheck reads](#policies-permcheck-reads)):
+the plan JSON doesn't show the text of its expressions, so an expression that
+references a managed resource's `arn` can't be shown to be that ARN rather
+than a string built from it, and the `policy` attribute that reads the
+document's `json` can't be shown to be that JSON rather than a transformed
+string. An AWS managed policy and a customer managed policy that another
+stack creates stay unknown as well, since the plan holds neither; a
+`data "aws_iam_policy"` block with the policy's ARN gives PermCheck its text.
+
 PermCheck assumes that the plan lists every resource policy too. For a
 resource that the plan doesn't contain, or whose policy the plan doesn't set,
 PermCheck sees an empty resource policy, and checks the need against the
@@ -1292,7 +1316,9 @@ The `json` report of a run that checks a mapped need lists these kinds in
 
 A policy source whose text PermCheck can't read is an unknown source:
 
-- a policy whose text terraform computes at apply time.
+- a policy whose text terraform computes at apply time, such as one that
+  reads a computed `aws_iam_policy_document` (see
+  [Policies PermCheck reads](#policies-permcheck-reads)).
 - a managed policy outside the plan, such as an AWS managed policy without a
   data block.
 - a resource policy of a type that PermCheck doesn't read yet. It applies to

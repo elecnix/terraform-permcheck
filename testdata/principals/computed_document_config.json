@@ -1,0 +1,38 @@
+{
+  "principals": {
+    "task": { "address": "aws_iam_role.task" },
+    "reader": { "address": "aws_iam_role.reader" }
+  },
+  "needs": [
+    {
+      "sid": "ReadParams",
+      "principal": "task",
+      "actions": ["ssm:GetParameter"],
+      "resources": ["arn:aws:ssm:us-east-1:123456789012:parameter/app/config"]
+    },
+    {
+      "sid": "VerifyImage",
+      "principal": "task",
+      "actions": ["ecr:DescribeImages"],
+      "resources": ["arn:aws:ecr:us-east-1:123456789012:repository/app"]
+    },
+    {
+      "sid": "GrantedWide",
+      "principal": "reader",
+      "actions": ["ssm:GetParameter"],
+      "resources": ["arn:*:ecr:*:*:repository/app"]
+    },
+    {
+      "sid": "GrantedConcrete",
+      "principal": "reader",
+      "actions": ["ssm:GetParameter"],
+      "resources": ["arn:aws:ecr:us-east-1:123456789012:repository/app"]
+    },
+    {
+      "sid": "GrantedOther",
+      "principal": "reader",
+      "actions": ["ssm:GetParameter"],
+      "resources": ["arn:aws:ecr:us-east-1:123456789012:repository/other"]
+    }
+  ]
+}

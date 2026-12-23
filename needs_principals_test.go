@@ -446,3 +446,44 @@ func TestPrincipals_TwoPrincipalsShareASid(t *testing.T) {
 		}
 	}
 }
+
+const (
+	computedDocumentPlan   = "testdata/principals/computed_document.json"
+	computedDocumentConfig = "testdata/principals/computed_document_config.json"
+)
+
+// A policy that reads a computed aws_iam_policy_document stays an unknown
+// source. The plan JSON shows only the references of the document's
+// expressions, not their text, so a bare resource ARN cannot be told apart
+// from a string built from it (see internal/plan's computed document capture).
+// The run reports the needs as unverified with policy_unknown under
+// --strict-resources, with the notice it gives for a computed policy.
+func TestPrincipals_ComputedDocumentStaysUnknown(t *testing.T) {
+	stdout, stderr, err := runValidate(t, "--plan-file", computedDocumentPlan, "--config", computedDocumentConfig)
+	if err != nil {
+		t.Fatalf("default mode: want a pass, got %v\nstderr:\n%s", err, stderr)
+	}
+	if !strings.Contains(stdout, "All required permissions covered") {
+		t.Errorf("stdout = %q, want the all-clear line", stdout)
+	}
+	for _, addr := range []string{"aws_iam_role_policy.reader_params", "aws_iam_role_policy.task_image"} {
+		notice := "notice: " + addr + ": policy text is known only after apply; needs of "
+		if !strings.Contains(stderr, notice) {
+			t.Errorf("stderr has no notice for the computed policy of %s:\n%s", addr, stderr)
+		}
+	}
+	r, err := runValidateJSON(t, "--plan-file", computedDocumentPlan, "--config", computedDocumentConfig, "--strict-resources")
+	if !errors.Is(err, errGapsFound) {
+		t.Fatalf("strict mode: want errGapsFound, got %v", err)
+	}
+	want := []string{
+		"GrantedWide ssm:GetParameter unverified policy_unknown",
+		"GrantedConcrete ssm:GetParameter unverified policy_unknown",
+		"GrantedOther ssm:GetParameter unverified policy_unknown",
+		"ReadParams ssm:GetParameter unverified policy_unknown",
+		"VerifyImage ecr:DescribeImages unverified policy_unknown",
+	}
+	if got := verdicts(r); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("strict findings =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
