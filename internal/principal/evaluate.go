@@ -35,6 +35,10 @@ type Principal struct {
 	// the plan, whose boundary is a source of the plan, and for an outside
 	// principal whose entry gives none.
 	Boundary *plan.PolicySource
+	// PoliciesOutsidePlan is true when the config's policies_outside_plan
+	// says the plan isn't the whole set of the principal's identity policies
+	// (see Entry.PoliciesOutsidePlan).
+	PoliciesOutsidePlan bool
 }
 
 // resourceType returns the resource type of the principal: aws_iam_role or
@@ -376,10 +380,11 @@ type Result struct {
 	// of a principal outside the plan.
 	Sources []Applied
 	// Complete is true when the plan shows every policy of the principal.
-	// The check assumes it for a role or user in the plan. A role outside
-	// the plan has it when the plan has both exclusive resources for the
-	// role. A user outside the plan never has it, since other stacks may
-	// add it to groups.
+	// The check assumes it for a role or user in the plan whose entry
+	// doesn't set policies_outside_plan. A role outside the plan has it when
+	// the plan has both exclusive resources for the role, and so does a
+	// role in the plan whose entry sets policies_outside_plan. A user never
+	// has it, since other stacks may add it to groups.
 	Complete bool
 	// BoundaryUnknown is true for a role or user outside the plan whose
 	// entry gives no boundary_arn: the plan can't show whether it has a
@@ -1128,7 +1133,7 @@ func applyExclusives(p Principal, sources []plan.PolicySource, links []plan.Link
 			})
 		}
 	}
-	if p.Outside == nil {
+	if p.Outside == nil && !p.PoliciesOutsidePlan {
 		return extra, true
 	}
 	var unlisted []string

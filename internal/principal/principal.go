@@ -60,6 +60,14 @@ type Entry struct {
 	// a role in the plan: from an aws_iam_policy of the plan or a
 	// data "aws_iam_policy" block with the same ARN.
 	BoundaryARN string `json:"boundary_arn,omitempty"`
+	// PoliciesOutsidePlan says that the plan is not the whole set of the
+	// principal's identity policies: other stacks or a person attach inline
+	// or managed policies to it, or add a user to groups. A need of the
+	// principal that no listed policy grants is then an unknown source,
+	// covered by default and unverified with policy_unknown under
+	// --strict-resources, unless the plan has the exclusive resources of
+	// every kind of policy.
+	PoliciesOutsidePlan bool `json:"policies_outside_plan,omitempty"`
 }
 
 // VPCEndpointType is the resource type of a VPC endpoint.

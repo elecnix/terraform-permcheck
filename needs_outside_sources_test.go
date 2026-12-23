@@ -165,3 +165,90 @@ func TestOutsideBoundary_Validation(t *testing.T) {
 		t.Errorf("bad arn: want a usage error, got %v", err)
 	}
 }
+
+// Identity policies attached outside the plan (issue #219). A role or user in
+// the plan is taken to hold every policy the plan lists, unless the config
+// key policies_outside_plan says other stacks may attach more. Then a need no
+// listed policy grants is an unknown source, covered by default and
+// unverified with policy_unknown under --strict-resources, until the plan has
+// the exclusive resources of every kind of policy.
+func TestPoliciesOutsidePlan_InPlanRole(t *testing.T) {
+	role := change("aws_iam_role.task", `"name": "app-task", "arn": "arn:aws:iam::123456789012:role/app-task"`)
+	logsPolicy := change("aws_iam_role_policy.task_logs", `"name": "logs", "role": "app-task", "policy": "`+policyText("Allow", "logs:PutLogEvents")+`"`)
+	inlineExclusive := change("aws_iam_role_policies_exclusive.task", `"role_name": "app-task", "policy_names": ["logs"]`)
+	managedExclusive := change("aws_iam_role_policy_attachments_exclusive.task", `"role_name": "app-task", "policy_arns": []`)
+	needs := `{"sid": "WriteLogs", "principal": "task", "actions": ["logs:PutLogEvents"], "resources": ["arn:aws:logs:us-east-1:123456789012:log-group:app:*"]},
+		{"sid": "ReadParams", "principal": "task", "actions": ["ssm:GetParameter"], "resources": ["arn:aws:ssm:us-east-1:123456789012:parameter/app/*"]}`
+	config := writeConfig(t, t.TempDir(), `{
+		"principals": {"task": {"address": "aws_iam_role.task", "policies_outside_plan": true}},
+		"needs": [`+needs+`]
+	}`)
+	// Without the key the plan lists every policy of the role: the need is
+	// provably missing.
+	plain := writeConfig(t, t.TempDir(), `{
+		"principals": {"task": {"address": "aws_iam_role.task"}},
+		"needs": [`+needs+`]
+	}`)
+	assertVerdicts(t, "without the key", strictVerdicts(t, writePlan(t, role, logsPolicy), plain), []string{"ReadParams ssm:GetParameter"})
+	assertVerdicts(t, "with the key", strictVerdicts(t, writePlan(t, role, logsPolicy), config), []string{"ReadParams ssm:GetParameter unverified policy_unknown"})
+	assertVerdicts(t, "with the key, default mode", verdicts(runOutsideJSON(t, "--plan-file", writePlan(t, role, logsPolicy), "--config", config)), nil)
+	// One exclusive resource leaves the other kind open.
+	assertVerdicts(t, "inline exclusive only", strictVerdicts(t, writePlan(t, role, logsPolicy, inlineExclusive), config), []string{"ReadParams ssm:GetParameter unverified policy_unknown"})
+	// Both make the plan list every policy of the role.
+	assertVerdicts(t, "both exclusives", strictVerdicts(t, writePlan(t, role, logsPolicy, inlineExclusive, managedExclusive), config), []string{"ReadParams ssm:GetParameter"})
+
+	_, stderr, _ := runValidate(t, "--plan-file", writePlan(t, role, logsPolicy), "--config", config)
+	line := `notice: aws_iam_role.task: the config says other stacks may attach inline and managed policies to the role; needs of "task" may be granted by them; an aws_iam_role_policies_exclusive and an aws_iam_role_policy_attachments_exclusive for the role make the plan list every policy of that kind`
+	if !strings.Contains(stderr, line+"\n") {
+		t.Errorf("stderr has no line %q:\n%s", line, stderr)
+	}
+	_, stderr, _ = runValidate(t, "--plan-file", writePlan(t, role, logsPolicy, inlineExclusive, managedExclusive), "--config", config)
+	if strings.Contains(stderr, "may be granted by them") {
+		t.Errorf("with both exclusives: stderr has a notice for attached policies:\n%s", stderr)
+	}
+	// The json report gives complete false for the principal, and true with
+	// both exclusives, as it does for a principal outside the plan.
+	r := outsideReport(t, "--plan-file", writePlan(t, role, logsPolicy), "--config", config)
+	if p := r.PolicySources[0]; p.Complete == nil || *p.Complete {
+		t.Errorf("complete = %v, want false", p.Complete)
+	}
+	r = outsideReport(t, "--plan-file", writePlan(t, role, logsPolicy, inlineExclusive, managedExclusive), "--config", config)
+	if p := r.PolicySources[0]; p.Complete == nil || !*p.Complete {
+		t.Errorf("complete with both exclusives = %v, want true", p.Complete)
+	}
+}
+
+// runOutsideJSON runs the validate command with --format json and returns the
+// decoded report, failing the test on a usage error.
+func runOutsideJSON(t *testing.T, args ...string) principalsJSON {
+	t.Helper()
+	r, err := runValidateJSON(t, args...)
+	if err != nil && !errors.Is(err, errGapsFound) {
+		t.Fatalf("run failed: %v", err)
+	}
+	return r
+}
+
+// A user in the plan with policies_outside_plan never completes: other
+// stacks may add it to groups, and no resource lists every group of a user.
+func TestPoliciesOutsidePlan_InPlanUser(t *testing.T) {
+	user := change("aws_iam_user.ci", `"name": "ci", "arn": "arn:aws:iam::123456789012:user/ci"`)
+	policies := []string{user,
+		change("aws_iam_user_policy.ci_logs", `"name": "logs", "user": "ci", "policy": "`+policyText("Allow", "logs:PutLogEvents")+`"`),
+		change("aws_iam_user_policies_exclusive.ci", `"user_name": "ci", "policy_names": ["logs"]`),
+		change("aws_iam_user_policy_attachments_exclusive.ci", `"user_name": "ci", "policy_arns": []`)}
+	config := writeConfig(t, t.TempDir(), `{
+		"principals": {"ci": {"address": "aws_iam_user.ci", "policies_outside_plan": true}},
+		"needs": [{"sid": "ReadParams", "principal": "ci", "actions": ["ssm:GetParameter"], "resources": ["arn:aws:ssm:us-east-1:123456789012:parameter/app/*"]}]
+	}`)
+	assertVerdicts(t, "with both exclusives", strictVerdicts(t, writePlan(t, policies...), config), []string{"ReadParams ssm:GetParameter unverified policy_unknown"})
+	r := outsideReport(t, "--plan-file", writePlan(t, policies...), "--config", config)
+	if p := r.PolicySources[0]; p.Complete == nil || *p.Complete {
+		t.Errorf("complete = %v, want false", p.Complete)
+	}
+	_, stderr, _ := runValidate(t, "--plan-file", writePlan(t, policies...), "--config", config)
+	line := `notice: aws_iam_user.ci: the config says other stacks may add it to groups; needs of "ci" may be granted by them`
+	if !strings.Contains(stderr, line+"\n") {
+		t.Errorf("stderr has no line %q:\n%s", line, stderr)
+	}
+}

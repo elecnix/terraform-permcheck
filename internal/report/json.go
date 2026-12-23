@@ -396,7 +396,7 @@ func (r *Report) json() string {
 
 	for _, p := range r.principals {
 		item := JSONPrincipalSources{Principal: p.Label, Address: p.Address, Name: p.Name, ARN: p.ARN, BoundaryUnknown: p.BoundaryUnknown, Sources: []JSONPolicySource{}}
-		if p.Address == "" {
+		if p.Address == "" || p.PoliciesOutsidePlan {
 			complete := p.Complete
 			item.Complete = &complete
 		}

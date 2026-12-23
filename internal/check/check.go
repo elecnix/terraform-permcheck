@@ -314,6 +314,10 @@ type PrincipalSources struct {
 	// BoundaryUnknown is true for a principal outside the plan whose entry
 	// gives no boundary_arn (see principal.Result.BoundaryUnknown).
 	BoundaryUnknown bool
+	// PoliciesOutsidePlan is true when the config's policies_outside_plan
+	// says the plan isn't the whole set of the principal's identity policies
+	// (see principal.Entry.PoliciesOutsidePlan).
+	PoliciesOutsidePlan bool
 	// LimitKinds are the kinds of limit policy the config supplies for the
 	// principal (see principal.Result.LimitKinds).
 	LimitKinds []string
@@ -428,7 +432,7 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 		}
 		for _, label := range slices.Sorted(maps.Keys(mapped)) {
 			entry := opts.Principals[label]
-			p := principal.Principal{Label: label, Groups: groups}
+			p := principal.Principal{Label: label, Groups: groups, PoliciesOutsidePlan: entry.PoliciesOutsidePlan}
 			if entry.Address != "" {
 				change, err := principal.Find(in.changes, label, entry.Address)
 				if err != nil {
@@ -460,7 +464,7 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 			}
 			missing = append(missing, pr.Missing...)
 			res.Principals = append(res.Principals, PrincipalSources{Label: label, Address: entry.Address, Name: entry.Name, ARN: entry.ARN,
-				User: entry.User(), Complete: pr.Complete, BoundaryUnknown: pr.BoundaryUnknown, LimitKinds: limitKinds(limits), Sources: pr.Sources})
+				User: entry.User(), Complete: pr.Complete, BoundaryUnknown: pr.BoundaryUnknown, PoliciesOutsidePlan: entry.PoliciesOutsidePlan, LimitKinds: limitKinds(limits), Sources: pr.Sources})
 		}
 	}
 

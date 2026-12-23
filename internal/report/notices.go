@@ -142,14 +142,24 @@ func outsideRoleNotice(p check.PrincipalSources, unlisted []string) string {
 		}
 	}
 	var may []string
+	target := "it"
+	if p.Address != "" {
+		target = "the " + kind
+	}
 	if len(attached) > 0 {
-		may = append(may, "attach "+strings.Join(attached, " and ")+" policies to it")
+		may = append(may, "attach "+strings.Join(attached, " and ")+" policies to "+target)
 	}
 	if groups {
 		may = append(may, "add it to groups")
 	}
-	line := fmt.Sprintf("notice: %s %s is outside the plan, and other stacks may %s; needs of %q may be granted by them",
-		kind, who, strings.Join(may, " or "), p.Label)
+	var line string
+	if p.Address != "" {
+		line = fmt.Sprintf("notice: %s: the config says other stacks may %s; needs of %q may be granted by them",
+			p.Address, strings.Join(may, " or "), p.Label)
+	} else {
+		line = fmt.Sprintf("notice: %s %s is outside the plan, and other stacks may %s; needs of %q may be granted by them",
+			kind, who, strings.Join(may, " or "), p.Label)
+	}
 	if len(attached) == 0 {
 		return line
 	}
