@@ -239,7 +239,10 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 		if err != nil {
 			return Result{}, fmt.Errorf("principals[%q]: parse the policy of %s (%s): %w", p.Label, s.Address, s.Path, err)
 		}
-		docs[i] = doc
+		// An evaluated document names the ARN patterns that replace the
+		// ARNs terraform computes at apply time; a grant on one of them
+		// covers only the ARNs its pattern stands for.
+		docs[i] = doc.MarkComputedPatterns(s.ComputedARNs)
 	}
 
 	// The link of an identity or boundary source is the same for every

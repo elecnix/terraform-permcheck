@@ -40,7 +40,7 @@ const kmsKeyPolicyRefs = `"policy": {}, "key_id": {"references": ["aws_kms_key.d
 // in the plan isn't a source.
 func TestPolicySources_KMSDefaultKeyPolicy(t *testing.T) {
 	changes := kmsPlan(t, []string{kmsKeyChange(`"{\"Statement\": []}"`)}, map[string]string{"aws_kms_key.data": `"description": {}`})
-	sources := PolicySources(changes, nil)
+	sources := PolicySources(changes, nil, nil)
 	if len(sources) != 1 || !sources[0].DefaultKeyPolicy || sources[0].Unknown || sources[0].Text != "" || sources[0].PolicyMaybe {
 		t.Fatalf("sources = %+v, want the default key policy", sources)
 	}
@@ -54,7 +54,7 @@ func TestPolicySources_KMSDefaultKeyPolicy(t *testing.T) {
 func TestPolicySources_KMSKeyPolicyResource(t *testing.T) {
 	changes := kmsPlan(t, []string{kmsKeyChange(`"{}"`), kmsKeyPolicyChange},
 		map[string]string{"aws_kms_key.data": `"description": {}`, "aws_kms_key_policy.data": kmsKeyPolicyRefs})
-	sources := PolicySources(changes, nil)
+	sources := PolicySources(changes, nil, nil)
 	if len(sources) != 1 || sources[0].Address != "aws_kms_key_policy.data" || sources[0].Text != "{}" || sources[0].PolicyMaybe {
 		t.Fatalf("sources = %+v, want the aws_kms_key_policy alone", sources)
 	}
@@ -68,7 +68,7 @@ func TestPolicySources_KMSKeyPolicyResource(t *testing.T) {
 func TestPolicySources_KMSBothPolicies(t *testing.T) {
 	changes := kmsPlan(t, []string{kmsKeyChange(`"{}"`), kmsKeyPolicyChange},
 		map[string]string{"aws_kms_key.data": `"policy": {}`, "aws_kms_key_policy.data": kmsKeyPolicyRefs})
-	sources := PolicySources(changes, nil)
+	sources := PolicySources(changes, nil, nil)
 	if len(sources) != 2 {
 		t.Fatalf("sources = %+v, want two", sources)
 	}
@@ -86,7 +86,7 @@ func TestPolicySources_KMSKeyPolicyMayApply(t *testing.T) {
 		"change": {"actions": ["create"], "after": {"policy": "{}"}, "after_unknown": {"key_id": true}}}`
 	changes := kmsPlan(t, []string{kmsKeyChange(`"{}"`), policy},
 		map[string]string{"aws_kms_key.data": `"description": {}`, "aws_kms_key_policy.data": `"policy": {}, "key_id": {"references": ["var.key_id"]}`})
-	sources := sourcesAt(PolicySources(changes, nil), "aws_kms_key.data")
+	sources := sourcesAt(PolicySources(changes, nil, nil), "aws_kms_key.data")
 	if len(sources) != 1 || !sources[0].DefaultKeyPolicy || !sources[0].PolicyMaybe {
 		t.Errorf("sources = %+v, want the default key policy as a maybe", sources)
 	}
@@ -108,7 +108,7 @@ func TestPolicySources_KMSGrant(t *testing.T) {
 		{"computed", ``, `"grantee_principal": true, "operations": true`,
 			`{"Statement":[{"Action":["kms:*"],"Effect":"Allow","Resource":"*"}],"Version":"2012-10-17"}`},
 	} {
-		sources := PolicySources(parseRaw(t, `{"resource_changes": [`+grant(c.after, c.unknown)+`]}`), nil)
+		sources := PolicySources(parseRaw(t, `{"resource_changes": [`+grant(c.after, c.unknown)+`]}`), nil, nil)
 		if len(sources) != 1 || !sources[0].Grant || sources[0].Service != "kms" {
 			t.Fatalf("%s: sources = %+v, want one grant", c.name, sources)
 		}
@@ -141,7 +141,7 @@ func TestPolicySources_KMSAliases(t *testing.T) {
 		"aws_kms_key.data":      `"description": {}`,
 		"aws_kms_alias.app-any": `"target_key_id": {"references": ["var.key_id"]}`,
 	})
-	sources := sourcesAt(PolicySources(changes, nil), "aws_kms_key.data")
+	sources := sourcesAt(PolicySources(changes, nil, nil), "aws_kms_key.data")
 	if len(sources) != 1 || len(sources[0].Resources) != 1 {
 		t.Fatalf("sources = %+v, want the key's default policy", sources)
 	}

@@ -341,13 +341,26 @@ func (d *Document) coversOneTarget(action, target string, forms []string, conds 
 				return false, ReasonNone
 			}
 		case "Allow":
-			if !s.mayApplyTo(target, forms) {
+			may, certain := s.appliesTo(target, forms)
+			if !may {
 				continue
+			}
+			// A grant on a Resource pattern that stands for an unknown ARN
+			// covers only the ARNs the pattern stands for. When the target
+			// does not contain them all, the grant is one the tool cannot
+			// check, with the reason resource_scope.
+			scope := ReasonNone
+			if !certain {
+				scope = ReasonResourceScope
 			}
 			switch verdict, reason := s.grantVerdict(conds); verdict {
 			case condFails:
 				// The grant provably does not apply.
 			case condHolds:
+				if scope != ReasonNone {
+					unknown = firstReason(unknown, scope)
+					continue
+				}
 				// The grant reaches the target and the tool checked
 				// it, so the target is covered and not unverified. A
 				// later Deny may still override it, so the loop goes
@@ -356,7 +369,7 @@ func (d *Document) coversOneTarget(action, target string, forms []string, conds 
 			default:
 				// The tool cannot check the grant, so it may or may
 				// not apply.
-				unknown = firstReason(unknown, reason)
+				unknown = firstReason(unknown, firstReason(reason, scope))
 			}
 		}
 	}

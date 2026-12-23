@@ -408,7 +408,7 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 	}
 
 	if len(mapped) > 0 {
-		sources := plan.PolicySources(in.changes, in.data)
+		sources := plan.PolicySources(in.changes, in.data, iam.ResourceARNPatterns)
 		exclusives := plan.Exclusives(in.changes)
 		groups := plan.ParseGroups(in.changes, sources, exclusives)
 		for _, label := range slices.Sorted(maps.Keys(mapped)) {

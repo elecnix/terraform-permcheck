@@ -92,6 +92,18 @@ type PolicySource struct {
 	// no text: AWS documents the policy, which allows every action to the
 	// key's account and so lets its identity policies grant access.
 	DefaultKeyPolicy bool
+	// EvaluatedDocument is the address of the data
+	// "aws_iam_policy_document" whose JSON text this version evaluated from
+	// the plan's partial state, because terraform computes the document at
+	// apply time. Each unknown ARN in it was replaced by the ARN patterns of
+	// a managed resource of the plan, listed in ComputedARNs. It is empty
+	// for a source whose text the plan holds itself.
+	EvaluatedDocument string
+	// ComputedARNs are the ARN patterns that stand in place of ARNs
+	// terraform computes at apply time in EvaluatedDocument. A grant on one
+	// of them covers only the ARNs its pattern stands for (see the README's
+	// soundness rule).
+	ComputedARNs []string
 }
 
 // AttachedResource is a resource that a resource policy source may attach
@@ -375,13 +387,19 @@ type policyText struct {
 	outside   bool
 	// defaultKey fills PolicySource.DefaultKeyPolicy.
 	defaultKey bool
+	// evaluated and computed fill PolicySource.EvaluatedDocument and
+	// ComputedARNs.
+	evaluated string
+	computed  []string
 }
 
 // sourceContext is what a source reads besides its own resource: every
-// change and every data source of the plan.
+// change and every data source of the plan, and the ARN patterns of a
+// managed resource for evaluating a computed policy document.
 type sourceContext struct {
-	changes []*ResourceChange
-	data    []DataSource
+	changes     []*ResourceChange
+	data        []DataSource
+	arnPatterns func(*ResourceChange) []string
 }
 
 // sourceSpec says how one resource type sets a policy source: its kind,
@@ -536,9 +554,13 @@ var sourceSpecs = map[string][]sourceSpec{
 //
 // data are the data sources of the plan (see ParseDataSources). A
 // data "aws_iam_policy" source gives the text of a managed policy that the
-// plan attaches but doesn't create.
-func PolicySources(changes []*ResourceChange, data []DataSource) []PolicySource {
-	ctx := sourceContext{changes: changes, data: data}
+// plan attaches but doesn't create. arnPatterns returns the ARN patterns of
+// a managed resource of the plan, such as iam.ResourceARNPatterns; the check
+// passes it to evaluate a policy document terraform computes at apply time
+// (see computedDocumentText). It is nil when the caller doesn't evaluate
+// computed documents.
+func PolicySources(changes []*ResourceChange, data []DataSource, arnPatterns func(*ResourceChange) []string) []PolicySource {
+	ctx := sourceContext{changes: changes, data: data, arnPatterns: arnPatterns}
 	var out []PolicySource
 	for _, rc := range changes {
 		if rc.Change == "delete" {
@@ -548,22 +570,24 @@ func PolicySources(changes []*ResourceChange, data []DataSource) []PolicySource 
 			link := spec.link(rc)
 			for _, t := range spec.texts(rc, ctx) {
 				s := PolicySource{
-					Address:          rc.Address,
-					Path:             t.path,
-					Kind:             spec.kind,
-					Service:          spec.service,
-					Text:             t.text,
-					Unknown:          t.unknown || spec.unread,
-					Unread:           spec.unread,
-					PolicyARN:        t.policyARN,
-					Policy:           t.policy,
-					PolicyMaybe:      t.maybe,
-					OutsidePlan:      t.outside,
-					PolicyName:       inlinePolicyName(rc, t.path),
-					Managed:          spec.managed,
-					Link:             link,
-					Grant:            spec.grant,
-					DefaultKeyPolicy: t.defaultKey,
+					Address:           rc.Address,
+					Path:              t.path,
+					Kind:              spec.kind,
+					Service:           spec.service,
+					Text:              t.text,
+					Unknown:           t.unknown || spec.unread,
+					Unread:            spec.unread,
+					PolicyARN:         t.policyARN,
+					Policy:            t.policy,
+					PolicyMaybe:       t.maybe,
+					OutsidePlan:       t.outside,
+					PolicyName:        inlinePolicyName(rc, t.path),
+					Managed:           spec.managed,
+					Link:              link,
+					Grant:             spec.grant,
+					DefaultKeyPolicy:  t.defaultKey,
+					EvaluatedDocument: t.evaluated,
+					ComputedARNs:      t.computed,
 				}
 				if spec.unread {
 					s.Text = ""
@@ -686,7 +710,7 @@ func managedPolicyList(attr string) func(rc *ResourceChange, ctx sourceContext) 
 		for _, p := range policies {
 			// A reference to a policy whose ARN is known gives a known ARN.
 			if p.AttributeValues["arn"] == "" {
-				targets = append(targets, policyTarget(p, computed > 1))
+				targets = append(targets, policyTarget(p, computed > 1, ctx))
 			}
 		}
 		if !ok || len(targets) == 0 {
@@ -790,7 +814,7 @@ func resolvePolicyARN(rc *ResourceChange, attr, arn string, refs []string, ctx s
 			break
 		}
 		if m != LinkNo {
-			out = append(out, policyTarget(p, m == LinkMaybe))
+			out = append(out, policyTarget(p, m == LinkMaybe, ctx))
 		}
 	}
 	if len(out) > 0 {
@@ -802,7 +826,7 @@ func resolvePolicyARN(rc *ResourceChange, attr, arn string, refs []string, ctx s
 
 	for _, p := range ctx.changes {
 		if p.Type == policyType && p.Change != "delete" && p.AttributeValues["arn"] == arn {
-			return policyTargets{policyTarget(p, false)}
+			return policyTargets{policyTarget(p, false, ctx)}
 		}
 	}
 	for _, d := range ctx.data {
@@ -820,7 +844,7 @@ func resolvePolicyARN(rc *ResourceChange, attr, arn string, refs []string, ctx s
 			continue
 		}
 		if known := p.AttributeValues["name"]; known == "" || known == name {
-			out = append(out, policyTarget(p, true))
+			out = append(out, policyTarget(p, true, ctx))
 		}
 	}
 	return append(out, policyText{unknown: true, outside: true, maybe: len(out) > 0})
@@ -829,9 +853,9 @@ func resolvePolicyARN(rc *ResourceChange, attr, arn string, refs []string, ctx s
 // policyTarget returns the aws_iam_policy p as a target, with the text of
 // its policy attribute. A text that terraform computes at apply time is
 // unknown.
-func policyTarget(p *ResourceChange, maybe bool) policyText {
-	t := readText(p, "policy")
-	return policyText{policy: p.Address, text: t.text, unknown: t.unknown, maybe: maybe}
+func policyTarget(p *ResourceChange, maybe bool, ctx sourceContext) policyText {
+	t := readText(p, "policy", ctx)
+	return policyText{policy: p.Address, text: t.text, unknown: t.unknown, maybe: maybe, evaluated: t.evaluated, computed: t.computed}
 }
 
 // attachedResources returns the resources that a resource policy source of
@@ -882,11 +906,11 @@ func attachedResources(link PolicyLink, rc *ResourceChange, ctx sourceContext) (
 // configuration leaves it out, and it then holds the policy that an
 // aws_secretsmanager_secret_policy sets.
 func configuredText(attr string) func(rc *ResourceChange, ctx sourceContext) []policyText {
-	return func(rc *ResourceChange, _ sourceContext) []policyText {
+	return func(rc *ResourceChange, ctx sourceContext) []policyText {
 		if !maySet(rc, attr) {
 			return nil
 		}
-		return []policyText{readText(rc, attr)}
+		return []policyText{readText(rc, attr, ctx)}
 	}
 }
 
@@ -911,8 +935,8 @@ func maySet(rc *ResourceChange, attr string) bool {
 // that terraform computes at apply time, or that the plan leaves null, is
 // unknown.
 func attributeText(attr string) func(rc *ResourceChange, ctx sourceContext) []policyText {
-	return func(rc *ResourceChange, _ sourceContext) []policyText {
-		return []policyText{readText(rc, attr)}
+	return func(rc *ResourceChange, ctx sourceContext) []policyText {
+		return []policyText{readText(rc, attr, ctx)}
 	}
 }
 
@@ -922,7 +946,7 @@ func attributeText(attr string) func(rc *ResourceChange, ctx sourceContext) []po
 // when the configuration writes them, since a computed block that the
 // configuration omits holds policies that other resources set.
 func blockTexts(block, attr string) func(rc *ResourceChange, ctx sourceContext) []policyText {
-	return func(rc *ResourceChange, _ sourceContext) []policyText {
+	return func(rc *ResourceChange, ctx sourceContext) []policyText {
 		if rc.Configured != nil && !rc.Configured[block] {
 			return nil
 		}
@@ -937,7 +961,7 @@ func blockTexts(block, attr string) func(rc *ResourceChange, ctx sourceContext) 
 		var out []policyText
 		for i := range blocks {
 			path := block + "." + strconv.Itoa(i) + "." + attr
-			t := readText(rc, path)
+			t := readText(rc, path, ctx)
 			if !t.unknown || unknownAlong(rc.paths.unknown, path) {
 				out = append(out, t)
 			}
@@ -947,10 +971,16 @@ func blockTexts(block, attr string) func(rc *ResourceChange, ctx sourceContext) 
 }
 
 // readText reads the policy text at a path. A value that terraform computes
-// at apply time, or that the plan doesn't hold as a string, is unknown.
-func readText(rc *ResourceChange, path string) policyText {
+// at apply time, or that the plan doesn't hold as a string, is unknown, unless
+// the path reads a computed aws_iam_policy_document that the plan's partial
+// state lets the check evaluate (see computedDocumentText).
+func readText(rc *ResourceChange, path string, ctx sourceContext) policyText {
 	if rc.paths == nil || unknownAlong(rc.paths.unknown, path) {
-		return policyText{path: path, unknown: true}
+		t := policyText{path: path, unknown: true}
+		if text, doc, replaced, ok := computedDocumentText(rc, path, ctx); ok {
+			t = policyText{path: path, text: text, evaluated: doc, computed: replaced}
+		}
+		return t
 	}
 	v, _ := walk(rc.paths.state, path)
 	if s, ok := v.(string); ok && s != "" {

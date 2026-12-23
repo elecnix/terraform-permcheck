@@ -166,6 +166,16 @@ type JSONPolicySource struct {
 	// managed policy the source attaches. It is absent for a source that
 	// holds its text itself, and for a managed policy outside the plan.
 	Policy string `json:"policy,omitempty"`
+	// EvaluatedDocument is the address of the data
+	// "aws_iam_policy_document" whose JSON text the check evaluated from the
+	// plan's partial state, because terraform computes the document at apply
+	// time. It is absent for a source whose text the plan holds itself, and
+	// for an unknown source.
+	EvaluatedDocument string `json:"evaluated_document,omitempty"`
+	// ComputedARNs lists the ARN patterns of managed resources of the plan
+	// that the evaluated document names in place of ARNs terraform computes
+	// at apply time.
+	ComputedARNs []string `json:"computed_arns,omitempty"`
 	// Link is "yes" when the source attaches to the principal, and "maybe"
 	// when the plan can't decide it, or can't decide which policy the
 	// attached ARN names. The check counts the Allows of a
@@ -369,17 +379,19 @@ func (r *Report) json() string {
 // jsonPolicySource renders one policy source of a mapped principal.
 func jsonPolicySource(s principal.Applied) JSONPolicySource {
 	out := JSONPolicySource{
-		Address:    s.Address,
-		Path:       s.Path,
-		Kind:       string(s.Kind),
-		Text:       "known",
-		PolicyARN:  s.PolicyARN,
-		PolicyName: s.PolicyName,
-		Policy:     s.Policy,
-		Unlisted:   s.Unlisted,
-		Group:      s.Group,
-		Resource:   s.Resource,
-		Link:       s.Match.String(),
+		Address:           s.Address,
+		Path:              s.Path,
+		Kind:              string(s.Kind),
+		Text:              "known",
+		PolicyARN:         s.PolicyARN,
+		PolicyName:        s.PolicyName,
+		Policy:            s.Policy,
+		Unlisted:          s.Unlisted,
+		Group:             s.Group,
+		Resource:          s.Resource,
+		EvaluatedDocument: s.EvaluatedDocument,
+		ComputedARNs:      s.ComputedARNs,
+		Link:              s.Match.String(),
 	}
 	if s.Unknown {
 		out.Text = "unknown"

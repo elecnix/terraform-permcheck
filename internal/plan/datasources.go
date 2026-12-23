@@ -23,6 +23,14 @@ type DataSource struct {
 	// Deferred is true when terraform reads the data source during the
 	// apply, so the plan doesn't show what the read returns.
 	Deferred bool
+	// state and unknown are the planned state and its after_unknown for a
+	// deferred read, decoded whole, with the provider's schema shape and an
+	// unknown leaf as null. They let the check evaluate a computed
+	// aws_iam_policy_document (see computedDocumentText).
+	state, unknown any
+	// exprs are the configuration expressions of the data source, by
+	// top-level attribute and nested block.
+	exprs map[string]tfExpression
 }
 
 // tfDataPlanJSON mirrors the parts of a plan that record data sources.
@@ -43,6 +51,7 @@ type tfDataPlanJSON struct {
 		} `json:"values"`
 	} `json:"prior_state"`
 	ResourceChanges []tfResourceChange `json:"resource_changes"`
+	Configuration   *tfConfiguration   `json:"configuration"`
 }
 
 // tfStateModule mirrors a module of a state's values: its resources and its
@@ -69,6 +78,7 @@ func ParseDataSources(raw []byte) ([]DataSource, error) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, err
 	}
+	configs := indexConfiguration(p.Configuration)
 	var out []DataSource
 	deferred := map[string]bool{}
 	for _, rc := range p.ResourceChanges {
@@ -77,6 +87,10 @@ func ParseDataSources(raw []byte) ([]DataSource, error) {
 		}
 		fields, ok := stateFields(rc.Change.After)
 		deferred[rc.Address] = true
+		var exprs map[string]tfExpression
+		if cfg := configs.dataSource(rc.ModuleAddress, rc.Type, rc.Name); cfg != nil {
+			exprs = cfg.Expressions
+		}
 		out = append(out, DataSource{
 			Address:       rc.Address,
 			ModuleAddress: rc.ModuleAddress,
@@ -84,6 +98,9 @@ func ParseDataSources(raw []byte) ([]DataSource, error) {
 			Name:          rc.Name,
 			Values:        attributeStringValues(fields, ok),
 			Deferred:      true,
+			state:         decodeState(rc.Change.After),
+			unknown:       decodeState(rc.Change.AfterUnknown),
+			exprs:         exprs,
 		})
 	}
 	if p.PriorState == nil || p.PriorState.Values == nil || p.PriorState.Values.RootModule == nil {
@@ -96,12 +113,17 @@ func ParseDataSources(raw []byte) ([]DataSource, error) {
 			if r.Mode != "data" || deferred[r.Address] {
 				continue
 			}
+			var exprs map[string]tfExpression
+			if cfg := configs.dataSource(m.Address, r.Type, r.Name); cfg != nil {
+				exprs = cfg.Expressions
+			}
 			out = append(out, DataSource{
 				Address:       r.Address,
 				ModuleAddress: m.Address,
 				Type:          r.Type,
 				Name:          r.Name,
 				Values:        attributeStringValues(r.Values, r.Values != nil),
+				exprs:         exprs,
 			})
 		}
 		for i := range m.ChildModules {
