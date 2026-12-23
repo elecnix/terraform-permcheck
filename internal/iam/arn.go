@@ -161,6 +161,10 @@ func plannedARN(c *plan.ResourceChange, derive func(*plan.ResourceChange) []stri
 // ownARN says how to build the ARN patterns of a resource type that a
 // resource policy attaches to.
 type ownARN struct {
+	// service is the service prefix of the actions the resource policy of a
+	// resource of this type can grant, such as s3. It is empty for a type
+	// that no resource policy attaches to.
+	service string
 	// derive builds the pattern from the known attributes of a planned
 	// resource whose arn the plan doesn't know.
 	derive func(*plan.ResourceChange) []string
@@ -178,13 +182,26 @@ type ownARN struct {
 // onto the functions that build its ARN patterns. A type that the plan reads
 // resource policies for has a row here.
 var ownARNPatterns = map[string]ownARN{
-	"aws_secretsmanager_secret": {derive: secretARNPatterns},
-	"aws_s3_bucket":             {derive: attributePatterns("bucket", s3BucketARNPatterns), value: s3BucketARNPatterns, objects: true},
-	"aws_sqs_queue":             {derive: sqsQueueARNPatterns, value: sqsQueueURLPatterns},
-	"aws_sns_topic":             {derive: snsTopicARNPatterns},
-	"aws_ecr_repository":        {derive: attributePatterns("name", ecrRepositoryARNPatterns), value: ecrRepositoryARNPatterns},
-	"aws_kms_key":               {derive: attributePatterns("key_id", kmsKeyARNPatterns), value: kmsKeyARNPatterns},
-	"aws_iam_role":              {derive: roleARNPatterns},
+	"aws_secretsmanager_secret": {service: "secretsmanager", derive: secretARNPatterns, value: func(name string) []string { return []string{secretARPattern(name)} }},
+	"aws_s3_bucket":             {service: "s3", derive: attributePatterns("bucket", s3BucketARNPatterns), value: s3BucketARNPatterns, objects: true},
+	"aws_sqs_queue":             {service: "sqs", derive: sqsQueueARNPatterns, value: sqsQueueURLPatterns},
+	"aws_sns_topic":             {service: "sns", derive: snsTopicARNPatterns},
+	"aws_ecr_repository":        {service: "ecr", derive: attributePatterns("name", ecrRepositoryARNPatterns), value: ecrRepositoryARNPatterns},
+	"aws_kms_key":               {service: "kms", derive: attributePatterns("key_id", kmsKeyARNPatterns), value: kmsKeyARNPatterns},
+	"aws_iam_role":              {service: "sts", derive: roleARNPatterns},
+}
+
+// ResourcePolicyResource returns the service prefix of the actions that the
+// resource policy of a resource in the plan can grant, the ARN patterns of
+// the resource, and true when the check reads the resource policy of the
+// resource's type. The patterns are nil when the plan doesn't know the
+// resource's ARN.
+func ResourcePolicyResource(rc *plan.ResourceChange) (service string, patterns []string, ok bool) {
+	own, found := ownARNPatterns[rc.Type]
+	if !found || own.service == "" {
+		return "", nil, false
+	}
+	return own.service, ResourceARNPatterns(rc), true
 }
 
 // ResourceARNPatterns returns the ARN patterns of a planned resource that a
@@ -215,7 +232,7 @@ func LinkValueARNPatterns(typ, value string) []string {
 // withObjects adds the pattern of the objects inside each pattern, for a
 // type whose policy covers them.
 func (o ownARN) withObjects(patterns []string) []string {
-	if !o.objects {
+	if !o.objects || len(patterns) == 0 {
 		return patterns
 	}
 	out := make([]string, 0, 2*len(patterns))

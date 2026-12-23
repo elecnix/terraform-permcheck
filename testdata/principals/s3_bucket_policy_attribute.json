@@ -57,6 +57,29 @@
           "bucket_domain_name": true
         }
       }
+    },
+    {
+      "address": "aws_s3_bucket_ownership_controls.data",
+      "mode": "managed",
+      "type": "aws_s3_bucket_ownership_controls",
+      "name": "data",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": null,
+        "after": {
+          "bucket": "app-data",
+          "rule": [
+            {
+              "object_ownership": "BucketOwnerEnforced"
+            }
+          ],
+          "id": "app-data"
+        },
+        "after_unknown": {}
+      }
     }
   ],
   "configuration": {
@@ -93,6 +116,17 @@
               "constant_value": "app-data"
             },
             "policy": {}
+          }
+        },
+        {
+          "address": "aws_s3_bucket_ownership_controls.data",
+          "mode": "managed",
+          "type": "aws_s3_bucket_ownership_controls",
+          "name": "data",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {},
+            "rule": {}
           }
         }
       ]

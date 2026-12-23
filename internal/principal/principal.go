@@ -54,6 +54,32 @@ type Entry struct {
 	// resources that the principal's requests go through. PermCheck checks
 	// each need of an endpoint's service against the endpoint's policy.
 	VPCEndpoints []string `json:"vpc_endpoints,omitempty"`
+	// BoundaryARN is the ARN of the permissions boundary of a role or user
+	// outside the plan, as arn:aws:iam::123456789012:policy/ops-boundary.
+	// PermCheck resolves its text as it resolves the permissions_boundary of
+	// a role in the plan: from an aws_iam_policy of the plan or a
+	// data "aws_iam_policy" block with the same ARN.
+	BoundaryARN string `json:"boundary_arn,omitempty"`
+	// ResourcePoliciesOutsidePlan says that another stack may set the
+	// resource policy of a resource that the plan doesn't contain. A need of
+	// the principal on such a resource, of a service whose resource policies
+	// PermCheck reads, is then an unknown source: covered by default, and
+	// unverified with policy_unknown under --strict-resources.
+	ResourcePoliciesOutsidePlan bool `json:"resource_policies_outside_plan,omitempty"`
+	// KMSGrantsOutsidePlan says that the plan doesn't list every grant on the
+	// KMS keys the principal's needs act on: an AWS service or another stack
+	// may create a grant that the plan doesn't show. A need on a key is then
+	// an unknown source, covered by default and unverified with
+	// policy_unknown under --strict-resources.
+	KMSGrantsOutsidePlan bool `json:"kms_grants_outside_plan,omitempty"`
+	// PoliciesOutsidePlan says that the plan is not the whole set of the
+	// principal's identity policies: other stacks or a person attach inline
+	// or managed policies to it, or add a user to groups. A need of the
+	// principal that no listed policy grants is then an unknown source,
+	// covered by default and unverified with policy_unknown under
+	// --strict-resources, unless the plan has the exclusive resources of
+	// every kind of policy.
+	PoliciesOutsidePlan bool `json:"policies_outside_plan,omitempty"`
 }
 
 // VPCEndpointType is the resource type of a VPC endpoint.
@@ -181,6 +207,9 @@ func validateEntry(label string, e Entry) error {
 	if err := validateType(label, e, "address", e.Address); err != nil {
 		return err
 	}
+	if e.BoundaryARN != "" {
+		return fmt.Errorf("principals[%q]: boundary_arn is for a principal outside the plan: set permissions_boundary on %s instead", label, e.Address)
+	}
 	return validateLimitPolicies(label, e)
 }
 
@@ -208,6 +237,9 @@ func validateLimitPolicies(label string, e Entry) error {
 		if !ok || typ != VPCEndpointType {
 			return fmt.Errorf("principals[%q]: vpc_endpoints[%d]: %q is not the terraform address of an %s, such as %s.sqs", label, i, address, VPCEndpointType, VPCEndpointType)
 		}
+	}
+	if e.BoundaryARN != "" && !isManagedPolicyARN(e.BoundaryARN) {
+		return fmt.Errorf("principals[%q]: boundary_arn: %q is not the ARN of an IAM managed policy, such as arn:aws:iam::123456789012:policy/ops-boundary", label, e.BoundaryARN)
 	}
 	return nil
 }

@@ -361,8 +361,8 @@ func TestOutsideRole_NoticeAndJSON(t *testing.T) {
 	if !strings.Contains(stderr, line+"\n") {
 		t.Errorf("stderr has no line %q:\n%s", line, stderr)
 	}
-	if n := strings.Count(stderr, "notice: "); n != 2 {
-		t.Errorf("stderr has %d notices, want the implicit source's and the one of the run without a policy source:\n%s", n, stderr)
+	if n := strings.Count(stderr, "notice: "); n != 3 {
+		t.Errorf("stderr has %d notices, want the implicit source's, the unknown boundary's and the one of the run without a policy source:\n%s", n, stderr)
 	}
 
 	r := outsideReport(t, "--plan-file", outsideRolePlan, "--config", outsideRoleConfig)
@@ -384,8 +384,12 @@ func TestOutsideRole_NoticeAndJSON(t *testing.T) {
 	}
 	assertVerdicts(t, "sources with exclusives", outsideSources(t, r), []string{"aws_iam_role_policy.ops_logs policy known ops-logs yes"})
 	_, stderr, _ = runValidate(t, "--plan-file", outsideRoleExclusivePlan, "--config", outsideRoleConfig)
-	if strings.Contains(stderr, "outside the plan") {
-		t.Errorf("with exclusives: stderr has a notice for the role:\n%s", stderr)
+	if strings.Contains(stderr, "other stacks may") {
+		t.Errorf("with exclusives: stderr has a notice for the policies of the role:\n%s", stderr)
+	}
+	boundaryLine := `notice: role ops-admin is outside the plan, so the plan doesn't show whether it has a permissions boundary; needs of "ops" may be limited by it; a "boundary_arn" on its entry gives PermCheck the text of the boundary`
+	if !strings.Contains(stderr, boundaryLine+"\n") {
+		t.Errorf("with exclusives: stderr has no notice for the boundary of the role:\n%s", stderr)
 	}
 }
 

@@ -311,6 +311,13 @@ type PrincipalSources struct {
 	// Complete is true when the plan shows every policy of the principal
 	// (see principal.Result.Complete).
 	Complete bool
+	// BoundaryUnknown is true for a principal outside the plan whose entry
+	// gives no boundary_arn (see principal.Result.BoundaryUnknown).
+	BoundaryUnknown bool
+	// PoliciesOutsidePlan is true when the config's policies_outside_plan
+	// says the plan isn't the whole set of the principal's identity policies
+	// (see principal.Entry.PoliciesOutsidePlan).
+	PoliciesOutsidePlan bool
 	// LimitKinds are the kinds of limit policy the config supplies for the
 	// principal (see principal.Result.LimitKinds).
 	LimitKinds []string
@@ -419,13 +426,15 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 		sources := plan.PolicySources(in.changes, in.data)
 		exclusives := plan.Exclusives(in.changes)
 		groups := plan.ParseGroups(in.changes, sources, exclusives)
+		resourceIndex := resourcePolicyIndex(in.changes)
 		rcpLimitsOf, err := rcpLimits(opts.ResourceControlPolicies)
 		if err != nil {
 			return Result{}, err
 		}
 		for _, label := range slices.Sorted(maps.Keys(mapped)) {
 			entry := opts.Principals[label]
-			p := principal.Principal{Label: label, Groups: groups}
+			p := principal.Principal{Label: label, Groups: groups, PoliciesOutsidePlan: entry.PoliciesOutsidePlan, ResourcePoliciesOutsidePlan: entry.ResourcePoliciesOutsidePlan, KMSGrantsOutsidePlan: entry.KMSGrantsOutsidePlan, ResourcePolicyIndex: resourceIndex,
+				S3Buckets: plan.S3Buckets(in.changes, iam.ResourceARNPatterns)}
 			if entry.Address != "" {
 				change, err := principal.Find(in.changes, label, entry.Address)
 				if err != nil {
@@ -438,6 +447,10 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 				}
 				outside := entry.Outside()
 				p.Outside = &outside
+				if entry.BoundaryARN != "" {
+					src := outsideBoundary(entry, in.changes, in.data)
+					p.Boundary = &src
+				}
 			}
 			limits, err := principalLimits(label, entry, rcpLimitsOf, in.changes, in.data)
 			if err != nil {
@@ -450,7 +463,7 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 			}
 			missing = append(missing, pr.Missing...)
 			res.Principals = append(res.Principals, PrincipalSources{Label: label, Address: entry.Address, Name: entry.Name, ARN: entry.ARN,
-				User: entry.User(), Complete: pr.Complete, LimitKinds: limitKinds(limits), Sources: pr.Sources})
+				User: entry.User(), Complete: pr.Complete, BoundaryUnknown: pr.BoundaryUnknown, PoliciesOutsidePlan: entry.PoliciesOutsidePlan, LimitKinds: limitKinds(limits), Sources: pr.Sources})
 		}
 	}
 

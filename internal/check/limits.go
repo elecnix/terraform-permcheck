@@ -7,9 +7,29 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/elecnix/terraform-permcheck/internal/iam"
 	"github.com/elecnix/terraform-permcheck/internal/plan"
 	"github.com/elecnix/terraform-permcheck/internal/principal"
 )
+
+// resourcePolicyIndex collects the ARN patterns of the resources of the plan
+// whose resource policy the check reads, by the service prefix of their
+// actions (see principal.ResourcePolicyIndex). A delete adds nothing, since
+// the resource goes away.
+func resourcePolicyIndex(changes []*plan.ResourceChange) principal.ResourcePolicyIndex {
+	out := principal.ResourcePolicyIndex{}
+	for _, rc := range changes {
+		if rc.Change == "delete" {
+			continue
+		}
+		service, patterns, ok := iam.ResourcePolicyResource(rc)
+		if !ok {
+			continue
+		}
+		out[service] = append(out[service], patterns)
+	}
+	return out
+}
 
 // principalLimits returns the limit policies of the mapped principal label:
 // the documents its principals entry names, then the resource control
@@ -91,6 +111,37 @@ func principalLimits(label string, entry principal.Entry, rcpLimits []principal.
 		limits = append(limits, principal.Endpoint(service, src))
 	}
 	return append(limits, rcpLimits...), nil
+}
+
+// outsideBoundary returns the permissions boundary of a role or user outside
+// the plan whose entry gives its ARN. The ARN resolves as the
+// permissions_boundary of a role in the plan does: an aws_iam_policy of the
+// plan or a data "aws_iam_policy" block with the same ARN gives its text,
+// and a policy the plan doesn't hold is an unknown source that may allow
+// every action.
+func outsideBoundary(entry principal.Entry, changes []*plan.ResourceChange, data []plan.DataSource) plan.PolicySource {
+	arn := entry.BoundaryARN
+	outside := entry.Outside()
+	address, text, found := plan.ManagedPolicyText(arn, changes, data)
+	src := plan.PolicySource{
+		Address:   arn,
+		Path:      "boundary_arn",
+		Kind:      plan.KindBoundary,
+		PolicyARN: arn,
+		Link:      plan.PolicyLink{Type: entry.Outside().Type, Outside: &outside},
+	}
+	switch {
+	case !found:
+		// The plan doesn't hold the managed policy's text.
+		src.Unknown, src.OutsidePlan = true, true
+	case text == "":
+		// The plan holds the policy, and terraform computes its text at
+		// apply time.
+		src.Address, src.Policy, src.Unknown = address, address, true
+	default:
+		src.Address, src.Policy, src.Text = address, address, text
+	}
+	return src
 }
 
 // rcpLimits returns the resource control policy limits of the config's

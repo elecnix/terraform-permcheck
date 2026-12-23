@@ -29,8 +29,25 @@ func (r *Report) notices() string {
 				b.WriteString(sourceNotice(p, s) + "\n")
 			}
 		}
+		if p.BoundaryUnknown {
+			b.WriteString(outsideBoundaryNotice(p) + "\n")
+		}
 	}
 	return b.String()
+}
+
+// outsideBoundaryNotice is the notice of a role or user outside the plan
+// whose principals entry gives no boundary_arn: the plan can't show whether
+// it has a permissions boundary, or what that boundary allows.
+func outsideBoundaryNotice(p check.PrincipalSources) string {
+	kind, who := "role", p.Name
+	if p.ARN != "" {
+		who = p.ARN
+	}
+	if p.User {
+		kind = "user"
+	}
+	return fmt.Sprintf("notice: %s %s is outside the plan, so the plan doesn't show whether it has a permissions boundary; needs of %q may be limited by it; a \"boundary_arn\" on its entry gives PermCheck the text of the boundary", kind, who, p.Label)
 }
 
 // sourceNotice says why the text of a policy source of the principal p is
@@ -47,6 +64,15 @@ func sourceNotice(p check.PrincipalSources, s principal.Applied) string {
 	}
 	if s.CrossAccount {
 		return crossAccountNotice(p, s.Resource)
+	}
+	if s.ResourcePolicyOutside {
+		return resourcePolicyOutsideNotice(p, s.Resource)
+	}
+	if s.ObjectACL {
+		return objectACLNotice(p, s)
+	}
+	if s.KMSGrantOutside {
+		return kmsGrantOutsideNotice(p, s.Resource)
 	}
 	if s.ResourceOutside {
 		return outsideKeyNotice(p, s.Resource)
@@ -125,14 +151,24 @@ func outsideRoleNotice(p check.PrincipalSources, unlisted []string) string {
 		}
 	}
 	var may []string
+	target := "it"
+	if p.Address != "" {
+		target = "the " + kind
+	}
 	if len(attached) > 0 {
-		may = append(may, "attach "+strings.Join(attached, " and ")+" policies to it")
+		may = append(may, "attach "+strings.Join(attached, " and ")+" policies to "+target)
 	}
 	if groups {
 		may = append(may, "add it to groups")
 	}
-	line := fmt.Sprintf("notice: %s %s is outside the plan, and other stacks may %s; needs of %q may be granted by them",
-		kind, who, strings.Join(may, " or "), p.Label)
+	var line string
+	if p.Address != "" {
+		line = fmt.Sprintf("notice: %s: the config says other stacks may %s; needs of %q may be granted by them",
+			p.Address, strings.Join(may, " or "), p.Label)
+	} else {
+		line = fmt.Sprintf("notice: %s %s is outside the plan, and other stacks may %s; needs of %q may be granted by them",
+			kind, who, strings.Join(may, " or "), p.Label)
+	}
 	if len(attached) == 0 {
 		return line
 	}
@@ -172,6 +208,25 @@ func outsideKeyNotice(p check.PrincipalSources, resource string) string {
 		return fmt.Sprintf("notice: a need of %q without resources may act on a KMS key outside the plan, whose key policy is unknown; needs of %q may be granted by it", p.Label, p.Label)
 	}
 	return fmt.Sprintf("notice: KMS key %s isn't in the plan, so its key policy is unknown; needs of %q may be granted by it", resource, p.Label)
+}
+
+// objectACLNotice is the notice of the object ACL of an S3 object in a bucket
+// of the plan that doesn't enforce bucket owner ownership.
+func objectACLNotice(p check.PrincipalSources, s principal.Applied) string {
+	return fmt.Sprintf("notice: %s: the bucket's object ownership isn't bucket owner enforced, so the ACL of %s, which the plan doesn't show, may grant or deny needs of %q on it; set object_ownership to BucketOwnerEnforced in an aws_s3_bucket_ownership_controls for the bucket to check them", s.Address, s.Resource, p.Label)
+}
+
+// kmsGrantOutsideNotice is the notice of the grants that the plan doesn't show
+// on a KMS key of a need.
+func kmsGrantOutsideNotice(p check.PrincipalSources, resource string) string {
+	return fmt.Sprintf("notice: KMS key %s may have grants that the plan doesn't show; needs of %q on it may be granted by them", resource, p.Label)
+}
+
+// resourcePolicyOutsideNotice is the notice of the implicit source of a
+// resource that the plan doesn't contain, of a service whose resource
+// policies the check reads. Another stack may set its resource policy.
+func resourcePolicyOutsideNotice(p check.PrincipalSources, resource string) string {
+	return fmt.Sprintf("notice: %s isn't in the plan, so the plan doesn't show its resource policy, which another stack may set; needs of %q on it may be granted by that policy", resource, p.Label)
 }
 
 // crossAccountNotice is the notice of the implicit source of a resource in
@@ -216,6 +271,8 @@ func unknownReason(s principal.Applied) string {
 		return reasonAttachedOutside
 	case s.CrossAccount:
 		return reasonCrossAccount
+	case s.ObjectACL, s.KMSGrantOutside:
+		return reasonOutsidePlan
 	case s.OutsidePlan:
 		return reasonOutsidePlan
 	case s.Unread:

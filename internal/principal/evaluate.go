@@ -30,6 +30,30 @@ type Principal struct {
 	// Limits are the limit policies the config gives the principal (see
 	// Limit). Every need must also pass each of them.
 	Limits []Limit
+	// Boundary is the permissions boundary of a role or user outside the
+	// plan, from the boundary_arn of its entry. It is nil for a principal in
+	// the plan, whose boundary is a source of the plan, and for an outside
+	// principal whose entry gives none.
+	Boundary *plan.PolicySource
+	// PoliciesOutsidePlan is true when the config's policies_outside_plan
+	// says the plan isn't the whole set of the principal's identity policies
+	// (see Entry.PoliciesOutsidePlan).
+	PoliciesOutsidePlan bool
+	// ResourcePoliciesOutsidePlan is true when the config's
+	// resource_policies_outside_plan says another stack may set the resource
+	// policy of a resource that the plan doesn't contain (see
+	// Entry.ResourcePoliciesOutsidePlan).
+	ResourcePoliciesOutsidePlan bool
+	// KMSGrantsOutsidePlan is true when the config's kms_grants_outside_plan
+	// says an AWS service or another stack may create a grant on the keys of
+	// the principal's needs (see Entry.KMSGrantsOutsidePlan).
+	KMSGrantsOutsidePlan bool
+	// S3Buckets are the S3 buckets of the plan and whether they enforce
+	// bucket owner ownership of their objects (see plan.S3Buckets).
+	S3Buckets []plan.S3Bucket
+	// ResourcePolicyIndex holds the ARN patterns of the plan's resources
+	// whose resource policies the check reads (see ResourcePolicyIndex).
+	ResourcePolicyIndex ResourcePolicyIndex
 }
 
 // resourceType returns the resource type of the principal: aws_iam_role or
@@ -101,7 +125,7 @@ func (p Principal) Identity() policy.Principal {
 		kind = policy.KindUser
 	}
 	if p.Outside != nil {
-		return policy.Principal{Kind: kind, ARN: p.Outside.ARN, Name: p.Outside.Name}
+		return policy.Principal{Kind: kind, ARN: p.Outside.ARN, Name: p.Outside.Name, PermissionsBoundary: p.Boundary != nil}
 	}
 	out := policy.Principal{Kind: kind}
 	if p.Change == nil {
@@ -308,6 +332,72 @@ func rcpCovers(key, action, resource string) LimitMatch {
 	}
 }
 
+// ResourcePolicyIndex holds the ARN patterns of the plan's resources whose
+// resource policy the check reads, by service prefix. A nil slice stands for
+// a resource whose ARN patterns the plan doesn't know, which may be any
+// resource of the service.
+type ResourcePolicyIndex map[string][][]string
+
+// Contains reports whether the plan has a resource of service whose resource
+// policy the check reads that is or may be the resource a need names. When it
+// doesn't, the resource is outside the plan: another stack may set its
+// resource policy, so a need on it is an unknown source (see Check).
+func (x ResourcePolicyIndex) Contains(service, resource string) bool {
+	for _, patterns := range x[service] {
+		if patterns == nil {
+			return true
+		}
+		if _, m := resourceMatch(resource, patterns); m != plan.LinkMaybe && m != plan.LinkYes {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// resourcePolicyServices are the service prefixes whose resource policies
+// the check reads, apart from KMS and STS, whose resource policy must allow a
+// need anyway (see requiredResourcePolicy). A need of one of these services
+// on a resource outside the plan is an unknown source.
+var resourcePolicyServices = map[string]bool{
+	"secretsmanager": true,
+	"s3":             true,
+	"sqs":            true,
+	"sns":            true,
+	"ecr":            true,
+}
+
+// s3ObjectBucket returns the bucket of the plan that an S3 need acts on the
+// objects of, when the plan doesn't enforce bucket owner ownership of them.
+// The need is on the objects when its ARN matches the bucket's "/*" pattern
+// and not the bucket's own pattern, as a bucket policy on the bucket itself
+// grants the bucket only (see resourcePolicy).
+func (p Principal) s3ObjectBucket(resource string) (plan.S3Bucket, bool) {
+	for _, b := range p.S3Buckets {
+		if b.BucketOwnerEnforced {
+			continue
+		}
+		if b.Patterns == nil {
+			// The plan doesn't know the bucket's name, so the need may act on
+			// an object in it.
+			return b, true
+		}
+		for _, pattern := range b.Patterns {
+			if !strings.HasSuffix(pattern, "/*") {
+				continue
+			}
+			if _, m := resourceMatch(resource, []string{pattern}); m == plan.LinkNo {
+				continue
+			}
+			if _, m := resourceMatch(resource, []string{strings.TrimSuffix(pattern, "/*")}); m == plan.LinkYes {
+				continue
+			}
+			return b, true
+		}
+	}
+	return plan.S3Bucket{}, false
+}
+
 // Applied is a policy source that may apply to a checked need of a
 // principal.
 type Applied struct {
@@ -347,6 +437,22 @@ type Applied struct {
 	// account than the principal's, whose resource policy the plan doesn't
 	// show (see crossAccount). It implies ResourceOutside.
 	CrossAccount bool
+	// ResourcePolicyOutside is set on the implicit source of a resource that
+	// the plan doesn't contain, of a service whose resource policies the
+	// check reads (see ResourcePolicyIndex). A resource policy of another
+	// stack may grant or deny the need. This source has no address and
+	// unknown text.
+	ResourcePolicyOutside bool
+	// ObjectACL is set on the implicit source of the object ACL of an S3
+	// object in a bucket of the plan whose object ownership isn't bucket
+	// owner enforced. The ACL may grant or deny the need. Its address is the
+	// bucket's.
+	ObjectACL bool
+	// KMSGrantOutside is set on the implicit source of the KMS grants that
+	// the plan doesn't show, on the key of a need (see
+	// Entry.KMSGrantsOutsidePlan). It may grant the need. This source has no
+	// address and unknown text.
+	KMSGrantOutside bool
 	// Resource is the need's resource of a source with ResourceOutside. It
 	// is empty for a need without resources, which may act on any resource
 	// of the service.
@@ -371,11 +477,18 @@ type Result struct {
 	// of a principal outside the plan.
 	Sources []Applied
 	// Complete is true when the plan shows every policy of the principal.
-	// The check assumes it for a role or user in the plan. A role outside
-	// the plan has it when the plan has both exclusive resources for the
-	// role. A user outside the plan never has it, since other stacks may
-	// add it to groups.
+	// The check assumes it for a role or user in the plan whose entry
+	// doesn't set policies_outside_plan. A role outside the plan has it when
+	// the plan has both exclusive resources for the role, and so does a
+	// role in the plan whose entry sets policies_outside_plan. A user never
+	// has it, since other stacks may add it to groups.
 	Complete bool
+	// BoundaryUnknown is true for a role or user outside the plan whose
+	// entry gives no boundary_arn: the plan can't show whether it has a
+	// permissions boundary, or what that boundary allows. The check counts
+	// the boundary as allowing, as it counts an unknown limit policy, so a
+	// Missing verdict stays provable.
+	BoundaryUnknown bool
 	// LimitKinds are the kinds of limit policy the config supplies for the
 	// principal, in the order of its Limits: "scp", "rcp",
 	// "session_policy" and "vpc_endpoint_policy".
@@ -428,6 +541,11 @@ type Result struct {
 //
 // It returns an error when the plan shows a policy text that doesn't parse.
 func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusives []plan.Exclusive, strict bool) (Result, error) {
+	if p.Boundary != nil {
+		// The boundary of a principal outside the plan comes from the config,
+		// after the sources of the plan.
+		sources = append(slices.Clone(sources), *p.Boundary)
+	}
 	docs := make([]*policy.Document, len(sources))
 	for i, s := range sources {
 		if s.Unknown || s.DefaultKeyPolicy {
@@ -479,6 +597,7 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 		var set Set
 		var merged, resourceSide, beyond, boundaries []*policy.Document
 		var boundaryNames []string
+		mayDeny := false
 		service, _, _ := strings.Cut(action, ":")
 		service = strings.ToLower(service)
 		required := requiresResourcePolicy(action) && resource != "*"
@@ -553,7 +672,67 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 				})
 			}
 		}
+		if !twoSided && p.ResourcePoliciesOutsidePlan && resource != "" && resource != "*" && resourcePolicyServices[service] && !found && !p.ResourcePolicyIndex.Contains(service, resource) {
+			// The plan doesn't contain the need's resource, so another stack
+			// may set its resource policy, which may grant (or deny) the
+			// need. The plan's resources of the service keep the closed-world
+			// rule: their policy is the plan's, or empty when it sets none.
+			// A resource policy grant to a session of the role escapes the
+			// permissions boundary, as a source the plan doesn't hold does
+			// (see resourcePolicy).
+			merged = append(merged, policy.UnknownSource())
+			beyond = append(beyond, policy.UnknownSource())
+			if !outsideSeen[resource] {
+				outsideSeen[resource] = true
+				outside = append(outside, Applied{
+					PolicySource:          plan.PolicySource{Kind: plan.KindResource, Service: service, Unknown: true, OutsidePlan: true},
+					Match:                 plan.LinkYes,
+					ResourcePolicyOutside: true,
+					Resource:              resource,
+				})
+			}
+		}
+		if required && p.KMSGrantsOutsidePlan && service == "kms" && resource != "" && resource != "*" {
+			// An AWS service or another stack may create a grant on the key,
+			// which joins both sides of a key's check as a grant of the plan
+			// does (see requiredResourcePolicy).
+			merged = append(merged, policy.UnknownSource())
+			resourceSide = append(resourceSide, policy.UnknownSource())
+			beyond = append(beyond, policy.UnknownSource())
+			if key := "kmsgrant:" + resource; !outsideSeen[key] {
+				outsideSeen[key] = true
+				outside = append(outside, Applied{
+					PolicySource:    plan.PolicySource{Kind: plan.KindResource, Service: "kms", Unknown: true, OutsidePlan: true},
+					Match:           plan.LinkYes,
+					KMSGrantOutside: true,
+					Resource:        resource,
+				})
+			}
+		}
+		knownPolicies := policy.Merge(merged...)
+		if service == "s3" && resource != "" && resource != "*" {
+			if bucket, ok := p.s3ObjectBucket(resource); ok {
+				set.GrantedPolicies = knownPolicies
+				// The bucket doesn't enforce bucket owner ownership, so the
+				// object's ACL, which the plan doesn't show, may grant the need
+				// or deny it. A resource policy grant to a session of the role
+				// escapes the permissions boundary.
+				merged = append(merged, policy.UnknownSource())
+				beyond = append(beyond, policy.UnknownSource())
+				mayDeny = true
+				if key := "acl:" + resource; !outsideSeen[key] {
+					outsideSeen[key] = true
+					outside = append(outside, Applied{
+						PolicySource: plan.PolicySource{Address: bucket.Address, Kind: plan.KindResource, Service: "s3", Unknown: true, OutsidePlan: true},
+						Match:        plan.LinkYes,
+						ObjectACL:    true,
+						Resource:     resource,
+					})
+				}
+			}
+		}
 		set.Policies = policy.Merge(merged...)
+		set.MayDeny = mayDeny
 		if twoSided {
 			set.ResourceSide = policy.Merge(resourceSide...)
 		}
@@ -581,7 +760,7 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 	for i := range missing {
 		missing[i].Principal = p.Label
 	}
-	res := Result{Missing: missing, Complete: complete}
+	res := Result{Missing: missing, Complete: complete, BoundaryUnknown: p.Outside != nil && p.Boundary == nil}
 	for i, m := range applied {
 		if m != plan.LinkNo {
 			res.Sources = append(res.Sources, Applied{PolicySource: sources[i], Match: m, Group: groups[i]})
@@ -1112,7 +1291,7 @@ func applyExclusives(p Principal, sources []plan.PolicySource, links []plan.Link
 			})
 		}
 	}
-	if p.Outside == nil {
+	if p.Outside == nil && !p.PoliciesOutsidePlan {
 		return extra, true
 	}
 	var unlisted []string
@@ -1292,6 +1471,17 @@ type Set struct {
 	// than any of them allows (see Limit and applyLimits). Check sets them
 	// for each action and resource of a need.
 	Limits []Limit
+	// MayDeny is true when a source that the plan doesn't show may deny any
+	// action of the set, as the object ACL of an S3 bucket that doesn't
+	// enforce bucket owner ownership may. Under --strict-resources the
+	// verdict is then no better than Unverified with the reason
+	// policy_unknown; a Missing verdict stays missing.
+	MayDeny bool
+	// GrantedPolicies is the merged policy document without the unknown
+	// source of an object ACL (see ObjectACL). A finding that the policies
+	// make missing lists the resources that these policies grant the action
+	// on, not the "*" of an unknown source.
+	GrantedPolicies *policy.Document
 }
 
 // Coverage reports whether the set grants action on a resource matching any
@@ -1360,7 +1550,11 @@ func (s Set) verdict(coverage func(*policy.Document) policy.Result, strict bool)
 	if s.ResourceSide != nil {
 		res = worst(res, coverage(s.ResourceSide))
 	}
-	return s.applyLimits(res, coverage, strict)
+	res = s.applyLimits(res, coverage, strict)
+	if s.MayDeny && strict {
+		res = worst(res, policy.Result{Verdict: policy.Unverified, Reason: policy.ReasonPolicyUnknown})
+	}
+	return res
 }
 
 // applyLimits applies the limit policies of the set to res: a need must also
@@ -1446,6 +1640,9 @@ func namedLimit(before, after policy.Result, l Limit) policy.Result {
 // on, when they grant it only on some. A boundary grants nothing by itself,
 // so it adds none.
 func (s Set) GrantedResources(action string) []string {
+	if s.GrantedPolicies != nil {
+		return s.GrantedPolicies.GrantedResources(action)
+	}
 	return s.Policies.GrantedResources(action)
 }
 
