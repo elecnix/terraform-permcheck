@@ -409,3 +409,17 @@ func TestCrossAccount(t *testing.T) {
 		}
 	}
 }
+
+// A need on every resource or on no resource acts on no one resource, so a
+// resource account from the config gives it no account.
+func TestCrossAccount_ResourceAccountSkipsEveryResource(t *testing.T) {
+	p := Principal{ResourceAccounts: []ResourceAccount{{Patterns: []string{"arn:aws:s3:::app-data", "arn:aws:s3:::app-data/*"}, Account: "444455556666"}}}
+	for _, resource := range []string{"", "*"} {
+		if got := p.resourceAccount(resource); got != "" {
+			t.Errorf("resourceAccount(%q) = %q, want empty", resource, got)
+		}
+	}
+	if got := p.resourceAccount("arn:aws:s3:::app-data/report.csv"); got != "444455556666" {
+		t.Errorf("resourceAccount(object) = %q, want the configured account", got)
+	}
+}

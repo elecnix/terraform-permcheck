@@ -421,7 +421,7 @@ func unboundedEntry(e string, p Principal) match {
 	}
 	if p.Kind == KindUser {
 		switch {
-		case p.ARN != "" && e == p.ARN:
+		case p.matchesARN(e):
 			return matchYes
 		case p.mayBe(e):
 			return matchMaybe

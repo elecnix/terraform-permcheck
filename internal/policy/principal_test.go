@@ -465,11 +465,15 @@ func TestPrincipal_AccountAndPathNameTheARN(t *testing.T) {
 		{"the role ARN without the path", withPrincipal("Allow", `{"AWS":"arn:aws:iam::123456789012:role/app-task"}`), Principal{Kind: KindRole, Name: "app-task", Account: "123456789012"}, mayGrant},
 		{"an account statement on the resource side", withPrincipal("Allow", `{"AWS":"123456789012"}`), role, grants},
 		{"the role ARN with no account", withPrincipal("Allow", `{"AWS":"arn:aws:iam::123456789012:role/app-task"}`), taskRoleNameOnly, mayGrant},
+		{"a user's ARN beyond a boundary", withPrincipal("Allow", `{"AWS":"arn:aws:iam::123456789012:user/service/app-task"}`), Principal{Kind: KindUser, Name: "app-task", Account: "123456789012", Path: "/service/"}, grants},
 	}
 	for _, c := range cases {
 		opts := []PrincipalOption{}
-		if c.name == "an account statement on the resource side" {
+		switch c.name {
+		case "an account statement on the resource side":
 			opts = append(opts, ResourceSide())
+		case "a user's ARN beyond a boundary":
+			opts = append(opts, BeyondBoundary())
 		}
 		if got := forPrincipalOutcome(t, c.statement, c.p, opts...); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)

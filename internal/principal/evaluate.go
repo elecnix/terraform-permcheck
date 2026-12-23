@@ -984,6 +984,11 @@ func crossAccount(identity policy.Principal, resource string, accountOf func(str
 // whose ARN has no account field, or "" when it gives none or the need's
 // resource doesn't provably match one of its patterns.
 func (p Principal) resourceAccount(resource string) string {
+	if resource == "" || resource == "*" {
+		// A need without resources, or on every resource, acts on no one
+		// resource, so no resource account applies to it.
+		return ""
+	}
 	for _, ra := range p.ResourceAccounts {
 		if _, m := resourceMatch(resource, ra.Patterns); m == plan.LinkYes {
 			return ra.Account

@@ -35,8 +35,11 @@ const (
 // the keys of principals, and adds the top-level keys of extra, to a JSON
 // object. needs are JSON objects of needs without their principal. The
 // files map gives policy files the config names, written next to the config.
-func accountIDsConfig(t *testing.T, principal, extra string, files map[string]string, needs ...string) string {
+func accountIDsConfig(t *testing.T, entry, extra string, files map[string]string, needs ...string) string {
 	t.Helper()
+	if entry == "" {
+		entry = `"address": "aws_iam_role.task"`
+	}
 	dir := t.TempDir()
 	for name, text := range files {
 		path := filepath.Join(dir, name)
@@ -48,7 +51,7 @@ func accountIDsConfig(t *testing.T, principal, extra string, files map[string]st
 	for i, n := range needs {
 		needs[i] = `{"principal": "task", ` + n + `}`
 	}
-	body := `{"principals": {"task": {"address": "aws_iam_role.task"` + principal + `}}, "needs": [` + strings.Join(needs, ",") + `]`
+	body := `{"principals": {"task": {` + entry + `}}, "needs": [` + strings.Join(needs, ",") + `]`
 	if extra != "" {
 		body += ", " + extra
 	}
@@ -76,7 +79,7 @@ func wantError(t *testing.T, want string, args ...string) {
 // The principal's account makes a need on a resource whose ARN has another
 // account cross-account. The identity side must then allow it on its own.
 func TestAccountIDs_PrincipalAccount(t *testing.T) {
-	principal := `, "account": "` + principalAccount + `"`
+	principal := `"address": "aws_iam_role.task", "account": "` + principalAccount + `"`
 	for _, c := range []resourcePolicyCase{{
 		name:   "resource policy grants the role",
 		plan:   accountIDsPlan,
@@ -109,7 +112,7 @@ func TestAccountIDs_PrincipalAccount(t *testing.T) {
 // on the resource and on the objects it holds cross-account. Without the
 // key, the account stays unknown and the same-account rule applies.
 func TestAccountIDs_ResourceAccount(t *testing.T) {
-	principal := `, "account": "` + principalAccount + `"`
+	principal := `"address": "aws_iam_role.task", "account": "` + principalAccount + `"`
 	accounts := `"resource_accounts": {"` + otherAccountBucket + `": "` + resourceAccount + `"}`
 	for _, c := range []resourcePolicyCase{{
 		name:       "bucket in another account",
@@ -167,7 +170,7 @@ func TestAccountIDs_ResourcePolicyOfOtherAccount(t *testing.T) {
 	// The policy of a bucket covers the objects in it. The role's account is
 	// unknown here, so the same-account rule applies and the Deny in the
 	// policy denies the need.
-	principal := `, "account": "` + principalAccount + `"`
+	principal := `"address": "aws_iam_role.task", "account": "` + principalAccount + `"`
 	accounts := `"resource_accounts": {"` + otherAccountBucket + `": "` + resourceAccount + `"}`
 	bucketDeny := `{"Version": "2012-10-17", "Statement": [{"Effect": "Deny", "Principal": "*", "Action": "s3:GetObject", "Resource": "` + otherAccountBucket + `/*"}]}`
 	for _, c := range []resourcePolicyCase{{
@@ -198,7 +201,7 @@ func TestAccountIDs_ResourcePolicyOfOtherAccount(t *testing.T) {
 // resource policy of the config as a source of the principal, with the file
 // path as its address.
 func TestAccountIDs_NoticeAndPolicySource(t *testing.T) {
-	principal := `, "account": "` + principalAccount + `"`
+	principal := `"address": "aws_iam_role.task", "account": "` + principalAccount + `"`
 	accounts := `"resource_accounts": {"` + otherAccountBucket + `": "` + resourceAccount + `"}`
 	config := accountIDsConfig(t, principal, accounts, nil, readReport)
 	_, stderr, err := runValidate(t, "--plan-file", accountIDsPlan, "--config", config, "--strict-resources")
@@ -246,15 +249,15 @@ func TestAccountIDs_ConfigErrors(t *testing.T) {
 	plan := []string{"--plan-file", crossAccountPlan}
 	need := crossNeed("FetchSecrets", "secretsmanager:GetSecretValue", otherSecret("app-db"))
 	for _, c := range []struct {
-		name, want, principal, extra string
-		files                        map[string]string
+		name, want, entry, extra string
+		files                    map[string]string
 	}{
-		{"short account", `principals["task"]: account "12345" is not a 12-digit account id`, `, "account": "12345"`, "", nil},
-		{"account on an arn entry", `principals["ops"]: account "999988887777" differs from the account of the arn`, "", `"principals": {"ops": {"arn": "arn:aws:iam::111122223333:role/app-task", "account": "999988887777"}}`, nil},
+		{"short account", `principals["task"]: account "12345" is not a 12-digit account id`, `"address": "aws_iam_role.task", "account": "12345"`, "", nil},
+		{"account on an arn entry", `principals["task"]: account "999988887777" differs from the account of the arn`, `"arn": "arn:aws:iam::111122223333:role/app-task", "account": "999988887777"`, "", nil},
 		{"key is not an ARN", `resource_accounts["app-data"]: a key must be an ARN whose account field is empty`, "", `"resource_accounts": {"app-data": "` + resourceAccount + `"}`, nil},
 		{"key has an account", `resource_accounts["arn:aws:sqs:us-east-1:111122223333:jobs"]: a key must be an ARN whose account field is empty`, "", `"resource_accounts": {"arn:aws:sqs:us-east-1:111122223333:jobs": "` + resourceAccount + `"}`, nil},
 		{"value is not an account id", `resource_accounts["` + otherAccountBucket + `"]: "12345" is not a 12-digit account id`, "", `"resource_accounts": {"` + otherAccountBucket + `": "12345"}`, nil},
-		{"account differs from the plan role", `principals["task"]: account "999988887777" differs from the account of aws_iam_role.task`, `, "account": "999988887777"`, "", nil},
+		{"account differs from the plan role", `principals["task"]: account "999988887777" differs from the account of aws_iam_role.task`, `"address": "aws_iam_role.task", "account": "999988887777"`, "", nil},
 		{"policy key is not an ARN", `resource_policies["absent-db"]: a key must be one ARN, without a wildcard`, "", `"resource_policies": {"absent-db": "p.json"}`, map[string]string{"p.json": "{}"}},
 		{"policy key has a wildcard", `resource_policies["arn:aws:s3:::app-*"]: a key must be one ARN, without a wildcard`, "", `"resource_policies": {"arn:aws:s3:::app-*": "p.json"}`, map[string]string{"p.json": "{}"}},
 		{"policy path is empty", `resource_policies["` + otherAccountBucket + `"]: path is required`, "", `"resource_policies": {"` + otherAccountBucket + `": " "}`, nil},
@@ -262,7 +265,7 @@ func TestAccountIDs_ConfigErrors(t *testing.T) {
 		{"policy file doesn't parse", `resource_policies["` + otherAccountBucket + `"]: parse`, "", `"resource_policies": {"` + otherAccountBucket + `": "bad.json"}`, map[string]string{"bad.json": `{"Statement": "nope"}`}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			wantError(t, c.want, append(plan, "--config", accountIDsConfig(t, c.principal, c.extra, c.files, need))...)
+			wantError(t, c.want, append(plan, "--config", accountIDsConfig(t, c.entry, c.extra, c.files, need))...)
 		})
 	}
 	// An account that agrees with the arn entry, and a policy file that
