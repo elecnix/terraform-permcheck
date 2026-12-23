@@ -16,8 +16,12 @@ var staticMutationOps = []string{"create", "update", "delete"}
 // add a permission the create check does not already cover, and emits one
 // entry per block and operation. Each entry carries its own block's
 // attributes, so a permission gated on an attribute that only one block of a
-// type sets is checked, and reported on that block. Data blocks only read, so
-// they are skipped.
+// type sets is checked, and reported on that block.
+//
+// A data block emits one read change of type "data." + its type, which needs
+// the read actions of the data source, or is reported as unresolved when the
+// table lacks the type. Like a resource block of its type, it counts once per
+// type.
 //
 // An import block emits one import change, checked for the type's read and
 // import requirements, when those add any permission. Like a resource block
@@ -29,9 +33,9 @@ var staticMutationOps = []string{"create", "update", "delete"}
 // not count.
 //
 // A type the resolver does not know gets one entry per block, an import block
-// as an import and a resource block as a create, so validation reports every
-// address of it as unresolved. It does not count as checked. A failed lookup
-// (iam.ErrLookupFailed) is returned as an error.
+// as an import, a data block as a read and a resource block as a create, so
+// validation reports every address of it as unresolved. It does not count as
+// checked. A failed lookup (iam.ErrLookupFailed) is returned as an error.
 //
 // It returns the changes, the number of distinct resource types checked
 // (which is not len(changes)), and the blocks no call creates.
@@ -46,52 +50,33 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 	unresolved := make(map[string]bool)
 	counted := make(map[string]bool)
 	for _, b := range blocks {
+		typ := b.Type
 		if b.Mode == "data" {
-			continue
+			typ = "data." + b.Type
 		}
 		if b.Absent != "" {
-			skipped = append(skipped, Skipped{Resource: b.Type + "." + b.Name, File: b.DisplayPath, Line: b.Line, Reason: b.Absent})
+			skipped = append(skipped, Skipped{Resource: typ + "." + b.Name, File: b.DisplayPath, Line: b.Line, Reason: b.Absent})
 			continue
 		}
-		if !resolved[b.Type] {
-			resolved[b.Type] = true
-			schema, err := resolver.Resolve(b.Type)
+		if !resolved[typ] {
+			resolved[typ] = true
+			schema, err := resolver.Resolve(typ)
 			if errors.Is(err, iam.ErrLookupFailed) {
 				return nil, 0, nil, err
 			}
 			if err != nil {
-				unresolved[b.Type] = true
+				unresolved[typ] = true
 			} else {
-				opsByType[b.Type] = staticOpsFor(schema)
-				importByType[b.Type] = staticImportWorth(schema)
+				opsByType[typ] = staticOpsFor(schema)
+				importByType[typ] = staticImportWorth(schema)
 			}
 		}
 		change := "create"
-		if b.Mode == "import" {
+		switch b.Mode {
+		case "import":
 			change = plan.Import
-		}
-		if unresolved[b.Type] {
-			changes = append(changes, &plan.ResourceChange{Type: b.Type, Name: b.Name, Change: change})
-			continue
-		}
-		if b.Mode == "import" {
-			if !importByType[b.Type] {
-				continue
-			}
-			if !counted[b.Type] {
-				counted[b.Type] = true
-				checked++
-			}
-			changes = append(changes, &plan.ResourceChange{Type: b.Type, Name: b.Name, Change: plan.Import})
-			continue
-		}
-		ops := opsByType[b.Type]
-		if len(ops) == 0 {
-			continue
-		}
-		if !counted[b.Type] {
-			counted[b.Type] = true
-			checked++
+		case "data":
+			change = plan.Read
 		}
 
 		var attrs map[string]bool
@@ -102,9 +87,41 @@ func staticChanges(blocks []hcl.ResourceBlock, resolver iam.Resolver) ([]*plan.R
 			}
 		}
 
+		if unresolved[typ] {
+			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: change, Attributes: attrs})
+			continue
+		}
+		if b.Mode == "data" {
+			if !counted[typ] {
+				counted[typ] = true
+				checked++
+			}
+			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: plan.Read, Attributes: attrs})
+			continue
+		}
+		if b.Mode == "import" {
+			if !importByType[typ] {
+				continue
+			}
+			if !counted[typ] {
+				counted[typ] = true
+				checked++
+			}
+			changes = append(changes, &plan.ResourceChange{Type: typ, Name: b.Name, Change: plan.Import})
+			continue
+		}
+		ops := opsByType[typ]
+		if len(ops) == 0 {
+			continue
+		}
+		if !counted[typ] {
+			counted[typ] = true
+			checked++
+		}
+
 		for _, op := range ops {
 			changes = append(changes, &plan.ResourceChange{
-				Type:       b.Type,
+				Type:       typ,
 				Name:       b.Name,
 				Change:     op,
 				Attributes: attrs,

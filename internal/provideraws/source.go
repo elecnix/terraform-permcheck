@@ -21,6 +21,10 @@ import (
 // Format: // @SDKResource("aws_instance", name="Instance")
 var sdkResourceAnnotationRE = regexp.MustCompile(`@SDKResource\("(aws_[^",]+)[",]`)
 
+// sdkDataSourceAnnotationRE matches the @SDKDataSource annotation in provider
+// source. Format: // @SDKDataSource("aws_secretsmanager_secret_version", name="Secret Version")
+var sdkDataSourceAnnotationRE = regexp.MustCompile(`@SDKDataSource\("(aws_[^",]+)[",]`)
+
 // DefaultProviderRef is the newest provider version the embedded table is
 // generated from. A live parse uses it when the plan's provider version is
 // unknown.
@@ -161,7 +165,8 @@ func runGit(dir string, buf *bytes.Buffer, args ...string) error {
 	return cmd.Run()
 }
 
-// parseAll discovers all AWS resource Go files and extracts permissions.
+// parseAll discovers all AWS resource and data source Go files and extracts
+// permissions.
 func (p *SourceProvider) parseAll() error {
 	resources, err := parseResources(p.repoPath)
 	if err != nil {
@@ -172,10 +177,27 @@ func (p *SourceProvider) parseAll() error {
 		// parser reads, such as aws_simpledb_domain on the v1 SDK, is left
 		// to the next provider in the chain rather than reported as needing
 		// nothing.
-		if r.framework && len(r.pkg.actionsFor(r.funcs)) == 0 {
+		if !r.data && r.framework && len(r.pkg.actionsFor(r.funcs)) == 0 {
 			continue
 		}
-		p.schemas[r.tfType] = r.schema()
+		schema := r.schema()
+		if r.data {
+			if _, corrected := dataSourceCorrectionFor(r.tfType); corrected {
+				// The read is known and needs no IAM action: record it with an
+				// empty read list.
+				schema.Ops = map[string][]iam.Requirement{"read": nil}
+				schema.Incomplete = nil
+			} else if schema.Incomplete["read"] || boundFuncs(r.funcs)["read"] == "" {
+				// A data source whose read binds no function, or whose read
+				// uses an SDK client yet reaches no call the parser reads, is
+				// left out of the table rather than recorded as needing
+				// nothing. No schema source fills a data source, so a type the
+				// table lacks is reported as unresolved instead of passing in
+				// silence.
+				continue
+			}
+		}
+		p.schemas[r.key()] = schema
 	}
 	return nil
 }
@@ -218,15 +240,26 @@ func parseResources(repoPath string) ([]resourceFile, error) {
 	return resources, nil
 }
 
-// resourceFile is one resource found in a service package, with what pass 2
-// needs to build its schema.
+// resourceFile is one resource or data source found in a service package,
+// with what pass 2 needs to build its schema.
 type resourceFile struct {
 	pkg       *Package
 	tfType    string
 	funcs     map[string][]string // operation → bound functions
 	tagged    bool                // the file carries a @Tags annotation
 	tags      tagEntries          // the functions that tag it, when tagged
-	framework bool                // a @FrameworkResource, whose operations are methods
+	framework bool                // a @FrameworkResource or @FrameworkDataSource, whose operations are methods
+	data      bool                // a data source, whose only operation is read
+}
+
+// key is the table key of the type: the terraform type for a resource, and
+// the type with a "data." prefix for a data source, so a data source key can
+// never collide with a resource type of the same name.
+func (r resourceFile) key() string {
+	if r.data {
+		return "data." + r.tfType
+	}
+	return r.tfType
 }
 
 // indexService parses every non-test Go file of one service directory as a
@@ -283,6 +316,36 @@ func indexService(svcDir, serviceName string) (*Package, []resourceFile) {
 			}
 			continue
 		}
+		// A Terraform Plugin Framework data source reads through the Read
+		// method of the type its annotated constructor builds.
+		if tfType := frameworkDataSourceType(string(src)); tfType != "" {
+			if typeName := frameworkDataSourceStruct(parsed[name]); typeName != "" {
+				found = append(found, resourceFile{
+					pkg:       pkg,
+					tfType:    tfType,
+					funcs:     pkg.frameworkDataSourceFuncs(typeName),
+					framework: true,
+					data:      true,
+				})
+			}
+			continue
+		}
+		// A data source on the SDK binds a read function in its
+		// schema.Resource literal, and nothing else. Its read is recorded
+		// even when the parse finds no call, so a data source that needs no
+		// permission is distinguished from one the table lacks.
+		if dataTypes := dataSourceTypesFromAnnotation(src); len(dataTypes) > 0 {
+			funcs := pkg.dataSourceFuncs(name)
+			for _, tfType := range dataTypes {
+				found = append(found, resourceFile{
+					pkg:    pkg,
+					tfType: tfType,
+					funcs:  funcs,
+					data:   true,
+				})
+			}
+			continue
+		}
 		// Prefer the @SDKResource annotations (canonical), fall back to
 		// file-path derivation. A file that declares its resource under
 		// several names, such as aws_alb_listener and aws_lb_listener,
@@ -320,7 +383,7 @@ func indexService(svcDir, serviceName string) (*Package, []resourceFile) {
 	return pkg, found
 }
 
-// schema builds the iam.Schema of one resource.
+// schema builds the iam.Schema of one resource or data source.
 func (r resourceFile) schema() *iam.Schema {
 	actions, bound := r.pkg.actionsFor(r.funcs), boundFuncs(r.funcs)
 
@@ -329,7 +392,7 @@ func (r resourceFile) schema() *iam.Schema {
 	// (d.HasChange), a value guard (the attribute's value is tested rather
 	// than its presence), and whether the provider ignores the call's failure.
 	schema := &iam.Schema{
-		TypeName: r.tfType,
+		TypeName: r.key(),
 		Ops:      make(map[string][]iam.Requirement, len(actions)),
 	}
 
@@ -338,6 +401,18 @@ func (r resourceFile) schema() *iam.Schema {
 	}
 
 	schema.Incomplete = incompleteOperations(actions, bound, r.pkg.idx.reachesClient)
+
+	// A data source reads and does no transparent tagging: the @Tags
+	// annotation and the resource corrections and gates describe resource
+	// types only. Its read operation is always present, so a read that
+	// needs no permission is an empty list rather than an unknown
+	// operation.
+	if r.data {
+		if _, ok := schema.Ops["read"]; !ok {
+			schema.Ops["read"] = nil
+		}
+		return schema
+	}
 
 	// If the resource opts into transparent tagging (@Tags annotation), the
 	// provider makes additional SDK tagging calls when `tags` is set — calls
@@ -384,6 +459,42 @@ func (r resourceFile) setsTagsOut(op string) bool {
 		}
 	}
 	return false
+}
+
+// dataSourceCorrection names a data source whose read reaches a call the
+// parser cannot see, so the parser marks its read incomplete and would leave
+// the type out of the table, although the read is known to need no IAM action.
+// It records that data source with an empty read list.
+type dataSourceCorrection struct {
+	tfType string
+	// provider names the file and function of terraform-provider-aws that
+	// makes the call, and why the call needs no IAM action.
+	provider string
+}
+
+// dataSourceCorrections is the list of hand-written data source corrections.
+var dataSourceCorrections = []dataSourceCorrection{
+	// internal/service/eks/cluster_auth_data_source.go, dataSourceClusterAuthRead,
+	// calls generator.GetWithSTS, which in internal/service/eks/token.go
+	// (GetWithSTS) builds the token with
+	// sts.NewPresignClient(...).PresignGetCallerIdentity. That signs a request
+	// locally and sends nothing to AWS; the signed request is the STS
+	// GetCallerIdentity action, which AWS documents as requiring no
+	// permissions (https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html).
+	// The read makes no AWS call that needs an IAM action, so the data source
+	// is recorded with an empty read list rather than left out.
+	{tfType: "aws_eks_cluster_auth", provider: "internal/service/eks/token.go GetWithSTS"},
+}
+
+// dataSourceCorrectionFor returns the correction for the data source tfType,
+// if one is listed.
+func dataSourceCorrectionFor(tfType string) (dataSourceCorrection, bool) {
+	for _, c := range dataSourceCorrections {
+		if c.tfType == tfType {
+			return c, true
+		}
+	}
+	return dataSourceCorrection{}, false
 }
 
 // schemaCorrection records an action that the parser includes unconditionally
@@ -632,6 +743,17 @@ func setGates(schema *iam.Schema, op, action string, gates []iam.Gate) {
 func resourceTypesFromAnnotation(src []byte) []string {
 	var types []string
 	for _, m := range sdkResourceAnnotationRE.FindAllSubmatch(src, -1) {
+		types = append(types, string(m[1]))
+	}
+	return types
+}
+
+// dataSourceTypesFromAnnotation extracts the terraform data source types
+// from the @SDKDataSource annotations in the Go source code, in source
+// order.
+func dataSourceTypesFromAnnotation(src []byte) []string {
+	var types []string
+	for _, m := range sdkDataSourceAnnotationRE.FindAllSubmatch(src, -1) {
 		types = append(types, string(m[1]))
 	}
 	return types

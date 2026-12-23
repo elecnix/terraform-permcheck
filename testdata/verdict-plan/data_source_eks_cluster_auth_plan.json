@@ -1,0 +1,1 @@
+{"resource_changes":[{"address":"data.aws_eks_cluster_auth.this","mode":"data","type":"aws_eks_cluster_auth","name":"this","change":{"actions":["read"],"before":null,"after":{"name":"cluster"},"after_unknown":{"id":true,"token":true}}}]}

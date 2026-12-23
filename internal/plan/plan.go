@@ -14,8 +14,12 @@ type ResourceChange struct {
 	// writes it (module.prod, module.a[0].module.b). It is empty for a
 	// resource in the root module.
 	ModuleAddress string
-	Type          string // terraform resource type, e.g. "aws_backup_vault"
-	Name          string // terraform resource name, e.g. "this"
+	// Type is the terraform type: the resource type, e.g. "aws_backup_vault",
+	// or for a data source read "data." followed by the data source type,
+	// e.g. "data.aws_secretsmanager_secret_version", so a data source can
+	// never be mistaken for a resource of the same name.
+	Type string
+	Name string // terraform resource name, e.g. "this"
 	// Address is the full instance address as terraform prints it, e.g.
 	// `module.a["x"].aws_iam_role.r[0]`. It is empty when the source has
 	// none (static HCL mode).
@@ -90,6 +94,11 @@ const NoOp = "no-op"
 // function itself calls.
 const Import = "import"
 
+// Read is the Change of a data source the plan reads, during the plan or
+// deferred to the apply. The read calls the provider's read function with the
+// caller's credentials, so the change needs the type's read permissions.
+const Read = "read"
+
 // Checked reports whether the change needs permissions checked: every change
 // but a no-op.
 func (rc *ResourceChange) Checked() bool {
@@ -119,6 +128,15 @@ func (rc *ResourceChange) InstanceName() string {
 type tfPlanJSON struct {
 	ResourceChanges []tfResourceChange `json:"resource_changes"`
 	Configuration   *tfConfiguration   `json:"configuration"`
+	PriorState      *tfPriorState      `json:"prior_state"`
+}
+
+// tfPriorState mirrors the prior_state section of a plan, which holds the
+// value of every data source terraform read during the plan.
+type tfPriorState struct {
+	Values *struct {
+		RootModule *tfStateModule `json:"root_module"`
+	} `json:"values"`
 }
 
 // tfConfiguration mirrors the plan's configuration section, which retains the
@@ -232,12 +250,19 @@ func importingPresent(raw json.RawMessage) bool {
 	return json.Unmarshal(raw, &obj) == nil && obj != nil
 }
 
-// Parse extracts every managed resource change from raw terraform plan JSON,
-// keeping only resources whose type starts with prefix (e.g. "aws_"). If
-// prefix is empty, all resource types are kept. Data sources are skipped: a
-// read calls no mutating API. A no-op is kept so that references can resolve
-// to it; Checked reports false for it. A change an import block targets
-// becomes an Import change, instead of the no-op terraform lists for it.
+// Parse extracts every managed resource change and every data source read
+// from raw terraform plan JSON, keeping only resources whose type starts with
+// prefix (e.g. "aws_"). If prefix is empty, all resource types are kept.
+//
+// A data source is a change of type "data." + its type and change Read. A
+// read terraform deferred to the apply is listed in resource_changes with
+// mode data, and its known arguments in after; a read terraform made during
+// the plan is in prior_state only. A deferred read replaces any value an
+// earlier apply stored, so the prior_state entry of the same address is
+// skipped. A managed resource keeps its terraform type. A no-op is kept so
+// that references can resolve to it; Checked reports false for it. A change
+// an import block targets becomes an Import change, instead of the no-op
+// terraform lists for it.
 func Parse(raw []byte, prefix string) ([]*ResourceChange, error) {
 	var plan tfPlanJSON
 	if err := json.Unmarshal(raw, &plan); err != nil {
@@ -246,8 +271,15 @@ func Parse(raw []byte, prefix string) ([]*ResourceChange, error) {
 
 	configs := indexConfiguration(plan.Configuration)
 	var changes []*ResourceChange
+	deferred := map[string]bool{}
 	for _, rc := range plan.ResourceChanges {
 		if prefix != "" && !strings.HasPrefix(rc.Type, prefix) {
+			continue
+		}
+		if rc.Mode == "data" {
+			deferred[rc.Address] = true
+			e := decodeEntry(rc, configs.dataSource(rc.ModuleAddress, rc.Type, rc.Name))
+			changes = append(changes, e.dataSourceChange())
 			continue
 		}
 		if rc.Mode != "" && rc.Mode != "managed" {
@@ -262,7 +294,44 @@ func Parse(raw []byte, prefix string) ([]*ResourceChange, error) {
 			changes = append(changes, e.change(action))
 		}
 	}
+	changes = append(changes, priorStateReads(plan.PriorState, prefix, configs, deferred)...)
 	return changes, nil
+}
+
+// priorStateReads returns the data source reads the plan made from prior_state,
+// skipping any whose read the plan deferred, since resource_changes carries
+// that one. The state values are what the provider's read function returned,
+// so they serve as the read's planned state.
+func priorStateReads(ps *tfPriorState, prefix string, configs configIndex, deferred map[string]bool) []*ResourceChange {
+	if ps == nil || ps.Values == nil || ps.Values.RootModule == nil {
+		return nil
+	}
+	var out []*ResourceChange
+	var walk func(m *tfStateModule)
+	walk = func(m *tfStateModule) {
+		for _, r := range m.Resources {
+			if r.Mode != "data" || deferred[r.Address] {
+				continue
+			}
+			if prefix != "" && !strings.HasPrefix(r.Type, prefix) {
+				continue
+			}
+			values, err := json.Marshal(r.Values)
+			if err != nil {
+				continue
+			}
+			rc := tfResourceChange{Address: r.Address, ModuleAddress: m.Address, Mode: "data", Type: r.Type, Name: r.Name}
+			rc.Change.Actions = []string{Read}
+			rc.Change.After = values
+			e := decodeEntry(rc, configs.dataSource(m.Address, r.Type, r.Name))
+			out = append(out, e.dataSourceChange())
+		}
+		for i := range m.ChildModules {
+			walk(&m.ChildModules[i])
+		}
+	}
+	walk(ps.Values.RootModule)
+	return out
 }
 
 // planEntry is one resource_changes entry with its states and its
@@ -342,6 +411,28 @@ func (e *planEntry) change(action string) *ResourceChange {
 	}
 }
 
+// dataSourceChange builds the read change of a data source entry. Its known
+// arguments are the state the plan shows, so a gate on one holds the way it
+// does for a resource read, and the configuration section says which
+// attributes the author wrote. A read changes nothing.
+func (e *planEntry) dataSourceChange() *ResourceChange {
+	state, hasState, unknown := e.after, e.hasAfter, e.unknown
+	paths := &pathState{state: e.afterValue, unknown: e.unknownValue, before: e.afterValue, after: e.afterValue, afterUnknown: e.unknownValue}
+	return &ResourceChange{
+		ModuleAddress:     e.rc.ModuleAddress,
+		Type:              "data." + e.rc.Type,
+		Name:              e.rc.Name,
+		Address:           e.rc.Address,
+		Change:            Read,
+		Attributes:        attributePresence(state, hasState, unknown, e.configured),
+		ChangedAttributes: map[string]bool{},
+		AttributeValues:   attributeStringValues(state, hasState),
+		References:        e.references,
+		Configured:        e.configured,
+		paths:             paths,
+	}
+}
+
 // resourceReferences returns, per attribute, the addresses a resource's
 // configuration references, relative to the module the resource lives in.
 // Returns nil when the resource has no configuration entry.
@@ -377,20 +468,23 @@ func configuredAttributes(r *tfConfigResource) map[string]bool {
 	return configured
 }
 
-// configKey identifies a managed resource in the configuration section: the
-// module call path without instance keys ("a.b" for module.a[0].module.b),
-// the type and the name.
+// configKey identifies a resource or data source in the configuration
+// section: the module call path without instance keys ("a.b" for
+// module.a[0].module.b), the type, the name, and whether it is a data source.
+// A data source shares its type and name with a resource of the same name, so
+// the mode is part of the key.
 type configKey struct {
 	module, typ, name string
+	data              bool
 }
 
-// configIndex maps each managed resource in the configuration section to its
-// entry, so a lookup does not scan the module's resources.
+// configIndex maps each managed resource and data source in the configuration
+// section to its entry, so a lookup does not scan the module's resources.
 type configIndex map[configKey]*tfConfigResource
 
-// indexConfiguration indexes every managed resource of the configuration
-// section, in the root module and in every module call. It returns nil when
-// the plan carries no configuration section.
+// indexConfiguration indexes every managed resource and data source of the
+// configuration section, in the root module and in every module call. It
+// returns nil when the plan carries no configuration section.
 func indexConfiguration(cfg *tfConfiguration) configIndex {
 	if cfg == nil || cfg.RootModule == nil {
 		return nil
@@ -400,10 +494,10 @@ func indexConfiguration(cfg *tfConfiguration) configIndex {
 	walk = func(m *tfModule, path string) {
 		for i := range m.Resources {
 			r := &m.Resources[i]
-			if r.Mode != "" && r.Mode != "managed" {
+			if r.Mode != "" && r.Mode != "managed" && r.Mode != "data" {
 				continue
 			}
-			idx[configKey{path, r.Type, r.Name}] = r
+			idx[configKey{path, r.Type, r.Name, r.Mode == "data"}] = r
 		}
 		for name, mc := range m.ModuleCalls {
 			child := mc.Module
@@ -423,6 +517,18 @@ func indexConfiguration(cfg *tfConfiguration) configIndex {
 // instances. It returns nil when the plan carries no configuration section,
 // the resource is not in it, or the address is not a module address.
 func (idx configIndex) resource(moduleAddr, resType, resName string) *tfConfigResource {
+	return idx.lookup(moduleAddr, resType, resName, false)
+}
+
+// dataSource returns the configuration entry of a data source in the module at
+// moduleAddr, or nil when the configuration section has none.
+func (idx configIndex) dataSource(moduleAddr, resType, resName string) *tfConfigResource {
+	return idx.lookup(moduleAddr, resType, resName, true)
+}
+
+// lookup returns the configuration entry of the resource or data source in
+// the module at moduleAddr.
+func (idx configIndex) lookup(moduleAddr, resType, resName string, data bool) *tfConfigResource {
 	if idx == nil {
 		return nil
 	}
@@ -430,7 +536,7 @@ func (idx configIndex) resource(moduleAddr, resType, resName string) *tfConfigRe
 	if !ok {
 		return nil
 	}
-	return idx[configKey{strings.Join(names, "."), resType, resName}]
+	return idx[configKey{strings.Join(names, "."), resType, resName, data}]
 }
 
 // moduleCallNames returns the module call names in a module address, in order,

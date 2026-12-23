@@ -38474,6 +38474,5067 @@
           {"action":"xray:GetTraceSegmentDestination"}
         ]
       }
+    },
+    "data.aws_account_primary_contact": {
+      "ops": {
+        "read": [
+          {"action":"account:GetContactInformation"}
+        ]
+      }
+    },
+    "data.aws_account_regions": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"account:ListRegions"}
+        ]
+      }
+    },
+    "data.aws_accountaccess_application": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"account-access:GetApplication"},
+          {"action":"account-access:ListApplications"}
+        ]
+      }
+    },
+    "data.aws_accountaccess_entitlements": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"account-access:ListEntitlements"}
+        ]
+      }
+    },
+    "data.aws_acm_certificate": {
+      "ops": {
+        "read": [
+          {"action":"acm:GetCertificate"},
+          {"action":"acm:ListCertificates"},
+          {"action":"acm:DescribeCertificate"},
+          {"action":"acm:ListTagsForCertificate"}
+        ]
+      }
+    },
+    "data.aws_acmpca_certificate": {
+      "ops": {
+        "read": [
+          {"action":"acm-pca:GetCertificate"}
+        ]
+      }
+    },
+    "data.aws_acmpca_certificate_authority": {
+      "ops": {
+        "read": [
+          {"action":"acm-pca:GetCertificateAuthorityCertificate"},
+          {"action":"acm-pca:GetCertificateAuthorityCsr"},
+          {"action":"acm-pca:DescribeCertificateAuthority"}
+        ]
+      }
+    },
+    "data.aws_agentregistry_registry": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"agent-registry:GetRegistry"}
+        ]
+      }
+    },
+    "data.aws_alb": {
+      "ops": {
+        "read": [
+          {"action":"elasticloadbalancing:DescribeLoadBalancers"},
+          {"action":"elasticloadbalancing:DescribeTags"},
+          {"action":"elasticloadbalancing:DescribeLoadBalancerAttributes"}
+        ]
+      }
+    },
+    "data.aws_alb_listener": {
+      "ops": {
+        "read": [
+          {"action":"elasticloadbalancing:DescribeListeners"}
+        ]
+      }
+    },
+    "data.aws_alb_target_group": {
+      "ops": {
+        "read": [
+          {"action":"elasticloadbalancing:DescribeTargetGroups"},
+          {"action":"elasticloadbalancing:DescribeTags"},
+          {"action":"elasticloadbalancing:DescribeTargetGroupAttributes"}
+        ]
+      }
+    },
+    "data.aws_ami": {
+      "ops": {
+        "read": [
+          {"action":"ec2:GetInstanceUefiData"},
+          {"action":"ec2:DescribeImages"}
+        ]
+      }
+    },
+    "data.aws_ami_ids": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeImages"}
+        ]
+      }
+    },
+    "data.aws_api_gateway_api_key": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_api_gateway_api_keys": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_api_gateway_authorizer": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_api_gateway_authorizers": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_api_gateway_domain_name": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_api_gateway_export": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_api_gateway_resource": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_api_gateway_rest_api": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_api_gateway_sdk": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_api_gateway_vpc_link": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_apigatewayv2_api": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_apigatewayv2_apis": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_apigatewayv2_export": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_apigatewayv2_vpc_link": {
+      "ops": {
+        "read": [
+          {"action":"apigateway:GET"}
+        ]
+      }
+    },
+    "data.aws_appconfig_application": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"appconfig:ListApplications","attribute":"id"},
+          {"action":"appconfig:ListApplications","attribute":"name"}
+        ]
+      }
+    },
+    "data.aws_appconfig_configuration_profile": {
+      "ops": {
+        "read": [
+          {"action":"appconfig:GetConfigurationProfile"}
+        ]
+      }
+    },
+    "data.aws_appconfig_configuration_profiles": {
+      "ops": {
+        "read": [
+          {"action":"appconfig:ListConfigurationProfiles"}
+        ]
+      }
+    },
+    "data.aws_appconfig_environment": {
+      "ops": {
+        "read": [
+          {"action":"appconfig:GetEnvironment"}
+        ]
+      }
+    },
+    "data.aws_appconfig_environments": {
+      "ops": {
+        "read": [
+          {"action":"appconfig:ListEnvironments"}
+        ]
+      }
+    },
+    "data.aws_appintegrations_event_integration": {
+      "ops": {
+        "read": [
+          {"action":"app-integrations:GetEventIntegration"}
+        ]
+      }
+    },
+    "data.aws_appmesh_gateway_route": {
+      "ops": {
+        "read": [
+          {"action":"appmesh:DescribeGatewayRoute"},
+          {"action":"appmesh:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_appmesh_mesh": {
+      "ops": {
+        "read": [
+          {"action":"appmesh:DescribeMesh"},
+          {"action":"appmesh:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_appmesh_route": {
+      "ops": {
+        "read": [
+          {"action":"appmesh:DescribeRoute"},
+          {"action":"appmesh:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_appmesh_virtual_gateway": {
+      "ops": {
+        "read": [
+          {"action":"appmesh:DescribeVirtualGateway"},
+          {"action":"appmesh:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_appmesh_virtual_node": {
+      "ops": {
+        "read": [
+          {"action":"appmesh:DescribeVirtualNode"},
+          {"action":"appmesh:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_appmesh_virtual_router": {
+      "ops": {
+        "read": [
+          {"action":"appmesh:DescribeVirtualRouter"},
+          {"action":"appmesh:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_appmesh_virtual_service": {
+      "ops": {
+        "read": [
+          {"action":"appmesh:DescribeVirtualService"},
+          {"action":"appmesh:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_apprunner_hosted_zone_id": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_appstream_image": {
+      "ops": {
+        "read": [
+          {"action":"appstream:DescribeImages"}
+        ]
+      }
+    },
+    "data.aws_arcregionswitch_plan": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"arc-region-switch:GetPlan"},
+          {"action":"arc-region-switch:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_arcregionswitch_route53_health_checks": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"arc-region-switch:ListRoute53HealthChecks"}
+        ]
+      }
+    },
+    "data.aws_arn": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_athena_named_query": {
+      "ops": {
+        "read": [
+          {"action":"athena:ListNamedQueries"},
+          {"action":"athena:BatchGetNamedQuery"}
+        ]
+      }
+    },
+    "data.aws_auditmanager_control": {
+      "ops": {
+        "read": [
+          {"action":"auditmanager:ListControls"},
+          {"action":"auditmanager:GetControl"}
+        ]
+      }
+    },
+    "data.aws_auditmanager_framework": {
+      "ops": {
+        "read": [
+          {"action":"auditmanager:ListAssessmentFrameworks"},
+          {"action":"auditmanager:GetAssessmentFramework"}
+        ]
+      }
+    },
+    "data.aws_autoscaling_group": {
+      "ops": {
+        "read": [
+          {"action":"autoscaling:DescribeAutoScalingGroups"}
+        ]
+      }
+    },
+    "data.aws_autoscaling_groups": {
+      "ops": {
+        "read": [
+          {"action":"autoscaling:DescribeAutoScalingGroups"}
+        ]
+      }
+    },
+    "data.aws_availability_zone": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeAvailabilityZones"}
+        ]
+      }
+    },
+    "data.aws_availability_zones": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeAvailabilityZones"}
+        ]
+      }
+    },
+    "data.aws_backup_framework": {
+      "ops": {
+        "read": [
+          {"action":"backup:DescribeFramework"}
+        ]
+      }
+    },
+    "data.aws_backup_plan": {
+      "ops": {
+        "read": [
+          {"action":"backup:GetBackupPlan"}
+        ]
+      }
+    },
+    "data.aws_backup_report_plan": {
+      "ops": {
+        "read": [
+          {"action":"backup:DescribeReportPlan"}
+        ]
+      }
+    },
+    "data.aws_backup_selection": {
+      "ops": {
+        "read": [
+          {"action":"backup:GetBackupSelection"}
+        ]
+      }
+    },
+    "data.aws_backup_vault": {
+      "ops": {
+        "read": [
+          {"action":"backup:DescribeBackupVault"}
+        ]
+      }
+    },
+    "data.aws_batch_compute_environment": {
+      "ops": {
+        "read": [
+          {"action":"batch:DescribeComputeEnvironments"}
+        ]
+      }
+    },
+    "data.aws_batch_job_definition": {
+      "ops": {
+        "read": [
+          {"action":"batch:DescribeJobDefinitions","attribute":"arn"},
+          {"action":"batch:DescribeJobDefinitions","attribute":"name"}
+        ]
+      }
+    },
+    "data.aws_batch_job_queue": {
+      "ops": {
+        "read": [
+          {"action":"batch:DescribeJobQueues"}
+        ]
+      }
+    },
+    "data.aws_batch_scheduling_policy": {
+      "ops": {
+        "read": [
+          {"action":"batch:DescribeSchedulingPolicies"}
+        ]
+      }
+    },
+    "data.aws_bedrock_custom_model": {
+      "ops": {
+        "read": [
+          {"action":"bedrock:GetCustomModel"},
+          {"action":"bedrock:GetModelCustomizationJob"},
+          {"action":"bedrock:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_bedrock_custom_models": {
+      "ops": {
+        "read": [
+          {"action":"bedrock:ListCustomModels"}
+        ]
+      }
+    },
+    "data.aws_bedrock_foundation_model": {
+      "ops": {
+        "read": [
+          {"action":"bedrock:GetFoundationModel"}
+        ]
+      }
+    },
+    "data.aws_bedrock_foundation_model_agreement_offers": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"bedrock:ListFoundationModelAgreementOffers"}
+        ]
+      }
+    },
+    "data.aws_bedrock_foundation_models": {
+      "ops": {
+        "read": [
+          {"action":"bedrock:ListFoundationModels"}
+        ]
+      }
+    },
+    "data.aws_bedrock_inference_profile": {
+      "ops": {
+        "read": [
+          {"action":"bedrock:GetInferenceProfile"}
+        ]
+      }
+    },
+    "data.aws_bedrock_inference_profiles": {
+      "ops": {
+        "read": [
+          {"action":"bedrock:ListInferenceProfiles"}
+        ]
+      }
+    },
+    "data.aws_bedrock_use_case_for_model_access": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"bedrock:GetUseCaseForModelAccess"}
+        ]
+      }
+    },
+    "data.aws_bedrockagent_agent_versions": {
+      "ops": {
+        "read": [
+          {"action":"bedrock:ListAgentVersions"}
+        ]
+      }
+    },
+    "data.aws_billing_service_account": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_billing_views": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"billing:ListBillingViews"}
+        ]
+      }
+    },
+    "data.aws_budgets_budget": {
+      "ops": {
+        "read": [
+          {"action":"budgets:ViewBudget"}
+        ]
+      }
+    },
+    "data.aws_caller_identity": {
+      "ops": {
+        "read": [
+          {"action":"sts:GetCallerIdentity"}
+        ]
+      }
+    },
+    "data.aws_canonical_user_id": {
+      "ops": {
+        "read": [
+          {"action":"s3:ListAllMyBuckets"}
+        ]
+      }
+    },
+    "data.aws_ce_cost_category": {
+      "ops": {
+        "read": [
+          {"action":"ce:DescribeCostCategoryDefinition"},
+          {"action":"ce:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_ce_tags": {
+      "ops": {
+        "read": [
+          {"action":"ce:GetTags"}
+        ]
+      }
+    },
+    "data.aws_chatbot_slack_workspace": {
+      "ops": {
+        "read": [
+          {"action":"chatbot:DescribeSlackWorkspaces"}
+        ]
+      }
+    },
+    "data.aws_cloudcontrolapi_resource": {
+      "ops": {
+        "read": [
+          {"action":"cloudformation:GetResource"}
+        ]
+      }
+    },
+    "data.aws_cloudformation_export": {
+      "ops": {
+        "read": [
+          {"action":"cloudformation:ListExports"}
+        ]
+      }
+    },
+    "data.aws_cloudformation_stack": {
+      "ops": {
+        "read": [
+          {"action":"cloudformation:GetTemplate"},
+          {"action":"cloudformation:DescribeStacks"}
+        ]
+      }
+    },
+    "data.aws_cloudformation_type": {
+      "ops": {
+        "read": [
+          {"action":"cloudformation:DescribeType"}
+        ]
+      }
+    },
+    "data.aws_cloudfront_cache_policy": {
+      "ops": {
+        "read": [
+          {"action":"cloudfront:ListCachePolicies"},
+          {"action":"cloudfront:GetCachePolicy"}
+        ]
+      }
+    },
+    "data.aws_cloudfront_connection_group": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"cloudfront:GetConnectionGroup","attribute":"id"},
+          {"action":"cloudfront:GetConnectionGroupByRoutingEndpoint","attribute":"routing_endpoint"}
+        ]
+      }
+    },
+    "data.aws_cloudfront_distribution": {
+      "ops": {
+        "read": [
+          {"action":"cloudfront:GetDistribution"}
+        ]
+      }
+    },
+    "data.aws_cloudfront_distribution_tenant": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"cloudfront:GetDistributionTenant"},
+          {"action":"cloudfront:GetDistributionTenantByDomain"}
+        ]
+      }
+    },
+    "data.aws_cloudfront_function": {
+      "ops": {
+        "read": [
+          {"action":"cloudfront:GetFunction"},
+          {"action":"cloudfront:DescribeFunction"}
+        ]
+      }
+    },
+    "data.aws_cloudfront_log_delivery_canonical_user_id": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_cloudfront_origin_access_control": {
+      "ops": {
+        "read": [
+          {"action":"cloudfront:GetOriginAccessControl"}
+        ]
+      }
+    },
+    "data.aws_cloudfront_origin_access_identities": {
+      "ops": {
+        "read": [
+          {"action":"cloudfront:ListCloudFrontOriginAccessIdentities"}
+        ]
+      }
+    },
+    "data.aws_cloudfront_origin_access_identity": {
+      "ops": {
+        "read": [
+          {"action":"cloudfront:GetCloudFrontOriginAccessIdentity"}
+        ]
+      }
+    },
+    "data.aws_cloudfront_origin_request_policy": {
+      "ops": {
+        "read": [
+          {"action":"cloudfront:ListOriginRequestPolicies"},
+          {"action":"cloudfront:GetOriginRequestPolicy"}
+        ]
+      }
+    },
+    "data.aws_cloudfront_realtime_log_config": {
+      "ops": {
+        "read": [
+          {"action":"cloudfront:GetRealtimeLogConfig"}
+        ]
+      }
+    },
+    "data.aws_cloudfront_response_headers_policy": {
+      "ops": {
+        "read": [
+          {"action":"cloudfront:ListResponseHeadersPolicies"},
+          {"action":"cloudfront:GetResponseHeadersPolicy"}
+        ]
+      }
+    },
+    "data.aws_cloudhsm_v2_cluster": {
+      "ops": {
+        "read": [
+          {"action":"cloudhsm:DescribeClusters"}
+        ]
+      }
+    },
+    "data.aws_cloudtrail_service_account": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_cloudwatch_contributor_managed_insight_rules": {
+      "ops": {
+        "read": [
+          {"action":"cloudwatch:ListManagedInsightRules"}
+        ]
+      }
+    },
+    "data.aws_cloudwatch_event_bus": {
+      "ops": {
+        "read": [
+          {"action":"events:DescribeEventBus"}
+        ]
+      }
+    },
+    "data.aws_cloudwatch_event_buses": {
+      "ops": {
+        "read": [
+          {"action":"events:ListEventBuses"}
+        ]
+      }
+    },
+    "data.aws_cloudwatch_event_connection": {
+      "ops": {
+        "read": [
+          {"action":"events:DescribeConnection"}
+        ]
+      }
+    },
+    "data.aws_cloudwatch_event_source": {
+      "ops": {
+        "read": [
+          {"action":"events:ListEventSources"}
+        ]
+      }
+    },
+    "data.aws_cloudwatch_log_data_protection_policy_document": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_cloudwatch_log_group": {
+      "ops": {
+        "read": [
+          {"action":"logs:DescribeLogGroups"}
+        ]
+      }
+    },
+    "data.aws_cloudwatch_log_groups": {
+      "ops": {
+        "read": [
+          {"action":"logs:DescribeLogGroups"}
+        ]
+      }
+    },
+    "data.aws_codeartifact_authorization_token": {
+      "ops": {
+        "read": [
+          {"action":"codeartifact:GetAuthorizationToken"}
+        ]
+      }
+    },
+    "data.aws_codeartifact_repository_endpoint": {
+      "ops": {
+        "read": [
+          {"action":"codeartifact:GetRepositoryEndpoint"}
+        ]
+      }
+    },
+    "data.aws_codebuild_fleet": {
+      "ops": {
+        "read": [
+          {"action":"codebuild:BatchGetFleets"}
+        ]
+      }
+    },
+    "data.aws_codecatalyst_dev_environment": {
+      "ops": {
+        "read": [
+          {"action":"codecatalyst:GetDevEnvironment"}
+        ]
+      }
+    },
+    "data.aws_codecommit_approval_rule_template": {
+      "ops": {
+        "read": [
+          {"action":"codecommit:GetApprovalRuleTemplate"}
+        ]
+      }
+    },
+    "data.aws_codecommit_repository": {
+      "ops": {
+        "read": [
+          {"action":"codecommit:GetRepository"}
+        ]
+      }
+    },
+    "data.aws_codeguruprofiler_profiling_group": {
+      "ops": {
+        "read": [
+          {"action":"codeguru-profiler:DescribeProfilingGroup"}
+        ]
+      }
+    },
+    "data.aws_codestarconnections_connection": {
+      "ops": {
+        "read": [
+          {"action":"codestar-connections:ListConnections","attribute":"name"},
+          {"action":"codestar-connections:GetConnection","attribute":"arn"},
+          {"action":"codestar-connections:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_cognito_identity_pool": {
+      "ops": {
+        "read": [
+          {"action":"cognito-identity:ListIdentityPools"},
+          {"action":"cognito-identity:DescribeIdentityPool"}
+        ]
+      }
+    },
+    "data.aws_cognito_user_group": {
+      "ops": {
+        "read": [
+          {"action":"cognito-idp:GetGroup"}
+        ]
+      }
+    },
+    "data.aws_cognito_user_groups": {
+      "ops": {
+        "read": [
+          {"action":"cognito-idp:ListGroups"}
+        ]
+      }
+    },
+    "data.aws_cognito_user_pool": {
+      "ops": {
+        "read": [
+          {"action":"cognito-idp:DescribeUserPool"}
+        ]
+      }
+    },
+    "data.aws_cognito_user_pool_client": {
+      "ops": {
+        "read": [
+          {"action":"cognito-idp:DescribeUserPoolClient"}
+        ]
+      }
+    },
+    "data.aws_cognito_user_pool_clients": {
+      "ops": {
+        "read": [
+          {"action":"cognito-idp:ListUserPoolClients"}
+        ]
+      }
+    },
+    "data.aws_cognito_user_pool_signing_certificate": {
+      "ops": {
+        "read": [
+          {"action":"cognito-idp:GetSigningCertificate"}
+        ]
+      }
+    },
+    "data.aws_cognito_user_pools": {
+      "ops": {
+        "read": [
+          {"action":"cognito-idp:ListUserPools"}
+        ]
+      }
+    },
+    "data.aws_connect_bot_association": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListBots"}
+        ]
+      }
+    },
+    "data.aws_connect_contact_flow": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListContactFlows","attribute":"name"},
+          {"action":"connect:DescribeContactFlow"}
+        ]
+      }
+    },
+    "data.aws_connect_contact_flow_module": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListContactFlowModules","attribute":"name"},
+          {"action":"connect:DescribeContactFlowModule"}
+        ]
+      }
+    },
+    "data.aws_connect_hours_of_operation": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListHoursOfOperations","attribute":"name"},
+          {"action":"connect:DescribeHoursOfOperation"}
+        ]
+      }
+    },
+    "data.aws_connect_instance": {
+      "ops": {
+        "read": [
+          {"action":"connect:DescribeInstance","attribute":"instance_id"},
+          {"action":"connect:ListInstances","attribute":"instance_alias"},
+          {"action":"connect:DescribeInstanceAttribute"}
+        ]
+      }
+    },
+    "data.aws_connect_instance_storage_config": {
+      "ops": {
+        "read": [
+          {"action":"connect:DescribeInstanceStorageConfig"}
+        ]
+      }
+    },
+    "data.aws_connect_lambda_function_association": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListLambdaFunctions"}
+        ]
+      }
+    },
+    "data.aws_connect_prompt": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListPrompts"}
+        ]
+      }
+    },
+    "data.aws_connect_queue": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListQueues","attribute":"name"},
+          {"action":"connect:DescribeQueue"}
+        ]
+      }
+    },
+    "data.aws_connect_quick_connect": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListQuickConnects","attribute":"name"},
+          {"action":"connect:DescribeQuickConnect"}
+        ]
+      }
+    },
+    "data.aws_connect_routing_profile": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListRoutingProfiles","attribute":"name"},
+          {"action":"connect:DescribeRoutingProfile"},
+          {"action":"connect:ListRoutingProfileQueues"}
+        ]
+      }
+    },
+    "data.aws_connect_security_profile": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListSecurityProfiles","attribute":"name"},
+          {"action":"connect:DescribeSecurityProfile"},
+          {"action":"connect:ListSecurityProfilePermissions"}
+        ]
+      }
+    },
+    "data.aws_connect_user": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListUsers","attribute":"name"},
+          {"action":"connect:DescribeUser"}
+        ]
+      }
+    },
+    "data.aws_connect_user_hierarchy_group": {
+      "ops": {
+        "read": [
+          {"action":"connect:ListUserHierarchyGroups","attribute":"name"},
+          {"action":"connect:DescribeUserHierarchyGroup"}
+        ]
+      }
+    },
+    "data.aws_connect_user_hierarchy_structure": {
+      "ops": {
+        "read": [
+          {"action":"connect:DescribeUserHierarchyStructure"}
+        ]
+      }
+    },
+    "data.aws_connect_vocabulary": {
+      "ops": {
+        "read": [
+          {"action":"connect:SearchVocabularies","attribute":"name"},
+          {"action":"connect:DescribeVocabulary"}
+        ]
+      }
+    },
+    "data.aws_controltower_controls": {
+      "ops": {
+        "read": [
+          {"action":"controltower:ListEnabledControls"}
+        ]
+      }
+    },
+    "data.aws_cur_report_definition": {
+      "ops": {
+        "read": [
+          {"action":"cur:DescribeReportDefinitions"}
+        ]
+      }
+    },
+    "data.aws_customer_gateway": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeCustomerGateways"}
+        ]
+      }
+    },
+    "data.aws_datapipeline_pipeline": {
+      "ops": {
+        "read": [
+          {"action":"datapipeline:DescribePipelines"}
+        ]
+      }
+    },
+    "data.aws_datapipeline_pipeline_definition": {
+      "ops": {
+        "read": [
+          {"action":"datapipeline:GetPipelineDefinition"}
+        ]
+      }
+    },
+    "data.aws_datazone_domain": {
+      "ops": {
+        "read": [
+          {"action":"datazone:ListDomains"},
+          {"action":"datazone:GetDomain","providers":["6"]}
+        ]
+      }
+    },
+    "data.aws_datazone_environment_blueprint": {
+      "ops": {
+        "read": [
+          {"action":"datazone:ListEnvironmentBlueprints"}
+        ]
+      }
+    },
+    "data.aws_db_cluster_snapshot": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBClusterSnapshots"}
+        ]
+      }
+    },
+    "data.aws_db_event_categories": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeEventCategories"}
+        ]
+      }
+    },
+    "data.aws_db_instance": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBInstances"}
+        ]
+      }
+    },
+    "data.aws_db_instances": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBInstances"}
+        ]
+      }
+    },
+    "data.aws_db_parameter_group": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBParameterGroups"}
+        ]
+      }
+    },
+    "data.aws_db_proxy": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBProxies"}
+        ]
+      }
+    },
+    "data.aws_db_snapshot": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBSnapshots"}
+        ]
+      }
+    },
+    "data.aws_db_subnet_group": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBSubnetGroups"}
+        ]
+      }
+    },
+    "data.aws_default_tags": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_devopsguru_notification_channel": {
+      "ops": {
+        "read": [
+          {"action":"devops-guru:ListNotificationChannels"}
+        ]
+      }
+    },
+    "data.aws_devopsguru_resource_collection": {
+      "ops": {
+        "read": [
+          {"action":"devops-guru:GetResourceCollection"}
+        ]
+      }
+    },
+    "data.aws_directory_service_directory": {
+      "ops": {
+        "read": [
+          {"action":"ds:DescribeDirectories"},
+          {"action":"ds:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_dms_certificate": {
+      "ops": {
+        "read": [
+          {"action":"dms:DescribeCertificates"}
+        ]
+      }
+    },
+    "data.aws_dms_endpoint": {
+      "ops": {
+        "read": [
+          {"action":"dms:DescribeEndpoints"}
+        ]
+      }
+    },
+    "data.aws_dms_replication_instance": {
+      "ops": {
+        "read": [
+          {"action":"dms:DescribeReplicationInstances"}
+        ]
+      }
+    },
+    "data.aws_dms_replication_subnet_group": {
+      "ops": {
+        "read": [
+          {"action":"dms:DescribeReplicationSubnetGroups"}
+        ]
+      }
+    },
+    "data.aws_dms_replication_task": {
+      "ops": {
+        "read": [
+          {"action":"dms:DescribeReplicationTasks"}
+        ]
+      }
+    },
+    "data.aws_docdb_engine_version": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBEngineVersions"}
+        ]
+      }
+    },
+    "data.aws_docdb_orderable_db_instance": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeOrderableDBInstanceOptions"}
+        ]
+      }
+    },
+    "data.aws_dx_connection": {
+      "ops": {
+        "read": [
+          {"action":"directconnect:DescribeConnections"},
+          {"action":"directconnect:DescribeTags"}
+        ]
+      }
+    },
+    "data.aws_dx_gateway": {
+      "ops": {
+        "read": [
+          {"action":"directconnect:DescribeDirectConnectGateways"}
+        ]
+      }
+    },
+    "data.aws_dx_location": {
+      "ops": {
+        "read": [
+          {"action":"directconnect:DescribeLocations"}
+        ]
+      }
+    },
+    "data.aws_dx_locations": {
+      "ops": {
+        "read": [
+          {"action":"directconnect:DescribeLocations"}
+        ]
+      }
+    },
+    "data.aws_dx_router_configuration": {
+      "ops": {
+        "read": [
+          {"action":"directconnect:DescribeRouterConfiguration"}
+        ]
+      }
+    },
+    "data.aws_dynamodb_backups": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"dynamodb:ListBackups"}
+        ]
+      }
+    },
+    "data.aws_dynamodb_table": {
+      "ops": {
+        "read": [
+          {"action":"dynamodb:DescribeContinuousBackups"},
+          {"action":"dynamodb:DescribeTimeToLive"},
+          {"action":"dynamodb:DescribeTable"}
+        ]
+      }
+    },
+    "data.aws_dynamodb_table_item": {
+      "ops": {
+        "read": [
+          {"action":"dynamodb:GetItem"}
+        ]
+      }
+    },
+    "data.aws_dynamodb_tables": {
+      "ops": {
+        "read": [
+          {"action":"dynamodb:ListTables"}
+        ]
+      }
+    },
+    "data.aws_ebs_default_kms_key": {
+      "ops": {
+        "read": [
+          {"action":"ec2:GetEbsDefaultKmsKeyId"}
+        ]
+      }
+    },
+    "data.aws_ebs_encryption_by_default": {
+      "ops": {
+        "read": [
+          {"action":"ec2:GetEbsEncryptionByDefault"}
+        ]
+      }
+    },
+    "data.aws_ebs_snapshot": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeSnapshots"}
+        ]
+      }
+    },
+    "data.aws_ebs_snapshot_ids": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeSnapshots"}
+        ]
+      }
+    },
+    "data.aws_ebs_volume": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeVolumes"}
+        ]
+      }
+    },
+    "data.aws_ebs_volumes": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeVolumes"}
+        ]
+      }
+    },
+    "data.aws_ec2_capacity_block_offering": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeCapacityBlockOfferings"}
+        ]
+      }
+    },
+    "data.aws_ec2_capacity_block_reservation": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeCapacityReservations"}
+        ]
+      }
+    },
+    "data.aws_ec2_client_vpn_endpoint": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeClientVpnEndpoints"}
+        ]
+      }
+    },
+    "data.aws_ec2_coip_pool": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeCoipPools"}
+        ]
+      }
+    },
+    "data.aws_ec2_coip_pools": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeCoipPools"}
+        ]
+      }
+    },
+    "data.aws_ec2_host": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeHosts"}
+        ]
+      }
+    },
+    "data.aws_ec2_hosts": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeHosts"}
+        ]
+      }
+    },
+    "data.aws_ec2_instance_type": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeInstanceTypes"}
+        ]
+      }
+    },
+    "data.aws_ec2_instance_type_offering": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeInstanceTypeOfferings"}
+        ]
+      }
+    },
+    "data.aws_ec2_instance_type_offerings": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeInstanceTypeOfferings"}
+        ]
+      }
+    },
+    "data.aws_ec2_instance_types": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeInstanceTypes"}
+        ]
+      }
+    },
+    "data.aws_ec2_local_gateway": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeLocalGateways"}
+        ]
+      }
+    },
+    "data.aws_ec2_local_gateway_route_table": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeLocalGatewayRouteTables"}
+        ]
+      }
+    },
+    "data.aws_ec2_local_gateway_route_tables": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeLocalGatewayRouteTables"}
+        ]
+      }
+    },
+    "data.aws_ec2_local_gateway_virtual_interface": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeLocalGatewayVirtualInterfaces"}
+        ]
+      }
+    },
+    "data.aws_ec2_local_gateway_virtual_interface_group": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeLocalGatewayVirtualInterfaceGroups"}
+        ]
+      }
+    },
+    "data.aws_ec2_local_gateway_virtual_interface_groups": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeLocalGatewayVirtualInterfaceGroups"}
+        ]
+      }
+    },
+    "data.aws_ec2_local_gateways": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeLocalGateways"}
+        ]
+      }
+    },
+    "data.aws_ec2_managed_prefix_list": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeManagedPrefixLists"},
+          {"action":"ec2:GetManagedPrefixListEntries"}
+        ]
+      }
+    },
+    "data.aws_ec2_managed_prefix_lists": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeManagedPrefixLists"}
+        ]
+      }
+    },
+    "data.aws_ec2_network_insights_analysis": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeNetworkInsightsAnalyses"}
+        ]
+      }
+    },
+    "data.aws_ec2_network_insights_path": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeNetworkInsightsPaths"}
+        ]
+      }
+    },
+    "data.aws_ec2_public_ipv4_pool": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribePublicIpv4Pools"}
+        ]
+      }
+    },
+    "data.aws_ec2_public_ipv4_pools": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribePublicIpv4Pools"}
+        ]
+      }
+    },
+    "data.aws_ec2_serial_console_access": {
+      "ops": {
+        "read": [
+          {"action":"ec2:GetSerialConsoleAccessStatus"}
+        ]
+      }
+    },
+    "data.aws_ec2_service_link_virtual_interface": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeServiceLinkVirtualInterfaces"}
+        ]
+      }
+    },
+    "data.aws_ec2_service_link_virtual_interfaces": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeServiceLinkVirtualInterfaces"}
+        ]
+      }
+    },
+    "data.aws_ec2_spot_price": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeSpotPriceHistory"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGateways"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_attachment": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayAttachments"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_attachments": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayAttachments"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_connect": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayConnects"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_connect_peer": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayConnectPeers"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_dx_gateway_attachment": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayAttachments"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_multicast_domain": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayMulticastDomains"},
+          {"action":"ec2:GetTransitGatewayMulticastDomainAssociations"},
+          {"action":"ec2:SearchTransitGatewayMulticastGroups"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_peering_attachment": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayPeeringAttachments"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_peering_attachments": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayPeeringAttachments"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_route_table": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayRouteTables"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_route_table_associations": {
+      "ops": {
+        "read": [
+          {"action":"ec2:GetTransitGatewayRouteTableAssociations"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_route_table_propagations": {
+      "ops": {
+        "read": [
+          {"action":"ec2:GetTransitGatewayRouteTablePropagations"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_route_table_routes": {
+      "ops": {
+        "read": [
+          {"action":"ec2:SearchTransitGatewayRoutes"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_route_tables": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayRouteTables"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_vpc_attachment": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayVpcAttachments"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_vpc_attachments": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayVpcAttachments"}
+        ]
+      }
+    },
+    "data.aws_ec2_transit_gateway_vpn_attachment": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeTransitGatewayAttachments"}
+        ]
+      }
+    },
+    "data.aws_ecr_authorization_token": {
+      "ops": {
+        "read": [
+          {"action":"ecr:GetAuthorizationToken"}
+        ]
+      }
+    },
+    "data.aws_ecr_image": {
+      "ops": {
+        "read": [
+          {"action":"ecr:DescribeImages"},
+          {"action":"ecr:DescribeRepositories"}
+        ]
+      }
+    },
+    "data.aws_ecr_images": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"ecr:ListImages"}
+        ]
+      }
+    },
+    "data.aws_ecr_lifecycle_policy_document": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_ecr_pull_through_cache_rule": {
+      "ops": {
+        "read": [
+          {"action":"ecr:DescribePullThroughCacheRules"}
+        ]
+      }
+    },
+    "data.aws_ecr_repositories": {
+      "ops": {
+        "read": [
+          {"action":"ecr:DescribeRepositories"}
+        ]
+      }
+    },
+    "data.aws_ecr_repository": {
+      "ops": {
+        "read": [
+          {"action":"ecr:DescribeRepositories"},
+          {"action":"ecr:DescribeImages"}
+        ]
+      }
+    },
+    "data.aws_ecr_repository_creation_template": {
+      "ops": {
+        "read": [
+          {"action":"ecr:DescribeRepositoryCreationTemplates"}
+        ]
+      }
+    },
+    "data.aws_ecrpublic_authorization_token": {
+      "ops": {
+        "read": [
+          {"action":"ecr-public:GetAuthorizationToken"}
+        ]
+      }
+    },
+    "data.aws_ecrpublic_images": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"ecr-public:DescribeImages"}
+        ]
+      }
+    },
+    "data.aws_ecs_cluster": {
+      "ops": {
+        "read": [
+          {"action":"ecs:DescribeClusters"}
+        ]
+      }
+    },
+    "data.aws_ecs_clusters": {
+      "ops": {
+        "read": [
+          {"action":"ecs:ListClusters"}
+        ]
+      }
+    },
+    "data.aws_ecs_container_definition": {
+      "ops": {
+        "read": [
+          {"action":"ecs:DescribeTaskDefinition"}
+        ]
+      }
+    },
+    "data.aws_ecs_service": {
+      "ops": {
+        "read": [
+          {"action":"ecs:DescribeServices"}
+        ]
+      }
+    },
+    "data.aws_ecs_task_definition": {
+      "ops": {
+        "read": [
+          {"action":"ecs:DescribeTaskDefinition"}
+        ]
+      }
+    },
+    "data.aws_ecs_task_execution": {
+      "ops": {
+        "read": [
+          {"action":"ecs:RunTask"}
+        ]
+      }
+    },
+    "data.aws_efs_access_point": {
+      "ops": {
+        "read": [
+          {"action":"elasticfilesystem:DescribeAccessPoints"}
+        ]
+      }
+    },
+    "data.aws_efs_access_points": {
+      "ops": {
+        "read": [
+          {"action":"elasticfilesystem:DescribeAccessPoints"}
+        ]
+      }
+    },
+    "data.aws_efs_file_system": {
+      "ops": {
+        "read": [
+          {"action":"elasticfilesystem:DescribeLifecycleConfiguration"},
+          {"action":"elasticfilesystem:DescribeFileSystems"}
+        ]
+      }
+    },
+    "data.aws_efs_mount_target": {
+      "ops": {
+        "read": [
+          {"action":"elasticfilesystem:DescribeMountTargetSecurityGroups"},
+          {"action":"elasticfilesystem:DescribeMountTargets"}
+        ]
+      }
+    },
+    "data.aws_eip": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeAddresses"},
+          {"action":"ec2:DescribeAddressesAttribute"}
+        ]
+      }
+    },
+    "data.aws_eips": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeAddresses"}
+        ]
+      }
+    },
+    "data.aws_eks_access_entry": {
+      "ops": {
+        "read": [
+          {"action":"eks:DescribeAccessEntry"}
+        ]
+      }
+    },
+    "data.aws_eks_access_policies": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"eks:ListAccessPolicies"}
+        ]
+      }
+    },
+    "data.aws_eks_addon": {
+      "ops": {
+        "read": [
+          {"action":"eks:DescribeAddon"},
+          {"action":"eks:DescribePodIdentityAssociation"}
+        ]
+      }
+    },
+    "data.aws_eks_addon_version": {
+      "ops": {
+        "read": [
+          {"action":"eks:DescribeAddonVersions"}
+        ]
+      }
+    },
+    "data.aws_eks_cluster": {
+      "ops": {
+        "read": [
+          {"action":"eks:DescribeCluster"}
+        ]
+      }
+    },
+    "data.aws_eks_cluster_auth": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_eks_cluster_versions": {
+      "ops": {
+        "read": [
+          {"action":"eks:DescribeClusterVersions"}
+        ]
+      }
+    },
+    "data.aws_eks_clusters": {
+      "ops": {
+        "read": [
+          {"action":"eks:ListClusters"}
+        ]
+      }
+    },
+    "data.aws_eks_node_group": {
+      "ops": {
+        "read": [
+          {"action":"eks:DescribeNodegroup"}
+        ]
+      }
+    },
+    "data.aws_eks_node_groups": {
+      "ops": {
+        "read": [
+          {"action":"eks:ListNodegroups"}
+        ]
+      }
+    },
+    "data.aws_elastic_beanstalk_application": {
+      "ops": {
+        "read": [
+          {"action":"elasticbeanstalk:DescribeApplications"}
+        ]
+      }
+    },
+    "data.aws_elastic_beanstalk_hosted_zone": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_elastic_beanstalk_solution_stack": {
+      "ops": {
+        "read": [
+          {"action":"elasticbeanstalk:ListAvailableSolutionStacks"}
+        ]
+      }
+    },
+    "data.aws_elasticache_cluster": {
+      "ops": {
+        "read": [
+          {"action":"elasticache:DescribeCacheClusters"},
+          {"action":"elasticache:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_elasticache_replication_group": {
+      "ops": {
+        "read": [
+          {"action":"elasticache:DescribeReplicationGroups"}
+        ]
+      }
+    },
+    "data.aws_elasticache_reserved_cache_node_offering": {
+      "ops": {
+        "read": [
+          {"action":"elasticache:DescribeReservedCacheNodesOfferings"}
+        ]
+      }
+    },
+    "data.aws_elasticache_serverless_cache": {
+      "ops": {
+        "read": [
+          {"action":"elasticache:DescribeServerlessCaches"}
+        ]
+      }
+    },
+    "data.aws_elasticache_service_update_actions": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"elasticache:DescribeUpdateActions"}
+        ]
+      }
+    },
+    "data.aws_elasticache_service_updates": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"elasticache:DescribeServiceUpdates"}
+        ]
+      }
+    },
+    "data.aws_elasticache_subnet_group": {
+      "ops": {
+        "read": [
+          {"action":"elasticache:DescribeCacheSubnetGroups"},
+          {"action":"elasticache:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_elasticache_user": {
+      "ops": {
+        "read": [
+          {"action":"elasticache:DescribeUsers"}
+        ]
+      }
+    },
+    "data.aws_elasticsearch_domain": {
+      "ops": {
+        "read": [
+          {"action":"es:DescribeElasticsearchDomain"},
+          {"action":"es:DescribeElasticsearchDomainConfig"},
+          {"action":"es:ListTags"}
+        ]
+      }
+    },
+    "data.aws_elb": {
+      "ops": {
+        "read": [
+          {"action":"elasticloadbalancing:DescribeLoadBalancerAttributes"},
+          {"action":"elasticloadbalancing:DescribeLoadBalancers"},
+          {"action":"ec2:DescribeSecurityGroups"},
+          {"action":"elasticloadbalancing:DescribeTags"}
+        ]
+      }
+    },
+    "data.aws_elb_hosted_zone_id": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_elb_service_account": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_emr_release_labels": {
+      "ops": {
+        "read": [
+          {"action":"elasticmapreduce:ListReleaseLabels"}
+        ]
+      }
+    },
+    "data.aws_emr_supported_instance_types": {
+      "ops": {
+        "read": [
+          {"action":"elasticmapreduce:ListSupportedInstanceTypes"}
+        ]
+      }
+    },
+    "data.aws_emrcontainers_virtual_cluster": {
+      "ops": {
+        "read": [
+          {"action":"emr-containers:DescribeVirtualCluster"}
+        ]
+      }
+    },
+    "data.aws_fis_experiment_templates": {
+      "ops": {
+        "read": [
+          {"action":"fis:ListExperimentTemplates"}
+        ]
+      }
+    },
+    "data.aws_fsx_ontap_file_system": {
+      "ops": {
+        "read": [
+          {"action":"fsx:DescribeFileSystems"}
+        ]
+      }
+    },
+    "data.aws_fsx_ontap_storage_virtual_machine": {
+      "ops": {
+        "read": [
+          {"action":"fsx:DescribeStorageVirtualMachines"},
+          {"action":"fsx:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_fsx_ontap_storage_virtual_machines": {
+      "ops": {
+        "read": [
+          {"action":"fsx:DescribeStorageVirtualMachines"}
+        ]
+      }
+    },
+    "data.aws_fsx_openzfs_snapshot": {
+      "ops": {
+        "read": [
+          {"action":"fsx:DescribeSnapshots"},
+          {"action":"fsx:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_fsx_windows_file_system": {
+      "ops": {
+        "read": [
+          {"action":"fsx:DescribeFileSystems"}
+        ]
+      }
+    },
+    "data.aws_globalaccelerator_accelerator": {
+      "ops": {
+        "read": [
+          {"action":"globalaccelerator:ListAccelerators"},
+          {"action":"globalaccelerator:DescribeAcceleratorAttributes"},
+          {"action":"globalaccelerator:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_globalaccelerator_custom_routing_accelerator": {
+      "ops": {
+        "read": [
+          {"action":"globalaccelerator:ListCustomRoutingAccelerators"},
+          {"action":"globalaccelerator:DescribeCustomRoutingAcceleratorAttributes"},
+          {"action":"globalaccelerator:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_glue_catalog": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"glue:GetCatalog"},
+          {"action":"glue:GetTags"}
+        ]
+      }
+    },
+    "data.aws_glue_catalog_table": {
+      "ops": {
+        "read": [
+          {"action":"glue:GetTable"},
+          {"action":"glue:GetPartitionIndexes"}
+        ]
+      }
+    },
+    "data.aws_glue_connection": {
+      "ops": {
+        "read": [
+          {"action":"glue:GetConnection"}
+        ]
+      }
+    },
+    "data.aws_glue_data_catalog_encryption_settings": {
+      "ops": {
+        "read": [
+          {"action":"glue:GetDataCatalogEncryptionSettings"}
+        ]
+      }
+    },
+    "data.aws_glue_registry": {
+      "ops": {
+        "read": [
+          {"action":"glue:GetRegistry"}
+        ]
+      }
+    },
+    "data.aws_glue_script": {
+      "ops": {
+        "read": [
+          {"action":"glue:CreateScript"}
+        ]
+      }
+    },
+    "data.aws_grafana_workspace": {
+      "ops": {
+        "read": [
+          {"action":"grafana:DescribeWorkspace"}
+        ]
+      }
+    },
+    "data.aws_guardduty_detector": {
+      "ops": {
+        "read": [
+          {"action":"guardduty:ListDetectors"},
+          {"action":"guardduty:GetDetector"}
+        ]
+      }
+    },
+    "data.aws_guardduty_finding_ids": {
+      "ops": {
+        "read": [
+          {"action":"guardduty:ListFindings"}
+        ]
+      }
+    },
+    "data.aws_iam_access_keys": {
+      "ops": {
+        "read": [
+          {"action":"iam:ListAccessKeys"}
+        ]
+      }
+    },
+    "data.aws_iam_account_alias": {
+      "ops": {
+        "read": [
+          {"action":"iam:ListAccountAliases"}
+        ]
+      }
+    },
+    "data.aws_iam_group": {
+      "ops": {
+        "read": [
+          {"action":"iam:GetGroup"}
+        ]
+      }
+    },
+    "data.aws_iam_instance_profile": {
+      "ops": {
+        "read": [
+          {"action":"iam:GetInstanceProfile"}
+        ]
+      }
+    },
+    "data.aws_iam_instance_profiles": {
+      "ops": {
+        "read": [
+          {"action":"iam:ListInstanceProfilesForRole"}
+        ]
+      }
+    },
+    "data.aws_iam_openid_connect_provider": {
+      "ops": {
+        "read": [
+          {"action":"iam:GetOpenIDConnectProvider","providers":["5"]},
+          {"action":"iam:ListOpenIDConnectProviders","attribute":"url"},
+          {"action":"iam:GetOpenIDConnectProvider","providers":["6"]}
+        ]
+      }
+    },
+    "data.aws_iam_outbound_web_identity_federation": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"iam:GetOutboundWebIdentityFederationInfo"}
+        ]
+      }
+    },
+    "data.aws_iam_policy": {
+      "ops": {
+        "read": [
+          {"action":"iam:ListPolicies"},
+          {"action":"iam:GetPolicy"},
+          {"action":"iam:GetPolicyVersion"}
+        ]
+      }
+    },
+    "data.aws_iam_policy_document": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_iam_principal_policy_simulation": {
+      "ops": {
+        "read": [
+          {"action":"iam:SimulatePrincipalPolicy"}
+        ]
+      }
+    },
+    "data.aws_iam_role": {
+      "ops": {
+        "read": [
+          {"action":"iam:GetRole"}
+        ]
+      }
+    },
+    "data.aws_iam_role_policies": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"iam:ListRolePolicies"}
+        ]
+      }
+    },
+    "data.aws_iam_role_policy_attachments": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"iam:ListAttachedRolePolicies"}
+        ]
+      }
+    },
+    "data.aws_iam_roles": {
+      "ops": {
+        "read": [
+          {"action":"iam:ListRoles"}
+        ]
+      }
+    },
+    "data.aws_iam_saml_provider": {
+      "ops": {
+        "read": [
+          {"action":"iam:GetSAMLProvider"}
+        ]
+      }
+    },
+    "data.aws_iam_server_certificate": {
+      "ops": {
+        "read": [
+          {"action":"iam:ListServerCertificates"},
+          {"action":"iam:GetServerCertificate"}
+        ]
+      }
+    },
+    "data.aws_iam_session_context": {
+      "ops": {
+        "read": [
+          {"action":"iam:GetRole"}
+        ]
+      }
+    },
+    "data.aws_iam_user": {
+      "ops": {
+        "read": [
+          {"action":"iam:GetUser"}
+        ]
+      }
+    },
+    "data.aws_iam_user_ssh_key": {
+      "ops": {
+        "read": [
+          {"action":"iam:GetSSHPublicKey"}
+        ]
+      }
+    },
+    "data.aws_iam_users": {
+      "ops": {
+        "read": [
+          {"action":"iam:ListUsers"}
+        ]
+      }
+    },
+    "data.aws_identitystore_group": {
+      "ops": {
+        "read": [
+          {"action":"identitystore:ListGroups","attribute":"filter","value_guarded":true,"providers":["5"]},
+          {"action":"identitystore:GetGroupId","attribute":"alternate_identifier","value_guarded":true},
+          {"action":"identitystore:DescribeGroup"}
+        ]
+      }
+    },
+    "data.aws_identitystore_group_memberships": {
+      "ops": {
+        "read": [
+          {"action":"identitystore:ListGroupMemberships"}
+        ]
+      }
+    },
+    "data.aws_identitystore_groups": {
+      "ops": {
+        "read": [
+          {"action":"identitystore:ListGroups"}
+        ]
+      }
+    },
+    "data.aws_identitystore_user": {
+      "ops": {
+        "read": [
+          {"action":"identitystore:ListUsers","attribute":"filter","value_guarded":true,"providers":["5"]},
+          {"action":"identitystore:GetUserId","attribute":"alternate_identifier","value_guarded":true},
+          {"action":"identitystore:DescribeUser"}
+        ]
+      }
+    },
+    "data.aws_identitystore_users": {
+      "ops": {
+        "read": [
+          {"action":"identitystore:ListUsers"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_component": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:GetComponent"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_components": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:ListComponents"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_container_recipe": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:GetContainerRecipe"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_container_recipes": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:ListContainerRecipes"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_distribution_configuration": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:GetDistributionConfiguration"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_distribution_configurations": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:ListDistributionConfigurations"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_image": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:GetImage"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_image_pipeline": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:GetImagePipeline"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_image_pipelines": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:ListImagePipelines"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_image_recipe": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:GetImageRecipe"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_image_recipes": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:ListImageRecipes"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_infrastructure_configuration": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:GetInfrastructureConfiguration"}
+        ]
+      }
+    },
+    "data.aws_imagebuilder_infrastructure_configurations": {
+      "ops": {
+        "read": [
+          {"action":"imagebuilder:ListInfrastructureConfigurations"}
+        ]
+      }
+    },
+    "data.aws_inspector_rules_packages": {
+      "ops": {
+        "read": [
+          {"action":"inspector:ListRulesPackages"}
+        ]
+      }
+    },
+    "data.aws_instance": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeInstances"},
+          {"action":"ec2:DescribeInstanceAttribute"},
+          {"action":"ec2:DescribeInstanceTypes"},
+          {"action":"ec2:DescribeVpcs"},
+          {"action":"ec2:DescribeVolumes"},
+          {"action":"ec2:DescribeInstanceCreditSpecifications"},
+          {"action":"ec2:GetPasswordData","attribute":"get_password_data"}
+        ]
+      }
+    },
+    "data.aws_instances": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeInstances"}
+        ]
+      }
+    },
+    "data.aws_internet_gateway": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeInternetGateways"}
+        ]
+      }
+    },
+    "data.aws_iot_endpoint": {
+      "ops": {
+        "read": [
+          {"action":"iot:DescribeEndpoint"}
+        ]
+      }
+    },
+    "data.aws_iot_registration_code": {
+      "ops": {
+        "read": [
+          {"action":"iot:GetRegistrationCode"}
+        ]
+      }
+    },
+    "data.aws_ip_ranges": {
+      "ops": {
+        "read": [
+          {"action":"default:Do"}
+        ]
+      }
+    },
+    "data.aws_ivs_stream_key": {
+      "ops": {
+        "read": [
+          {"action":"ivs:ListStreamKeys"},
+          {"action":"ivs:GetStreamKey"}
+        ]
+      }
+    },
+    "data.aws_kendra_experience": {
+      "ops": {
+        "read": [
+          {"action":"kendra:DescribeExperience"}
+        ]
+      }
+    },
+    "data.aws_kendra_faq": {
+      "ops": {
+        "read": [
+          {"action":"kendra:DescribeFaq"},
+          {"action":"kendra:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_kendra_index": {
+      "ops": {
+        "read": [
+          {"action":"kendra:DescribeIndex"},
+          {"action":"kendra:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_kendra_query_suggestions_block_list": {
+      "ops": {
+        "read": [
+          {"action":"kendra:DescribeQuerySuggestionsBlockList"},
+          {"action":"kendra:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_kendra_thesaurus": {
+      "ops": {
+        "read": [
+          {"action":"kendra:DescribeThesaurus"},
+          {"action":"kendra:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_key_pair": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeKeyPairs"}
+        ]
+      }
+    },
+    "data.aws_kinesis_firehose_delivery_stream": {
+      "ops": {
+        "read": [
+          {"action":"firehose:DescribeDeliveryStream"}
+        ]
+      }
+    },
+    "data.aws_kinesis_stream": {
+      "ops": {
+        "read": [
+          {"action":"kinesis:DescribeStreamSummary"},
+          {"action":"kinesis:ListShards"},
+          {"action":"kinesis:ListTagsForStream","providers":["5"]}
+        ]
+      }
+    },
+    "data.aws_kinesis_stream_consumer": {
+      "ops": {
+        "read": [
+          {"action":"kinesis:ListStreamConsumers"}
+        ]
+      }
+    },
+    "data.aws_kms_alias": {
+      "ops": {
+        "read": [
+          {"action":"kms:ListAliases"},
+          {"action":"kms:DescribeKey"}
+        ]
+      }
+    },
+    "data.aws_kms_ciphertext": {
+      "ops": {
+        "read": [
+          {"action":"kms:Encrypt"}
+        ]
+      }
+    },
+    "data.aws_kms_custom_key_store": {
+      "ops": {
+        "read": [
+          {"action":"kms:DescribeCustomKeyStores"}
+        ]
+      }
+    },
+    "data.aws_kms_key": {
+      "ops": {
+        "read": [
+          {"action":"kms:DescribeKey"}
+        ]
+      }
+    },
+    "data.aws_kms_public_key": {
+      "ops": {
+        "read": [
+          {"action":"kms:GetPublicKey"}
+        ]
+      }
+    },
+    "data.aws_kms_secret": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_kms_secrets": {
+      "ops": {
+        "read": [
+          {"action":"kms:Decrypt"}
+        ]
+      }
+    },
+    "data.aws_lakeformation_data_lake_settings": {
+      "ops": {
+        "read": [
+          {"action":"lakeformation:GetDataLakeSettings"}
+        ]
+      }
+    },
+    "data.aws_lakeformation_permissions": {
+      "ops": {
+        "read": [
+          {"action":"lakeformation:ListPermissions"}
+        ]
+      }
+    },
+    "data.aws_lakeformation_resource": {
+      "ops": {
+        "read": [
+          {"action":"lakeformation:DescribeResource"}
+        ]
+      }
+    },
+    "data.aws_lambda_alias": {
+      "ops": {
+        "read": [
+          {"action":"lambda:GetAlias"}
+        ]
+      }
+    },
+    "data.aws_lambda_code_signing_config": {
+      "ops": {
+        "read": [
+          {"action":"lambda:GetCodeSigningConfig"}
+        ]
+      }
+    },
+    "data.aws_lambda_function": {
+      "ops": {
+        "read": [
+          {"action":"lambda:GetFunctionCodeSigningConfig"},
+          {"action":"lambda:ListVersionsByFunction"},
+          {"action":"lambda:GetFunction"},
+          {"action":"lambda:GetFunctionConcurrency","providers":["6"]}
+        ]
+      }
+    },
+    "data.aws_lambda_function_url": {
+      "ops": {
+        "read": [
+          {"action":"lambda:GetFunctionUrlConfig"}
+        ]
+      }
+    },
+    "data.aws_lambda_functions": {
+      "ops": {
+        "read": [
+          {"action":"lambda:ListFunctions"}
+        ]
+      }
+    },
+    "data.aws_lambda_invocation": {
+      "ops": {
+        "read": [
+          {"action":"lambda:InvokeFunction"}
+        ]
+      }
+    },
+    "data.aws_lambda_layer_version": {
+      "ops": {
+        "read": [
+          {"action":"lambda:ListLayerVersions"},
+          {"action":"lambda:GetLayerVersion"}
+        ]
+      }
+    },
+    "data.aws_lambdamicrovms_image_version": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"lambda:GetMicrovmImageVersion"}
+        ]
+      }
+    },
+    "data.aws_lambdaweb_function": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"lambda:GetWebFunction"},
+          {"action":"lambda:ListWebFunctionRevisions"}
+        ]
+      }
+    },
+    "data.aws_lambdaweb_function_endpoint": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"lambda:GetWebFunctionEndpoint"}
+        ]
+      }
+    },
+    "data.aws_launch_configuration": {
+      "ops": {
+        "read": [
+          {"action":"autoscaling:DescribeLaunchConfigurations"},
+          {"action":"ec2:DescribeImages"}
+        ]
+      }
+    },
+    "data.aws_launch_template": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeLaunchTemplates"},
+          {"action":"ec2:DescribeLaunchTemplateVersions"},
+          {"action":"ec2:DescribeInstanceTypes"}
+        ]
+      }
+    },
+    "data.aws_lb": {
+      "ops": {
+        "read": [
+          {"action":"elasticloadbalancing:DescribeLoadBalancers"},
+          {"action":"elasticloadbalancing:DescribeTags"},
+          {"action":"elasticloadbalancing:DescribeLoadBalancerAttributes"}
+        ]
+      }
+    },
+    "data.aws_lb_hosted_zone_id": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_lb_listener": {
+      "ops": {
+        "read": [
+          {"action":"elasticloadbalancing:DescribeListeners"}
+        ]
+      }
+    },
+    "data.aws_lb_listener_rule": {
+      "ops": {
+        "read": [
+          {"action":"elasticloadbalancing:DescribeRules"}
+        ]
+      }
+    },
+    "data.aws_lb_target_group": {
+      "ops": {
+        "read": [
+          {"action":"elasticloadbalancing:DescribeTargetGroups"},
+          {"action":"elasticloadbalancing:DescribeTags"},
+          {"action":"elasticloadbalancing:DescribeTargetGroupAttributes"}
+        ]
+      }
+    },
+    "data.aws_lb_trust_store": {
+      "ops": {
+        "read": [
+          {"action":"elasticloadbalancing:DescribeTrustStores"}
+        ]
+      }
+    },
+    "data.aws_lbs": {
+      "ops": {
+        "read": [
+          {"action":"elasticloadbalancing:DescribeLoadBalancers"},
+          {"action":"elasticloadbalancing:DescribeTags"}
+        ]
+      }
+    },
+    "data.aws_lex_bot": {
+      "ops": {
+        "read": [
+          {"action":"lex:GetBot"}
+        ]
+      }
+    },
+    "data.aws_lex_bot_alias": {
+      "ops": {
+        "read": [
+          {"action":"lex:GetBotAlias"}
+        ]
+      }
+    },
+    "data.aws_lex_intent": {
+      "ops": {
+        "read": [
+          {"action":"lex:GetIntent"}
+        ]
+      }
+    },
+    "data.aws_lex_slot_type": {
+      "ops": {
+        "read": [
+          {"action":"lex:GetSlotType"}
+        ]
+      }
+    },
+    "data.aws_licensemanager_grants": {
+      "ops": {
+        "read": [
+          {"action":"license-manager:ListDistributedGrants"}
+        ]
+      }
+    },
+    "data.aws_licensemanager_received_license": {
+      "ops": {
+        "read": [
+          {"action":"license-manager:ListReceivedLicenses"}
+        ]
+      }
+    },
+    "data.aws_licensemanager_received_licenses": {
+      "ops": {
+        "read": [
+          {"action":"license-manager:ListReceivedLicenses"}
+        ]
+      }
+    },
+    "data.aws_location_geofence_collection": {
+      "ops": {
+        "read": [
+          {"action":"geo:DescribeGeofenceCollection"}
+        ]
+      }
+    },
+    "data.aws_location_map": {
+      "ops": {
+        "read": [
+          {"action":"geo:DescribeMap"}
+        ]
+      }
+    },
+    "data.aws_location_place_index": {
+      "ops": {
+        "read": [
+          {"action":"geo:DescribePlaceIndex"}
+        ]
+      }
+    },
+    "data.aws_location_route_calculator": {
+      "ops": {
+        "read": [
+          {"action":"geo:DescribeRouteCalculator"}
+        ]
+      }
+    },
+    "data.aws_location_tracker": {
+      "ops": {
+        "read": [
+          {"action":"geo:DescribeTracker"}
+        ]
+      }
+    },
+    "data.aws_location_tracker_association": {
+      "ops": {
+        "read": [
+          {"action":"geo:ListTrackerConsumers"}
+        ]
+      }
+    },
+    "data.aws_location_tracker_associations": {
+      "ops": {
+        "read": [
+          {"action":"geo:ListTrackerConsumers"}
+        ]
+      }
+    },
+    "data.aws_media_convert_queue": {
+      "ops": {
+        "read": [
+          {"action":"mediaconvert:GetQueue"}
+        ]
+      }
+    },
+    "data.aws_medialive_input": {
+      "ops": {
+        "read": [
+          {"action":"medialive:DescribeInput"}
+        ]
+      }
+    },
+    "data.aws_memorydb_acl": {
+      "ops": {
+        "read": [
+          {"action":"memorydb:DescribeAcls"}
+        ]
+      }
+    },
+    "data.aws_memorydb_cluster": {
+      "ops": {
+        "read": [
+          {"action":"memorydb:DescribeClusters"}
+        ]
+      }
+    },
+    "data.aws_memorydb_parameter_group": {
+      "ops": {
+        "read": [
+          {"action":"memorydb:DescribeParameterGroups"},
+          {"action":"memorydb:DescribeParameters"}
+        ]
+      }
+    },
+    "data.aws_memorydb_snapshot": {
+      "ops": {
+        "read": [
+          {"action":"memorydb:DescribeSnapshots"}
+        ]
+      }
+    },
+    "data.aws_memorydb_subnet_group": {
+      "ops": {
+        "read": [
+          {"action":"memorydb:DescribeSubnetGroups"}
+        ]
+      }
+    },
+    "data.aws_memorydb_user": {
+      "ops": {
+        "read": [
+          {"action":"memorydb:DescribeUsers"}
+        ]
+      }
+    },
+    "data.aws_mq_broker": {
+      "ops": {
+        "read": [
+          {"action":"mq:ListBrokers"},
+          {"action":"mq:DescribeBroker"},
+          {"action":"mq:DescribeSharedResources","providers":["6"]},
+          {"action":"mq:DescribeUser"}
+        ]
+      }
+    },
+    "data.aws_mq_broker_engine_types": {
+      "ops": {
+        "read": [
+          {"action":"mq:DescribeBrokerEngineTypes"}
+        ]
+      }
+    },
+    "data.aws_mq_broker_instance_type_offerings": {
+      "ops": {
+        "read": [
+          {"action":"mq:DescribeBrokerInstanceOptions"}
+        ]
+      }
+    },
+    "data.aws_msk_bootstrap_brokers": {
+      "ops": {
+        "read": [
+          {"action":"kafka:GetBootstrapBrokers"}
+        ]
+      }
+    },
+    "data.aws_msk_broker_nodes": {
+      "ops": {
+        "read": [
+          {"action":"kafka:ListNodes"}
+        ]
+      }
+    },
+    "data.aws_msk_cluster": {
+      "ops": {
+        "read": [
+          {"action":"kafka:ListClusters"},
+          {"action":"kafka:GetBootstrapBrokers"}
+        ]
+      }
+    },
+    "data.aws_msk_configuration": {
+      "ops": {
+        "read": [
+          {"action":"kafka:ListConfigurations"},
+          {"action":"kafka:DescribeConfigurationRevision"}
+        ]
+      }
+    },
+    "data.aws_msk_kafka_version": {
+      "ops": {
+        "read": [
+          {"action":"kafka:ListKafkaVersions"}
+        ]
+      }
+    },
+    "data.aws_msk_topic": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"kafka:DescribeTopic"}
+        ]
+      }
+    },
+    "data.aws_msk_vpc_connection": {
+      "ops": {
+        "read": [
+          {"action":"kafka:DescribeVpcConnection"}
+        ]
+      }
+    },
+    "data.aws_mskconnect_connector": {
+      "ops": {
+        "read": [
+          {"action":"kafkaconnect:ListConnectors"}
+        ]
+      }
+    },
+    "data.aws_mskconnect_custom_plugin": {
+      "ops": {
+        "read": [
+          {"action":"kafkaconnect:ListCustomPlugins"}
+        ]
+      }
+    },
+    "data.aws_mskconnect_worker_configuration": {
+      "ops": {
+        "read": [
+          {"action":"kafkaconnect:ListWorkerConfigurations"},
+          {"action":"kafkaconnect:DescribeWorkerConfiguration"}
+        ]
+      }
+    },
+    "data.aws_nat_gateway": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeNatGateways"}
+        ]
+      }
+    },
+    "data.aws_nat_gateways": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeNatGateways"}
+        ]
+      }
+    },
+    "data.aws_neptune_engine_version": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBEngineVersions"}
+        ]
+      }
+    },
+    "data.aws_neptune_orderable_db_instance": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeOrderableDBInstanceOptions"}
+        ]
+      }
+    },
+    "data.aws_network_acls": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeNetworkAcls"}
+        ]
+      }
+    },
+    "data.aws_network_interface": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeNetworkInterfaces"}
+        ]
+      }
+    },
+    "data.aws_network_interfaces": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeNetworkInterfaces"}
+        ]
+      }
+    },
+    "data.aws_networkfirewall_firewall": {
+      "ops": {
+        "read": [
+          {"action":"network-firewall:DescribeFirewall"}
+        ]
+      }
+    },
+    "data.aws_networkfirewall_firewall_policy": {
+      "ops": {
+        "read": [
+          {"action":"network-firewall:DescribeFirewallPolicy"}
+        ]
+      }
+    },
+    "data.aws_networkfirewall_resource_policy": {
+      "ops": {
+        "read": [
+          {"action":"network-firewall:DescribeResourcePolicy"}
+        ]
+      }
+    },
+    "data.aws_networkmanager_connection": {
+      "ops": {
+        "read": [
+          {"action":"networkmanager:GetConnections"}
+        ]
+      }
+    },
+    "data.aws_networkmanager_connections": {
+      "ops": {
+        "read": [
+          {"action":"networkmanager:GetConnections"}
+        ]
+      }
+    },
+    "data.aws_networkmanager_core_network": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"networkmanager:GetCoreNetwork"}
+        ]
+      }
+    },
+    "data.aws_networkmanager_core_network_policy_document": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_networkmanager_device": {
+      "ops": {
+        "read": [
+          {"action":"networkmanager:GetDevices"}
+        ]
+      }
+    },
+    "data.aws_networkmanager_devices": {
+      "ops": {
+        "read": [
+          {"action":"networkmanager:GetDevices"}
+        ]
+      }
+    },
+    "data.aws_networkmanager_global_network": {
+      "ops": {
+        "read": [
+          {"action":"networkmanager:DescribeGlobalNetworks"}
+        ]
+      }
+    },
+    "data.aws_networkmanager_global_networks": {
+      "ops": {
+        "read": [
+          {"action":"networkmanager:DescribeGlobalNetworks"}
+        ]
+      }
+    },
+    "data.aws_networkmanager_link": {
+      "ops": {
+        "read": [
+          {"action":"networkmanager:GetLinks"}
+        ]
+      }
+    },
+    "data.aws_networkmanager_links": {
+      "ops": {
+        "read": [
+          {"action":"networkmanager:GetLinks"}
+        ]
+      }
+    },
+    "data.aws_networkmanager_site": {
+      "ops": {
+        "read": [
+          {"action":"networkmanager:GetSites"}
+        ]
+      }
+    },
+    "data.aws_networkmanager_sites": {
+      "ops": {
+        "read": [
+          {"action":"networkmanager:GetSites"}
+        ]
+      }
+    },
+    "data.aws_oam_link": {
+      "ops": {
+        "read": [
+          {"action":"oam:GetLink"},
+          {"action":"oam:ListTagsForResource","providers":["5"]}
+        ]
+      }
+    },
+    "data.aws_oam_links": {
+      "ops": {
+        "read": [
+          {"action":"oam:ListLinks"}
+        ]
+      }
+    },
+    "data.aws_oam_sink": {
+      "ops": {
+        "read": [
+          {"action":"oam:GetSink"},
+          {"action":"oam:ListTagsForResource","providers":["5"]}
+        ]
+      }
+    },
+    "data.aws_oam_sinks": {
+      "ops": {
+        "read": [
+          {"action":"oam:ListSinks"}
+        ]
+      }
+    },
+    "data.aws_observabilityadmin_dataset_integration": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"observabilityadmin:ListDatasetIntegrations"}
+        ]
+      }
+    },
+    "data.aws_odb_autonomous_database": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:GetAutonomousDatabase"}
+        ]
+      }
+    },
+    "data.aws_odb_cloud_autonomous_vm_cluster": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:GetCloudAutonomousVmCluster"}
+        ]
+      }
+    },
+    "data.aws_odb_cloud_autonomous_vm_clusters": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:ListCloudAutonomousVmClusters"}
+        ]
+      }
+    },
+    "data.aws_odb_cloud_exadata_infrastructure": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:GetCloudExadataInfrastructure"}
+        ]
+      }
+    },
+    "data.aws_odb_cloud_exadata_infrastructures": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:ListCloudExadataInfrastructures"}
+        ]
+      }
+    },
+    "data.aws_odb_cloud_vm_cluster": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:GetCloudVmCluster"}
+        ]
+      }
+    },
+    "data.aws_odb_cloud_vm_clusters": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:ListCloudVmClusters"}
+        ]
+      }
+    },
+    "data.aws_odb_db_node": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:GetDbNode"}
+        ]
+      }
+    },
+    "data.aws_odb_db_nodes": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:ListDbNodes"}
+        ]
+      }
+    },
+    "data.aws_odb_db_server": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:GetDbServer"}
+        ]
+      }
+    },
+    "data.aws_odb_db_servers": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:ListDbServers"}
+        ]
+      }
+    },
+    "data.aws_odb_db_system_shapes": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:ListDbSystemShapes"}
+        ]
+      }
+    },
+    "data.aws_odb_gi_versions": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:ListGiVersions"}
+        ]
+      }
+    },
+    "data.aws_odb_iam_role_association": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:GetCloudVmCluster"},
+          {"action":"odb:GetCloudAutonomousVmCluster"}
+        ]
+      }
+    },
+    "data.aws_odb_network": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:GetOdbNetwork"}
+        ]
+      }
+    },
+    "data.aws_odb_network_peering_connection": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:GetOdbPeeringConnection"},
+          {"action":"odb:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_odb_network_peering_connections": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:ListOdbPeeringConnections"}
+        ]
+      }
+    },
+    "data.aws_odb_networks": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"odb:ListOdbNetworks"}
+        ]
+      }
+    },
+    "data.aws_opensearch_domain": {
+      "ops": {
+        "read": [
+          {"action":"es:DescribeDomainConfig"},
+          {"action":"es:DescribeDomain"},
+          {"action":"es:ListTags"}
+        ]
+      }
+    },
+    "data.aws_opensearchserverless_access_policy": {
+      "ops": {
+        "read": [
+          {"action":"aoss:GetAccessPolicy"}
+        ]
+      }
+    },
+    "data.aws_opensearchserverless_collection": {
+      "ops": {
+        "read": [
+          {"action":"aoss:BatchGetCollection","attribute":"id"},
+          {"action":"aoss:BatchGetCollection","attribute":"name"}
+        ]
+      }
+    },
+    "data.aws_opensearchserverless_collection_group": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"aoss:BatchGetCollectionGroup"}
+        ]
+      }
+    },
+    "data.aws_opensearchserverless_collection_groups": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"aoss:ListCollectionGroups"}
+        ]
+      }
+    },
+    "data.aws_opensearchserverless_lifecycle_policy": {
+      "ops": {
+        "read": [
+          {"action":"aoss:BatchGetLifecyclePolicy"}
+        ]
+      }
+    },
+    "data.aws_opensearchserverless_security_config": {
+      "ops": {
+        "read": [
+          {"action":"aoss:GetSecurityConfig"}
+        ]
+      }
+    },
+    "data.aws_opensearchserverless_security_policy": {
+      "ops": {
+        "read": [
+          {"action":"aoss:GetSecurityPolicy"}
+        ]
+      }
+    },
+    "data.aws_opensearchserverless_vpc_endpoint": {
+      "ops": {
+        "read": [
+          {"action":"aoss:BatchGetVpcEndpoint"},
+          {"action":"ec2:DescribeVpcEndpoints"}
+        ]
+      }
+    },
+    "data.aws_organizations_account": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"organizations:DescribeAccount"},
+          {"action":"organizations:ListParents"}
+        ]
+      }
+    },
+    "data.aws_organizations_delegated_administrators": {
+      "ops": {
+        "read": [
+          {"action":"organizations:ListDelegatedAdministrators"}
+        ]
+      }
+    },
+    "data.aws_organizations_delegated_services": {
+      "ops": {
+        "read": [
+          {"action":"organizations:ListDelegatedServicesForAccount"}
+        ]
+      }
+    },
+    "data.aws_organizations_entity_path": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"organizations:ListParents"},
+          {"action":"organizations:DescribeOrganization"}
+        ]
+      }
+    },
+    "data.aws_organizations_organization": {
+      "ops": {
+        "read": [
+          {"action":"organizations:DescribeOrganization"},
+          {"action":"organizations:ListAccounts"},
+          {"action":"organizations:ListRoots"},
+          {"action":"organizations:ListAWSServiceAccessForOrganization"}
+        ]
+      }
+    },
+    "data.aws_organizations_organizational_unit": {
+      "ops": {
+        "read": [
+          {"action":"organizations:ListOrganizationalUnitsForParent"}
+        ]
+      }
+    },
+    "data.aws_organizations_organizational_unit_child_accounts": {
+      "ops": {
+        "read": [
+          {"action":"organizations:ListAccountsForParent"}
+        ]
+      }
+    },
+    "data.aws_organizations_organizational_unit_descendant_accounts": {
+      "ops": {
+        "read": [
+          {"action":"organizations:ListAccountsForParent"},
+          {"action":"organizations:ListOrganizationalUnitsForParent"}
+        ]
+      }
+    },
+    "data.aws_organizations_organizational_unit_descendant_organizational_units": {
+      "ops": {
+        "read": [
+          {"action":"organizations:ListOrganizationalUnitsForParent"}
+        ]
+      }
+    },
+    "data.aws_organizations_organizational_units": {
+      "ops": {
+        "read": [
+          {"action":"organizations:ListOrganizationalUnitsForParent"}
+        ]
+      }
+    },
+    "data.aws_organizations_policies": {
+      "ops": {
+        "read": [
+          {"action":"organizations:ListPolicies"}
+        ]
+      }
+    },
+    "data.aws_organizations_policies_for_target": {
+      "ops": {
+        "read": [
+          {"action":"organizations:ListPoliciesForTarget"}
+        ]
+      }
+    },
+    "data.aws_organizations_policy": {
+      "ops": {
+        "read": [
+          {"action":"organizations:DescribePolicy"}
+        ]
+      }
+    },
+    "data.aws_organizations_resource_tags": {
+      "ops": {
+        "read": [
+          {"action":"organizations:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_outposts_asset": {
+      "ops": {
+        "read": [
+          {"action":"outposts:ListAssets"}
+        ]
+      }
+    },
+    "data.aws_outposts_assets": {
+      "ops": {
+        "read": [
+          {"action":"outposts:ListAssets"}
+        ]
+      }
+    },
+    "data.aws_outposts_outpost": {
+      "ops": {
+        "read": [
+          {"action":"outposts:ListOutposts"}
+        ]
+      }
+    },
+    "data.aws_outposts_outpost_instance_type": {
+      "ops": {
+        "read": [
+          {"action":"outposts:GetOutpostInstanceTypes"}
+        ]
+      }
+    },
+    "data.aws_outposts_outpost_instance_types": {
+      "ops": {
+        "read": [
+          {"action":"outposts:GetOutpostInstanceTypes"}
+        ]
+      }
+    },
+    "data.aws_outposts_outposts": {
+      "ops": {
+        "read": [
+          {"action":"outposts:ListOutposts"}
+        ]
+      }
+    },
+    "data.aws_outposts_site": {
+      "ops": {
+        "read": [
+          {"action":"outposts:ListSites"}
+        ]
+      }
+    },
+    "data.aws_outposts_sites": {
+      "ops": {
+        "read": [
+          {"action":"outposts:ListSites"}
+        ]
+      }
+    },
+    "data.aws_partition": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_polly_voices": {
+      "ops": {
+        "read": [
+          {"action":"polly:DescribeVoices"}
+        ]
+      }
+    },
+    "data.aws_prefix_list": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribePrefixLists"}
+        ]
+      }
+    },
+    "data.aws_pricing_product": {
+      "ops": {
+        "read": [
+          {"action":"pricing:GetProducts"}
+        ]
+      }
+    },
+    "data.aws_prometheus_default_scraper_configuration": {
+      "ops": {
+        "read": [
+          {"action":"aps:GetDefaultScraperConfiguration"}
+        ]
+      }
+    },
+    "data.aws_prometheus_workspace": {
+      "ops": {
+        "read": [
+          {"action":"aps:DescribeWorkspace"}
+        ]
+      }
+    },
+    "data.aws_prometheus_workspaces": {
+      "ops": {
+        "read": [
+          {"action":"aps:ListWorkspaces"}
+        ]
+      }
+    },
+    "data.aws_qldb_ledger": {
+      "ops": {
+        "read": [
+          {"action":"qldb:DescribeLedger"},
+          {"action":"qldb:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_quicksight_analysis": {
+      "ops": {
+        "read": [
+          {"action":"quicksight:DescribeAnalysis"},
+          {"action":"quicksight:DescribeAnalysisPermissions"}
+        ]
+      }
+    },
+    "data.aws_quicksight_data_set": {
+      "ops": {
+        "read": [
+          {"action":"quicksight:DescribeDataSet"},
+          {"action":"quicksight:ListTagsForResource","providers":["5"]},
+          {"action":"quicksight:DescribeDataSetPermissions"}
+        ]
+      }
+    },
+    "data.aws_quicksight_group": {
+      "ops": {
+        "read": [
+          {"action":"quicksight:DescribeGroup"}
+        ]
+      }
+    },
+    "data.aws_quicksight_theme": {
+      "ops": {
+        "read": [
+          {"action":"quicksight:DescribeTheme"},
+          {"action":"quicksight:DescribeThemePermissions"}
+        ]
+      }
+    },
+    "data.aws_quicksight_user": {
+      "ops": {
+        "read": [
+          {"action":"quicksight:DescribeUser"}
+        ]
+      }
+    },
+    "data.aws_ram_resource_share": {
+      "ops": {
+        "read": [
+          {"action":"ram:GetResourceShares"},
+          {"action":"ram:ListResources"}
+        ]
+      }
+    },
+    "data.aws_rds_certificate": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeCertificates"}
+        ]
+      }
+    },
+    "data.aws_rds_cluster": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBClusters"}
+        ]
+      }
+    },
+    "data.aws_rds_cluster_parameter_group": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBClusterParameterGroups"}
+        ]
+      }
+    },
+    "data.aws_rds_clusters": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBClusters"}
+        ]
+      }
+    },
+    "data.aws_rds_engine_version": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBEngineVersions"}
+        ]
+      }
+    },
+    "data.aws_rds_events": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeEvents"}
+        ]
+      }
+    },
+    "data.aws_rds_global_cluster": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeGlobalClusters"}
+        ]
+      }
+    },
+    "data.aws_rds_orderable_db_instance": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeOrderableDBInstanceOptions"}
+        ]
+      }
+    },
+    "data.aws_rds_reserved_instance_offering": {
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeReservedDBInstancesOfferings"}
+        ]
+      }
+    },
+    "data.aws_rds_snapshots": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"rds:DescribeDBSnapshots"}
+        ]
+      }
+    },
+    "data.aws_redshift_cluster": {
+      "ops": {
+        "read": [
+          {"action":"redshift:DescribeLoggingStatus"},
+          {"action":"redshift:DescribeClusters"}
+        ]
+      }
+    },
+    "data.aws_redshift_cluster_credentials": {
+      "ops": {
+        "read": [
+          {"action":"redshift:GetClusterCredentials"}
+        ]
+      }
+    },
+    "data.aws_redshift_data_shares": {
+      "ops": {
+        "read": [
+          {"action":"redshift:DescribeDataShares"}
+        ]
+      }
+    },
+    "data.aws_redshift_orderable_cluster": {
+      "ops": {
+        "read": [
+          {"action":"redshift:DescribeOrderableClusterOptions"}
+        ]
+      }
+    },
+    "data.aws_redshift_producer_data_shares": {
+      "ops": {
+        "read": [
+          {"action":"redshift:DescribeDataSharesForProducer"}
+        ]
+      }
+    },
+    "data.aws_redshift_service_account": {
+      "providers": ["5"],
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_redshift_subnet_group": {
+      "ops": {
+        "read": [
+          {"action":"redshift:DescribeClusterSubnetGroups"}
+        ]
+      }
+    },
+    "data.aws_redshiftserverless_credentials": {
+      "ops": {
+        "read": [
+          {"action":"redshift-serverless:GetCredentials"}
+        ]
+      }
+    },
+    "data.aws_redshiftserverless_namespace": {
+      "ops": {
+        "read": [
+          {"action":"redshift-serverless:GetNamespace"}
+        ]
+      }
+    },
+    "data.aws_redshiftserverless_workgroup": {
+      "ops": {
+        "read": [
+          {"action":"redshift-serverless:GetWorkgroup"}
+        ]
+      }
+    },
+    "data.aws_region": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_regions": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeRegions"}
+        ]
+      }
+    },
+    "data.aws_resiliencehubv2_policy": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"resiliencehub:GetPolicy"}
+        ]
+      }
+    },
+    "data.aws_resiliencehubv2_service": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"resiliencehub:GetService"}
+        ]
+      }
+    },
+    "data.aws_resiliencehubv2_system": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"resiliencehub:GetSystem"}
+        ]
+      }
+    },
+    "data.aws_resourceexplorer2_search": {
+      "ops": {
+        "read": [
+          {"action":"resource-explorer-2:Search"}
+        ]
+      }
+    },
+    "data.aws_resourcegroupstaggingapi_required_tags": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"tag:ListRequiredTags"}
+        ]
+      }
+    },
+    "data.aws_resourcegroupstaggingapi_resources": {
+      "ops": {
+        "read": [
+          {"action":"tag:GetResources"}
+        ]
+      }
+    },
+    "data.aws_route": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeRouteTables"}
+        ]
+      }
+    },
+    "data.aws_route53_delegation_set": {
+      "ops": {
+        "read": [
+          {"action":"route53:GetReusableDelegationSet"}
+        ]
+      }
+    },
+    "data.aws_route53_records": {
+      "ops": {
+        "read": [
+          {"action":"route53:ListResourceRecordSets"}
+        ]
+      }
+    },
+    "data.aws_route53_resolver_endpoint": {
+      "ops": {
+        "read": [
+          {"action":"route53resolver:ListResolverEndpoints"},
+          {"action":"route53resolver:ListResolverEndpointIpAddresses"}
+        ]
+      }
+    },
+    "data.aws_route53_resolver_firewall_config": {
+      "ops": {
+        "read": [
+          {"action":"route53resolver:GetFirewallConfig"}
+        ]
+      }
+    },
+    "data.aws_route53_resolver_firewall_domain_list": {
+      "ops": {
+        "read": [
+          {"action":"route53resolver:GetFirewallDomainList"}
+        ]
+      }
+    },
+    "data.aws_route53_resolver_firewall_rule_group": {
+      "ops": {
+        "read": [
+          {"action":"route53resolver:GetFirewallRuleGroup"}
+        ]
+      }
+    },
+    "data.aws_route53_resolver_firewall_rule_group_association": {
+      "ops": {
+        "read": [
+          {"action":"route53resolver:GetFirewallRuleGroupAssociation"}
+        ]
+      }
+    },
+    "data.aws_route53_resolver_firewall_rules": {
+      "ops": {
+        "read": [
+          {"action":"route53resolver:ListFirewallRules"}
+        ]
+      }
+    },
+    "data.aws_route53_resolver_query_log_config": {
+      "ops": {
+        "read": [
+          {"action":"route53resolver:ListResolverQueryLogConfigs"},
+          {"action":"route53resolver:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_route53_resolver_rule": {
+      "ops": {
+        "read": [
+          {"action":"route53resolver:ListResolverRules","providers":["5"]},
+          {"action":"route53resolver:GetResolverRule","attribute":"resolver_rule_id"},
+          {"action":"route53resolver:ListResolverRules","providers":["6"]},
+          {"action":"route53resolver:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_route53_resolver_rules": {
+      "ops": {
+        "read": [
+          {"action":"route53resolver:ListResolverRules"}
+        ]
+      }
+    },
+    "data.aws_route53_traffic_policy_document": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_route53_zone": {
+      "ops": {
+        "read": [
+          {"action":"route53:ListHostedZones"},
+          {"action":"route53:GetHostedZone"},
+          {"action":"route53:ListTagsForResource"},
+          {"action":"route53:ListResourceRecordSets"}
+        ]
+      }
+    },
+    "data.aws_route53_zones": {
+      "ops": {
+        "read": [
+          {"action":"route53:ListHostedZones"}
+        ]
+      }
+    },
+    "data.aws_route53profiles_profile": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"route53profiles:ListProfiles"},
+          {"action":"route53profiles:GetProfile"},
+          {"action":"route53profiles:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_route53profiles_profiles": {
+      "ops": {
+        "read": [
+          {"action":"route53profiles:ListProfiles"}
+        ]
+      }
+    },
+    "data.aws_route_table": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeRouteTables"},
+          {"action":"ec2:DescribeNetworkInterfaces"}
+        ]
+      }
+    },
+    "data.aws_route_tables": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeRouteTables"}
+        ]
+      }
+    },
+    "data.aws_s3_access_point": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"s3:GetAccessPoint"}
+        ]
+      }
+    },
+    "data.aws_s3_account_public_access_block": {
+      "ops": {
+        "read": [
+          {"action":"s3:GetBucketPublicAccessBlock"}
+        ]
+      }
+    },
+    "data.aws_s3_bucket": {
+      "ops": {
+        "read": [
+          {"action":"s3:ListBucket"},
+          {"action":"s3:GetBucketWebsite"}
+        ]
+      }
+    },
+    "data.aws_s3_bucket_notification": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"s3:GetBucketNotification"}
+        ]
+      }
+    },
+    "data.aws_s3_bucket_object": {
+      "ops": {
+        "read": [
+          {"action":"s3:GetObject"}
+        ]
+      }
+    },
+    "data.aws_s3_bucket_object_lock_configuration": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"s3:GetBucketObjectLockConfiguration"}
+        ]
+      }
+    },
+    "data.aws_s3_bucket_objects": {
+      "ops": {
+        "read": [
+          {"action":"s3:ListBucket"}
+        ]
+      }
+    },
+    "data.aws_s3_bucket_policy": {
+      "ops": {
+        "read": [
+          {"action":"s3:GetBucketPolicy"}
+        ]
+      }
+    },
+    "data.aws_s3_bucket_replication_configuration": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"s3:GetReplicationConfiguration"}
+        ]
+      }
+    },
+    "data.aws_s3_buckets": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"s3:ListAllMyBuckets"}
+        ]
+      }
+    },
+    "data.aws_s3_directory_buckets": {
+      "ops": {
+        "read": [
+          {"action":"s3express:ListDirectoryBuckets"}
+        ]
+      }
+    },
+    "data.aws_s3_object": {
+      "ops": {
+        "read": [
+          {"action":"s3:GetObject"}
+        ]
+      }
+    },
+    "data.aws_s3_objects": {
+      "ops": {
+        "read": [
+          {"action":"s3:ListBucket"}
+        ]
+      }
+    },
+    "data.aws_s3control_access_points": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"s3:ListAccessPoints"}
+        ]
+      }
+    },
+    "data.aws_s3control_multi_region_access_point": {
+      "ops": {
+        "read": [
+          {"action":"s3:GetMultiRegionAccessPoint"}
+        ]
+      }
+    },
+    "data.aws_s3control_multi_region_access_points": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"s3:ListMultiRegionAccessPoints"}
+        ]
+      }
+    },
+    "data.aws_s3files_access_point": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"s3files:GetAccessPoint"}
+        ]
+      }
+    },
+    "data.aws_s3files_file_system": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"s3files:GetFileSystem"}
+        ]
+      }
+    },
+    "data.aws_s3files_file_systems": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"s3files:ListFileSystems"}
+        ]
+      }
+    },
+    "data.aws_s3files_mount_target": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"s3files:GetMountTarget"}
+        ]
+      }
+    },
+    "data.aws_sagemaker_hub_content": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"sagemaker:DescribeHubContent"}
+        ]
+      }
+    },
+    "data.aws_sagemaker_prebuilt_ecr_image": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_savingsplans_offerings": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"savingsplans:DescribeSavingsPlansOfferings"}
+        ]
+      }
+    },
+    "data.aws_savingsplans_savings_plan": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"savingsplans:DescribeSavingsPlans"}
+        ]
+      }
+    },
+    "data.aws_secretsmanager_random_password": {
+      "ops": {
+        "read": [
+          {"action":"secretsmanager:GetRandomPassword"}
+        ]
+      }
+    },
+    "data.aws_secretsmanager_secret": {
+      "ops": {
+        "read": [
+          {"action":"secretsmanager:DescribeSecret"},
+          {"action":"secretsmanager:GetResourcePolicy"}
+        ]
+      }
+    },
+    "data.aws_secretsmanager_secret_rotation": {
+      "ops": {
+        "read": [
+          {"action":"secretsmanager:DescribeSecret"}
+        ]
+      }
+    },
+    "data.aws_secretsmanager_secret_version": {
+      "ops": {
+        "read": [
+          {"action":"secretsmanager:GetSecretValue"}
+        ]
+      }
+    },
+    "data.aws_secretsmanager_secret_versions": {
+      "ops": {
+        "read": [
+          {"action":"secretsmanager:ListSecretVersionIds"}
+        ]
+      }
+    },
+    "data.aws_secretsmanager_secrets": {
+      "ops": {
+        "read": [
+          {"action":"secretsmanager:ListSecrets"}
+        ]
+      }
+    },
+    "data.aws_security_group": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeSecurityGroups"}
+        ]
+      }
+    },
+    "data.aws_security_groups": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeSecurityGroups"}
+        ]
+      }
+    },
+    "data.aws_securityhub_enabled_standards": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"securityhub:GetEnabledStandards"}
+        ]
+      }
+    },
+    "data.aws_securityhub_security_controls": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"securityhub:ListSecurityControlDefinitions"}
+        ]
+      }
+    },
+    "data.aws_securityhub_standards_control_associations": {
+      "ops": {
+        "read": [
+          {"action":"securityhub:ListStandardsControlAssociations"}
+        ]
+      }
+    },
+    "data.aws_serverlessapplicationrepository_application": {
+      "ops": {
+        "read": [
+          {"action":"serverlessrepo:GetApplication"}
+        ]
+      }
+    },
+    "data.aws_service": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_service_discovery_dns_namespace": {
+      "ops": {
+        "read": [
+          {"action":"servicediscovery:ListNamespaces"},
+          {"action":"servicediscovery:GetNamespace"},
+          {"action":"servicediscovery:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_service_discovery_http_namespace": {
+      "ops": {
+        "read": [
+          {"action":"servicediscovery:ListNamespaces"},
+          {"action":"servicediscovery:GetNamespace"},
+          {"action":"servicediscovery:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_service_discovery_service": {
+      "ops": {
+        "read": [
+          {"action":"servicediscovery:ListServices"},
+          {"action":"servicediscovery:GetService"},
+          {"action":"servicediscovery:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_service_principal": {
+      "ops": {
+        "read": []
+      }
+    },
+    "data.aws_servicecatalog_constraint": {
+      "ops": {
+        "read": [
+          {"action":"servicecatalog:DescribeConstraint"}
+        ]
+      }
+    },
+    "data.aws_servicecatalog_launch_paths": {
+      "ops": {
+        "read": [
+          {"action":"servicecatalog:ListLaunchPaths"}
+        ]
+      }
+    },
+    "data.aws_servicecatalog_portfolio": {
+      "ops": {
+        "read": [
+          {"action":"servicecatalog:DescribePortfolio"}
+        ]
+      }
+    },
+    "data.aws_servicecatalog_portfolio_constraints": {
+      "ops": {
+        "read": [
+          {"action":"servicecatalog:ListConstraintsForPortfolio"}
+        ]
+      }
+    },
+    "data.aws_servicecatalog_product": {
+      "ops": {
+        "read": [
+          {"action":"servicecatalog:DescribeProductAsAdmin"}
+        ]
+      }
+    },
+    "data.aws_servicecatalog_provisioning_artifacts": {
+      "ops": {
+        "read": [
+          {"action":"servicecatalog:ListProvisioningArtifacts"}
+        ]
+      }
+    },
+    "data.aws_servicecatalogappregistry_application": {
+      "ops": {
+        "read": [
+          {"action":"servicecatalog:GetApplication"}
+        ]
+      }
+    },
+    "data.aws_servicecatalogappregistry_attribute_group": {
+      "ops": {
+        "read": [
+          {"action":"servicecatalog:GetAttributeGroup"}
+        ]
+      }
+    },
+    "data.aws_servicecatalogappregistry_attribute_group_associations": {
+      "ops": {
+        "read": [
+          {"action":"servicecatalog:ListAssociatedAttributeGroups"}
+        ]
+      }
+    },
+    "data.aws_servicequotas_service": {
+      "ops": {
+        "read": [
+          {"action":"servicequotas:ListServices"}
+        ]
+      }
+    },
+    "data.aws_servicequotas_service_quota": {
+      "ops": {
+        "read": [
+          {"action":"servicequotas:ListAWSDefaultServiceQuotas"},
+          {"action":"servicequotas:GetAWSDefaultServiceQuota"},
+          {"action":"servicequotas:GetServiceQuota"}
+        ]
+      }
+    },
+    "data.aws_servicequotas_templates": {
+      "ops": {
+        "read": [
+          {"action":"servicequotas:ListServiceQuotaIncreaseRequestsInTemplate"}
+        ]
+      }
+    },
+    "data.aws_ses_active_receipt_rule_set": {
+      "ops": {
+        "read": [
+          {"action":"ses:DescribeActiveReceiptRuleSet"}
+        ]
+      }
+    },
+    "data.aws_ses_domain_identity": {
+      "ops": {
+        "read": [
+          {"action":"ses:GetIdentityVerificationAttributes"}
+        ]
+      }
+    },
+    "data.aws_ses_email_identity": {
+      "ops": {
+        "read": [
+          {"action":"ses:GetIdentityNotificationAttributes"}
+        ]
+      }
+    },
+    "data.aws_sesv2_configuration_set": {
+      "ops": {
+        "read": [
+          {"action":"ses:GetConfigurationSet"}
+        ]
+      }
+    },
+    "data.aws_sesv2_dedicated_ip_pool": {
+      "ops": {
+        "read": [
+          {"action":"ses:GetDedicatedIpPool"},
+          {"action":"ses:GetDedicatedIps"}
+        ]
+      }
+    },
+    "data.aws_sesv2_email_identity": {
+      "ops": {
+        "read": [
+          {"action":"ses:GetEmailIdentity"}
+        ]
+      }
+    },
+    "data.aws_sesv2_email_identity_mail_from_attributes": {
+      "ops": {
+        "read": [
+          {"action":"ses:GetEmailIdentity"}
+        ]
+      }
+    },
+    "data.aws_sfn_activity": {
+      "ops": {
+        "read": [
+          {"action":"states:ListActivities","attribute":"name"},
+          {"action":"states:DescribeActivity","attribute":"arn"}
+        ]
+      }
+    },
+    "data.aws_sfn_alias": {
+      "ops": {
+        "read": [
+          {"action":"states:ListStateMachineAliases"},
+          {"action":"states:DescribeStateMachineAlias"}
+        ]
+      }
+    },
+    "data.aws_sfn_state_machine": {
+      "ops": {
+        "read": [
+          {"action":"states:ListStateMachines"},
+          {"action":"states:DescribeStateMachine"}
+        ]
+      }
+    },
+    "data.aws_sfn_state_machine_versions": {
+      "ops": {
+        "read": [
+          {"action":"states:ListStateMachineVersions"}
+        ]
+      }
+    },
+    "data.aws_shield_protection": {
+      "ops": {
+        "read": [
+          {"action":"shield:DescribeProtection"}
+        ]
+      }
+    },
+    "data.aws_signer_signing_job": {
+      "ops": {
+        "read": [
+          {"action":"signer:DescribeSigningJob"}
+        ]
+      }
+    },
+    "data.aws_signer_signing_profile": {
+      "ops": {
+        "read": [
+          {"action":"signer:GetSigningProfile"}
+        ]
+      }
+    },
+    "data.aws_sns_topic": {
+      "ops": {
+        "read": [
+          {"action":"sns:ListTopics"}
+        ]
+      }
+    },
+    "data.aws_spot_datafeed_subscription": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeSpotDatafeedSubscription"}
+        ]
+      }
+    },
+    "data.aws_sqs_queue": {
+      "ops": {
+        "read": [
+          {"action":"sqs:GetQueueUrl"},
+          {"action":"sqs:GetQueueAttributes"}
+        ]
+      }
+    },
+    "data.aws_sqs_queues": {
+      "ops": {
+        "read": [
+          {"action":"sqs:ListQueues"}
+        ]
+      }
+    },
+    "data.aws_ssm_document": {
+      "ops": {
+        "read": [
+          {"action":"ssm:GetDocument"}
+        ]
+      }
+    },
+    "data.aws_ssm_instances": {
+      "ops": {
+        "read": [
+          {"action":"ssm:DescribeInstanceInformation"}
+        ]
+      }
+    },
+    "data.aws_ssm_maintenance_windows": {
+      "ops": {
+        "read": [
+          {"action":"ssm:DescribeMaintenanceWindows"}
+        ]
+      }
+    },
+    "data.aws_ssm_parameter": {
+      "ops": {
+        "read": [
+          {"action":"ssm:GetParameter"}
+        ]
+      }
+    },
+    "data.aws_ssm_parameters_by_path": {
+      "ops": {
+        "read": [
+          {"action":"ssm:GetParametersByPath"}
+        ]
+      }
+    },
+    "data.aws_ssm_patch_baseline": {
+      "ops": {
+        "read": [
+          {"action":"ssm:DescribePatchBaselines"},
+          {"action":"ssm:GetPatchBaseline"}
+        ]
+      }
+    },
+    "data.aws_ssm_patch_baselines": {
+      "ops": {
+        "read": [
+          {"action":"ssm:DescribePatchBaselines"}
+        ]
+      }
+    },
+    "data.aws_ssmcontacts_contact": {
+      "ops": {
+        "read": [
+          {"action":"ssm-contacts:GetContact"}
+        ]
+      }
+    },
+    "data.aws_ssmcontacts_contact_channel": {
+      "ops": {
+        "read": [
+          {"action":"ssm-contacts:GetContactChannel"}
+        ]
+      }
+    },
+    "data.aws_ssmcontacts_plan": {
+      "ops": {
+        "read": [
+          {"action":"ssm-contacts:GetContact"}
+        ]
+      }
+    },
+    "data.aws_ssmcontacts_rotation": {
+      "ops": {
+        "read": [
+          {"action":"ssm-contacts:GetRotation"}
+        ]
+      }
+    },
+    "data.aws_ssmincidents_replication_set": {
+      "ops": {
+        "read": [
+          {"action":"ssm-incidents:ListReplicationSets"},
+          {"action":"ssm-incidents:GetReplicationSet"},
+          {"action":"ssm-incidents:ListTagsForResource","providers":["5"]}
+        ]
+      }
+    },
+    "data.aws_ssmincidents_response_plan": {
+      "ops": {
+        "read": [
+          {"action":"ssm-incidents:GetResponsePlan"},
+          {"action":"ssm-incidents:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_ssoadmin_application": {
+      "ops": {
+        "read": [
+          {"action":"sso:DescribeApplication"}
+        ]
+      }
+    },
+    "data.aws_ssoadmin_application_assignments": {
+      "ops": {
+        "read": [
+          {"action":"sso:ListApplicationAssignments"}
+        ]
+      }
+    },
+    "data.aws_ssoadmin_application_providers": {
+      "ops": {
+        "read": [
+          {"action":"sso:ListApplicationProviders"}
+        ]
+      }
+    },
+    "data.aws_ssoadmin_instances": {
+      "ops": {
+        "read": [
+          {"action":"sso:ListInstances"}
+        ]
+      }
+    },
+    "data.aws_ssoadmin_permission_set": {
+      "ops": {
+        "read": [
+          {"action":"sso:DescribePermissionSet","attribute":"arn"},
+          {"action":"sso:DescribePermissionSet","attribute":"name","best_effort":true},
+          {"action":"sso:ListPermissionSets","attribute":"name"},
+          {"action":"sso:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_ssoadmin_permission_sets": {
+      "ops": {
+        "read": [
+          {"action":"sso:ListPermissionSets"}
+        ]
+      }
+    },
+    "data.aws_ssoadmin_principal_application_assignments": {
+      "ops": {
+        "read": [
+          {"action":"sso:ListApplicationAssignmentsForPrincipal"}
+        ]
+      }
+    },
+    "data.aws_storagegateway_local_disk": {
+      "ops": {
+        "read": [
+          {"action":"storagegateway:ListLocalDisks"}
+        ]
+      }
+    },
+    "data.aws_subnet": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeSubnets"}
+        ]
+      }
+    },
+    "data.aws_subnets": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeSubnets"}
+        ]
+      }
+    },
+    "data.aws_synthetics_runtime_version": {
+      "ops": {
+        "read": [
+          {"action":"synthetics:DescribeRuntimeVersions"}
+        ]
+      }
+    },
+    "data.aws_synthetics_runtime_versions": {
+      "ops": {
+        "read": [
+          {"action":"synthetics:DescribeRuntimeVersions"}
+        ]
+      }
+    },
+    "data.aws_timestreamwrite_database": {
+      "ops": {
+        "read": [
+          {"action":"timestream:DescribeDatabase"}
+        ]
+      }
+    },
+    "data.aws_timestreamwrite_table": {
+      "ops": {
+        "read": [
+          {"action":"timestream:DescribeTable"}
+        ]
+      }
+    },
+    "data.aws_transfer_connector": {
+      "ops": {
+        "read": [
+          {"action":"transfer:DescribeConnector"}
+        ]
+      }
+    },
+    "data.aws_transfer_server": {
+      "ops": {
+        "read": [
+          {"action":"transfer:DescribeServer"}
+        ]
+      }
+    },
+    "data.aws_uxc_services": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"uxc:ListServices"}
+        ]
+      }
+    },
+    "data.aws_verifiedpermissions_policy_store": {
+      "ops": {
+        "read": [
+          {"action":"verifiedpermissions:GetPolicyStore"}
+        ]
+      }
+    },
+    "data.aws_vpc": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeVpcs"},
+          {"action":"ec2:DescribeVpcAttribute"},
+          {"action":"ec2:DescribeRouteTables"}
+        ]
+      }
+    },
+    "data.aws_vpc_dhcp_options": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeDhcpOptions"}
+        ]
+      }
+    },
+    "data.aws_vpc_endpoint": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeVpcEndpoints"},
+          {"action":"ec2:DescribePrefixLists"}
+        ]
+      }
+    },
+    "data.aws_vpc_endpoint_associations": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeVpcEndpointAssociations"}
+        ]
+      }
+    },
+    "data.aws_vpc_endpoint_service": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeVpcEndpointServices"}
+        ]
+      }
+    },
+    "data.aws_vpc_ipam": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeIpams"}
+        ]
+      }
+    },
+    "data.aws_vpc_ipam_pool": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeIpamPools"}
+        ]
+      }
+    },
+    "data.aws_vpc_ipam_pool_cidrs": {
+      "ops": {
+        "read": [
+          {"action":"ec2:GetIpamPoolCidrs"}
+        ]
+      }
+    },
+    "data.aws_vpc_ipam_pools": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeIpamPools"}
+        ]
+      }
+    },
+    "data.aws_vpc_ipam_preview_next_cidr": {
+      "ops": {
+        "read": [
+          {"action":"ec2:AllocateIpamPoolCidr"}
+        ]
+      }
+    },
+    "data.aws_vpc_ipams": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeIpams"}
+        ]
+      }
+    },
+    "data.aws_vpc_peering_connection": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeVpcPeeringConnections"}
+        ]
+      }
+    },
+    "data.aws_vpc_peering_connections": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeVpcPeeringConnections"}
+        ]
+      }
+    },
+    "data.aws_vpc_security_group_rule": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeSecurityGroupRules"}
+        ]
+      }
+    },
+    "data.aws_vpc_security_group_rules": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeSecurityGroupRules"}
+        ]
+      }
+    },
+    "data.aws_vpclattice_auth_policy": {
+      "ops": {
+        "read": [
+          {"action":"vpc-lattice:GetAuthPolicy"}
+        ]
+      }
+    },
+    "data.aws_vpclattice_listener": {
+      "ops": {
+        "read": [
+          {"action":"vpc-lattice:GetListener"}
+        ]
+      }
+    },
+    "data.aws_vpclattice_resource_policy": {
+      "ops": {
+        "read": [
+          {"action":"vpc-lattice:GetResourcePolicy"}
+        ]
+      }
+    },
+    "data.aws_vpclattice_service": {
+      "ops": {
+        "read": [
+          {"action":"vpc-lattice:GetService","attribute":"service_identifier"},
+          {"action":"vpc-lattice:GetService","attribute":"name"},
+          {"action":"vpc-lattice:ListServices","attribute":"name"},
+          {"action":"vpc-lattice:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_vpclattice_service_network": {
+      "ops": {
+        "read": [
+          {"action":"vpc-lattice:GetServiceNetwork"},
+          {"action":"vpc-lattice:ListTagsForResource"}
+        ]
+      }
+    },
+    "data.aws_vpclattice_service_network_service_associations": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"vpc-lattice:GetServiceNetwork","attribute":"service_network_identifier"},
+          {"action":"vpc-lattice:GetService","attribute":"service_identifier"},
+          {"action":"vpc-lattice:ListServiceNetworkServiceAssociations"}
+        ]
+      }
+    },
+    "data.aws_vpcs": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeVpcs"}
+        ]
+      }
+    },
+    "data.aws_vpn_connection": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeVpnConnections"}
+        ]
+      }
+    },
+    "data.aws_vpn_gateway": {
+      "ops": {
+        "read": [
+          {"action":"ec2:DescribeVpnGateways"}
+        ]
+      }
+    },
+    "data.aws_waf_ipset": {
+      "ops": {
+        "read": [
+          {"action":"waf:ListIPSets"}
+        ]
+      }
+    },
+    "data.aws_waf_rate_based_rule": {
+      "ops": {
+        "read": [
+          {"action":"waf:ListRateBasedRules"}
+        ]
+      }
+    },
+    "data.aws_waf_rule": {
+      "ops": {
+        "read": [
+          {"action":"waf:ListRules"}
+        ]
+      }
+    },
+    "data.aws_waf_subscribed_rule_group": {
+      "ops": {
+        "read": [
+          {"action":"waf:ListSubscribedRuleGroups"}
+        ]
+      }
+    },
+    "data.aws_waf_web_acl": {
+      "ops": {
+        "read": [
+          {"action":"waf:ListWebACLs"}
+        ]
+      }
+    },
+    "data.aws_wafregional_ipset": {
+      "ops": {
+        "read": [
+          {"action":"waf-regional:ListIPSets"}
+        ]
+      }
+    },
+    "data.aws_wafregional_rate_based_rule": {
+      "ops": {
+        "read": [
+          {"action":"waf-regional:ListRateBasedRules"}
+        ]
+      }
+    },
+    "data.aws_wafregional_rule": {
+      "ops": {
+        "read": [
+          {"action":"waf-regional:ListRules"}
+        ]
+      }
+    },
+    "data.aws_wafregional_subscribed_rule_group": {
+      "ops": {
+        "read": [
+          {"action":"waf-regional:ListSubscribedRuleGroups"}
+        ]
+      }
+    },
+    "data.aws_wafregional_web_acl": {
+      "ops": {
+        "read": [
+          {"action":"waf-regional:ListWebACLs"}
+        ]
+      }
+    },
+    "data.aws_wafv2_ip_set": {
+      "ops": {
+        "read": [
+          {"action":"wafv2:ListIPSets"},
+          {"action":"wafv2:GetIPSet"}
+        ]
+      }
+    },
+    "data.aws_wafv2_managed_rule_group": {
+      "providers": ["6"],
+      "ops": {
+        "read": [
+          {"action":"wafv2:DescribeManagedRuleGroup"}
+        ]
+      }
+    },
+    "data.aws_wafv2_regex_pattern_set": {
+      "ops": {
+        "read": [
+          {"action":"wafv2:ListRegexPatternSets"},
+          {"action":"wafv2:GetRegexPatternSet"}
+        ]
+      }
+    },
+    "data.aws_wafv2_rule_group": {
+      "ops": {
+        "read": [
+          {"action":"wafv2:ListRuleGroups"}
+        ]
+      }
+    },
+    "data.aws_wafv2_web_acl": {
+      "ops": {
+        "read": [
+          {"action":"cloudfront:GetDistribution","providers":["6"]},
+          {"action":"wafv2:GetWebACL","providers":["6"]},
+          {"action":"wafv2:GetWebACLForResource","providers":["6"]},
+          {"action":"wafv2:ListWebACLs"}
+        ]
+      }
+    },
+    "data.aws_workspaces_bundle": {
+      "ops": {
+        "read": [
+          {"action":"workspaces:DescribeWorkspaceBundles","attribute":"bundle_id"},
+          {"action":"workspaces:DescribeWorkspaceBundles","attribute":"name"}
+        ]
+      }
+    },
+    "data.aws_workspaces_directory": {
+      "ops": {
+        "read": [
+          {"action":"workspaces:DescribeWorkspaceDirectories"}
+        ]
+      }
+    },
+    "data.aws_workspaces_image": {
+      "ops": {
+        "read": [
+          {"action":"workspaces:DescribeWorkspaceImages"}
+        ]
+      }
+    },
+    "data.aws_workspaces_workspace": {
+      "ops": {
+        "read": [
+          {"action":"workspaces:DescribeWorkspaces","attribute":"workspace_id"},
+          {"action":"workspaces:DescribeWorkspaces","attribute":"directory_id"}
+        ]
+      }
     }
   }
 }

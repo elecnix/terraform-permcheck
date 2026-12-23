@@ -114,13 +114,17 @@ resource "aws_s3_bucket" "unique" {
 		t.Fatalf("ParseDir returned %d blocks, want 4: %+v", len(blocks), blocks)
 	}
 
-	// Build the expected map independently: first resource block wins.
+	// Build the expected map independently: first block of a key wins, and a
+	// data block is keyed "data." + its type and name.
 	want := make(map[string]Location)
 	for _, b := range blocks {
-		if b.Mode != "resource" {
+		if b.Mode != "resource" && b.Mode != "data" {
 			continue
 		}
 		key := b.Type + "." + b.Name
+		if b.Mode == "data" {
+			key = "data." + key
+		}
 		if _, exists := want[key]; exists {
 			continue
 		}
@@ -159,9 +163,14 @@ resource "aws_s3_bucket" "unique" {
 		t.Errorf("duplicate aws_s3_bucket.dup = %+v, want a.tf:3 (first block wins)", dup)
 	}
 
-	// Data blocks are resources-only filtered out of the map but still parsed.
-	if _, ok := locations["aws_iam_role.admin"]; ok {
-		t.Error("data source must not appear in the location map")
+	// Data blocks are keyed under data. so a finding on a data source read
+	// gets its location.
+	loc, ok := locations["data.aws_iam_role.admin"]
+	if !ok {
+		t.Fatal("missing location for data.aws_iam_role.admin")
+	}
+	if loc.Path != "a.tf" || loc.Line != 7 {
+		t.Errorf("data.aws_iam_role.admin = %+v, want a.tf:7", loc)
 	}
 }
 
@@ -179,8 +188,9 @@ func TestResourceLocations_Projection(t *testing.T) {
 	locations := resourceLocations(absDir, absDir, blocks)
 
 	want := map[string]Location{
-		"aws_s3_bucket.dup":    {Path: "a.tf", Line: 3},
-		"aws_s3_bucket.nested": {Path: filepath.Join("modules", "x", "x.tf"), Line: 1},
+		"aws_s3_bucket.dup":       {Path: "a.tf", Line: 3},
+		"data.aws_iam_role.admin": {Path: "a.tf", Line: 9},
+		"aws_s3_bucket.nested":    {Path: filepath.Join("modules", "x", "x.tf"), Line: 1},
 	}
 	if len(locations) != len(want) {
 		t.Fatalf("got %d locations, want %d: %+v", len(locations), len(want), locations)

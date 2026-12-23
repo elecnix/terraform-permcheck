@@ -44,6 +44,13 @@ import (
 //	        ]
 //	      }
 //	    },
+//	    "data.aws_widget": {
+//	      "ops": {
+//	        "read": [
+//	          {"action":"demo:GetWidget"}
+//	        ]
+//	      }
+//	    },
 //	    "aws_gadget": {
 //	      "providers": ["5"],
 //	      "ops": {...}
@@ -51,12 +58,22 @@ import (
 //	  }
 //	}
 //
+// A key of "resources" is a terraform resource type, or "data." followed by
+// a terraform data source type. A data source key cannot collide with a
+// resource type, and a data source of the same name as a resource (an
+// aws_kms_key data source and resource, say) has an entry of its own. A data
+// source entry lists its "read" operation only: the calls the provider's read
+// function makes. A read that needs no permission has an empty "read" list.
+// A data source the parser could not read is left out of the table, so a
+// consumer reports its type as unresolved rather than as needing nothing,
+// since no source fills in a data source it lacks.
+//
 // refs maps each major version to the provider ref its requirements come
 // from. Anything every version has is written once, as format 1 wrote it.
 // Anything only some versions have carries "providers", the major versions
 // it applies to:
 //
-//   - on a resource type, the versions that have the type;
+//   - on a resource or data source type, the versions that have the type;
 //   - in "op_providers", the versions that have the operation, when not
 //     every version that has the type does;
 //   - on a requirement, the versions whose operation reaches the action on
@@ -75,11 +92,13 @@ const formatVersion = 2
 const providerName = "hashicorp/terraform-provider-aws"
 
 // Version is the requirements of one provider version, as its parse found
-// them: an input of Generate.
+// them: an input of Generate. A key of Schemas is a resource type, or
+// "data." followed by a data source type.
 type Version struct {
 	// Ref is the provider ref, such as "v5.100.0".
 	Ref string
-	// Schemas maps each terraform resource type to its schema.
+	// Schemas maps each terraform resource type and each "data." data
+	// source type to its schema.
 	Schemas map[string]*iam.Schema
 }
 
@@ -88,8 +107,8 @@ type Table struct {
 	// Refs lists the provider refs the table was generated from, one per
 	// major version, oldest first.
 	Refs []string
-	// Schemas maps each ref of Refs to the schema of each resource type
-	// that version has.
+	// Schemas maps each ref of Refs to the schema of each resource type and
+	// each "data." data source type that version has.
 	Schemas map[string]map[string]*iam.Schema
 }
 

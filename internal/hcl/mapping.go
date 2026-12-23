@@ -21,12 +21,12 @@ type Location struct {
 }
 
 // MapResources walks a terraform root directory, parses all .tf files, and
-// returns the file path and line number of each resource declaration, keyed
-// by its type and name (e.g. "aws_s3_bucket.cloudtrail"). Only "resource"
-// blocks are included (not "data" blocks). Files inside hidden directories
-// (including .terraform) are skipped. When multiple resources share the same
-// key (e.g. two files with identical type+name), the first one encountered
-// wins.
+// returns the file path and line number of each resource and data source
+// declaration, keyed by its type and name (e.g. "aws_s3_bucket.cloudtrail"),
+// with data sources keyed as "data.<type>.<name>". Only "resource" and
+// "data" blocks are included. Files inside hidden directories (including
+// .terraform) are skipped. When multiple resources share the same key (e.g.
+// two files with identical type+name), the first one encountered wins.
 //
 // The returned paths are relative to anchor, the directory the paths are
 // anchored to, which is not the directory that gets walked. The terraform
@@ -57,13 +57,14 @@ func MapResources(dir, anchor string) (map[string]Location, error) {
 }
 
 // resourceLocations projects parsed resource blocks into the type.name →
-// Location view. Data blocks are skipped. An import block names the resource
-// it targets, so it gives that type.name a location only when no resource
-// block of the same name exists; its count or for_each index is dropped, as
-// readers drop it from an address. When several blocks share a key the first
-// one (in ParseDir's walk order) wins. Paths are made relative to anchor, the
-// directory the paths are anchored to, and fall back to absDir, the terraform
-// root, when the anchor cannot contain the file.
+// Location view. A data block is keyed "data.<type>.<name>", the type field
+// of its finding. An import block names the resource it targets, so it gives
+// that type.name a location only when no resource block of the same name
+// exists; its count or for_each index is dropped, as readers drop it from an
+// address. When several blocks share a key the first one (in ParseDir's walk
+// order) wins. Paths are made relative to anchor, the directory the paths are
+// anchored to, and fall back to absDir, the terraform root, when the anchor
+// cannot contain the file.
 //
 // It is a pure function over blocks, so it can be tested without touching
 // the filesystem.
@@ -72,13 +73,17 @@ func resourceLocations(absDir, anchor string, blocks []ResourceBlock) map[string
 
 	// A resource block wins over an import block that targets the same
 	// resource, whatever order the walk put them in.
-	for _, mode := range []string{"resource", "import"} {
+	for _, mode := range []string{"resource", "data", "import"} {
 		for _, b := range blocks {
 			if b.Mode != mode {
 				continue
 			}
 			name := b.Name
-			if b.Mode == "import" {
+			typ := b.Type
+			switch b.Mode {
+			case "data":
+				typ = "data." + b.Type
+			case "import":
 				// An import block carries the index of its address, which a
 				// reader strips before a lookup.
 				if i := strings.IndexByte(name, '['); i >= 0 {
@@ -87,7 +92,7 @@ func resourceLocations(absDir, anchor string, blocks []ResourceBlock) map[string
 			}
 			// A block label carries no index. Readers strip the index of a plan
 			// address before they look it up.
-			key := b.Type + "." + name
+			key := typ + "." + name
 			if _, exists := locations[key]; exists {
 				continue
 			}

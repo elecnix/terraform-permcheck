@@ -58,6 +58,25 @@ func (p *Package) resourceFuncs(fileName, resourceName string) map[string][]stri
 	return funcs
 }
 
+// dataSourceFuncs returns the read function a data source binds in its
+// schema.Resource literal in fileName, or nil when the package has no such
+// file or the literal binds none.
+func (p *Package) dataSourceFuncs(fileName string) map[string][]string {
+	f := p.files[fileName]
+	if f == nil {
+		return nil
+	}
+	funcs, lits := operationBindings(f)
+	p.indexLiterals(lits, serviceImports(f))
+	resolveMethodBindings(funcs, p.idx)
+	// A data source reads only: keep the read binding, if any.
+	read, ok := funcs["read"]
+	if !ok {
+		return nil
+	}
+	return map[string][]string{"read": read}
+}
+
 // indexLiterals indexes each func literal a schema binds as a function of the
 // package, under the name operationBindings gave it, so the operation resolves
 // through its body like a named function. A name already indexed is kept.

@@ -95,19 +95,100 @@ func TestParse_UnknownAttributeWithoutConfiguration(t *testing.T) {
 	}
 }
 
-// TestParse_SkipsDataSourcesAndForget verifies that a data source read and a
-// forget, which call no mutating API, are not resource changes to check.
-func TestParse_SkipsDataSourcesAndForget(t *testing.T) {
-	raw := []byte(`{"resource_changes":[
-		{"address":"data.aws_iam_policy_document.p","mode":"data","type":"aws_iam_policy_document","name":"p","change":{"actions":["read"],"before":null,"after":{}}},
-		{"address":"aws_sqs_queue.f","mode":"managed","type":"aws_sqs_queue","name":"f","change":{"actions":["forget"],"before":{"name":"q1"},"after":null}},
-		{"address":"aws_sqs_queue.k","mode":"managed","type":"aws_sqs_queue","name":"k","change":{"actions":["create"],"before":null,"after":{"name":"q2"}}}]}`)
+// TestParse_DataSourcesAndForget verifies that a deferred data source read
+// becomes a read change of "data." + its type, that a forget is still
+// skipped, and that a data source read from prior_state is a read change too.
+func TestParse_DataSourcesAndForget(t *testing.T) {
+	raw := []byte(`{
+		"prior_state": {"values": {"root_module": {"resources": [
+			{"address": "data.aws_secretsmanager_secret_version.during", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "during", "values": {"secret_id": "app"}}
+		]}}},
+		"resource_changes": [
+			{"address": "data.aws_iam_policy_document.p", "mode": "data", "type": "aws_iam_policy_document", "name": "p", "change": {"actions": ["read"], "before": null, "after": {}}},
+			{"address": "aws_sqs_queue.f", "mode": "managed", "type": "aws_sqs_queue", "name": "f", "change": {"actions": ["forget"], "before": {"name": "q1"}, "after": null}},
+			{"address": "aws_sqs_queue.k", "mode": "managed", "type": "aws_sqs_queue", "name": "k", "change": {"actions": ["create"], "before": null, "after": {"name": "q2"}}}
+		]
+	}`)
 	changes, err := Parse(raw, "aws_")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := summary(changes), []string{"aws_sqs_queue.k create"}; !reflect.DeepEqual(got, want) {
+	want := []string{
+		"data.aws_iam_policy_document.p read",
+		"aws_sqs_queue.k create",
+		"data.aws_secretsmanager_secret_version.during read",
+	}
+	if got := summary(changes); !reflect.DeepEqual(got, want) {
 		t.Errorf("changes = %v, want %v", got, want)
+	}
+	for _, rc := range changes {
+		if rc.Type == "data.aws_secretsmanager_secret_version" && rc.Change != Read {
+			t.Errorf("change = %q, want read", rc.Change)
+		}
+	}
+	if changes[2].AttributeValues["secret_id"] != "app" {
+		t.Errorf("prior_state data source values = %v, want secret_id app", changes[2].AttributeValues)
+	}
+}
+
+// TestParse_DeferredReadReplacesPriorStateRead verifies that a data source
+// terraform defers to the apply yields one read change, from
+// resource_changes, and not a second one from the value an earlier apply
+// stored in prior_state.
+func TestParse_DeferredReadReplacesPriorStateRead(t *testing.T) {
+	raw := []byte(`{
+		"prior_state": {"values": {"root_module": {"resources": [
+			{"address": "data.aws_secretsmanager_secret_version.s", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "s", "values": {"secret_id": "old"}}
+		]}}},
+		"resource_changes": [
+			{"address": "data.aws_secretsmanager_secret_version.s", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "s",
+			 "change": {"actions": ["read"], "after": {"secret_id": "new"}, "after_unknown": {"secret_string": true}}}
+		]
+	}`)
+	changes, err := Parse(raw, "aws_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := summary(changes), []string{"data.aws_secretsmanager_secret_version.s read"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("changes = %v, want %v", got, want)
+	}
+	if changes[0].AttributeValues["secret_id"] != "new" {
+		t.Errorf("values = %v, want the deferred read's secret_id new", changes[0].AttributeValues)
+	}
+}
+
+// TestParse_DataSourceConfiguration verifies that a data source reads the
+// configured attributes and references of its own configuration entry, not
+// those of a resource of the same type and name.
+func TestParse_DataSourceConfiguration(t *testing.T) {
+	raw := []byte(`{
+		"prior_state": {"values": {"root_module": {"resources": [
+			{"address": "data.aws_secretsmanager_secret_version.s", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "s", "values": {"secret_id": "app"}}
+		]}}},
+		"resource_changes": [
+			{"address": "aws_secretsmanager_secret_version.s", "mode": "managed", "type": "aws_secretsmanager_secret_version", "name": "s", "change": {"actions": ["create"], "after": {"secret_id": "app"}}}
+		],
+		"configuration": {"root_module": {"resources": [
+			{"mode": "managed", "type": "aws_secretsmanager_secret_version", "name": "s", "expressions": {"secret_string": {"references": ["aws_secretsmanager_secret.a.id"]}}},
+			{"mode": "data", "type": "aws_secretsmanager_secret_version", "name": "s", "expressions": {"secret_id": {"references": ["aws_secretsmanager_secret.a.id"]}}}
+		]}}
+	}`)
+	changes, err := Parse(raw, "aws_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes) != 2 {
+		t.Fatalf("changes = %v, want the resource and the data source", summary(changes))
+	}
+	data := changes[1]
+	if data.Type != "data.aws_secretsmanager_secret_version" {
+		t.Fatalf("data change = %+v", data)
+	}
+	if data.Configured["secret_string"] || !data.Configured["secret_id"] {
+		t.Errorf("data configured = %v, want only secret_id", data.Configured)
+	}
+	if refs := data.References["secret_id"]; len(refs) != 1 || refs[0] != "aws_secretsmanager_secret.a.id" {
+		t.Errorf("data references = %v, want secret_id's reference", data.References)
 	}
 }
 
@@ -192,6 +273,7 @@ func TestParse_RealPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
+		"data.aws_iam_policy_document.p read",
 		"aws_iam_role.r create",
 		"aws_organizations_account.a create",
 		"aws_organizations_organizational_unit.ou create",
@@ -202,13 +284,48 @@ func TestParse_RealPlan(t *testing.T) {
 	if got := summary(changes); !reflect.DeepEqual(got, want) {
 		t.Fatalf("changes = %v, want %v", got, want)
 	}
-	if !changes[1].Attributes["parent_id"] {
-		t.Errorf("account attributes = %v, want parent_id present", changes[1].Attributes)
+	if !changes[2].Attributes["parent_id"] {
+		t.Errorf("account attributes = %v, want parent_id present", changes[2].Attributes)
 	}
-	if changes[3].AttributeValues["name"] != "old-q" || changes[4].AttributeValues["name"] != "new-q" {
-		t.Errorf("replace names = %q, %q; want old-q, new-q", changes[3].AttributeValues["name"], changes[4].AttributeValues["name"])
+	if changes[4].AttributeValues["name"] != "old-q" || changes[5].AttributeValues["name"] != "new-q" {
+		t.Errorf("replace names = %q, %q; want old-q, new-q", changes[4].AttributeValues["name"], changes[5].AttributeValues["name"])
 	}
-	if changes[5].Configured == nil || !changes[5].Configured["name"] {
-		t.Errorf("module queue configured = %v, want name from the module's configuration", changes[5].Configured)
+	if changes[6].Configured == nil || !changes[6].Configured["name"] {
+		t.Errorf("module queue configured = %v, want name from the module's configuration", changes[6].Configured)
+	}
+}
+
+// TestParse_DataSourceInstancesKeepIndexes verifies that a counted or for_each
+// data source keeps the instance key in its address. Terraform writes the
+// index into the state and plan "address" itself ("data.aws_x.y[0]") with an
+// "index" field beside it, so two instances are two addresses, InstanceName
+// keeps the key, and a deferred read replaces the prior_state entry of its
+// own instance rather than appearing twice.
+func TestParse_DataSourceInstancesKeepIndexes(t *testing.T) {
+	raw := []byte(`{
+		"prior_state": {"values": {"root_module": {"resources": [
+			{"address": "data.aws_secretsmanager_secret_version.s[0]", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "s", "index": 0, "values": {"secret_id": "a"}},
+			{"address": "data.aws_secretsmanager_secret_version.s[1]", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "s", "index": 1, "values": {"secret_id": "b"}}
+		]}}},
+		"resource_changes": [
+			{"address": "data.aws_secretsmanager_secret_version.s[1]", "mode": "data", "type": "aws_secretsmanager_secret_version", "name": "s", "index": 1,
+			 "change": {"actions": ["read"], "after": {"secret_id": "b"}, "after_unknown": {"secret_string": true}}}
+		]
+	}`)
+	changes, err := Parse(raw, "aws_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"data.aws_secretsmanager_secret_version.s[1] read",
+		"data.aws_secretsmanager_secret_version.s[0] read",
+	}
+	if got := summary(changes); !reflect.DeepEqual(got, want) {
+		t.Fatalf("changes = %v, want %v", got, want)
+	}
+	for i, wantName := range []string{"s[1]", "s[0]"} {
+		if got := changes[i].InstanceName(); got != wantName {
+			t.Errorf("change %d InstanceName = %q, want %q", i, got, wantName)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package check
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -186,21 +187,82 @@ func TestStaticChanges_EachBlockKeepsItsAttributes(t *testing.T) {
 	}
 }
 
-// TestStaticChanges_SkipsDataBlocks verifies that a data block, which only
-// reads, is not checked as a resource the configuration manages.
-func TestStaticChanges_SkipsDataBlocks(t *testing.T) {
+// TestStaticChanges_DataBlockIsReadChange verifies that a data block yields
+// one read change of its "data." type, the way a resource block yields its
+// create, and counts once as a checked type.
+func TestStaticChanges_DataBlockIsReadChange(t *testing.T) {
 	blocks := []hcl.ResourceBlock{
 		{Mode: "data", Type: "aws_iam_policy_document", Name: "p"},
 		{Mode: "resource", Type: "aws_s3_bucket", Name: "b"},
 	}
-	resolver := fakePermResolver{"aws_s3_bucket": {"create": {"s3:CreateBucket"}}}
+	resolver := fakePermResolver{
+		"data.aws_iam_policy_document": {"read": {}},
+		"aws_s3_bucket":                {"create": {"s3:CreateBucket"}},
+	}
 
 	changes, checked, _, err := staticChanges(blocks, resolver)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := staticOpChanges(changes); strings.Join(got, ",") != "aws_s3_bucket.create" || checked != 1 {
-		t.Errorf("changes = %v, checked = %d; want only the bucket", got, checked)
+	if got, want := staticOpChanges(changes), "data.aws_iam_policy_document.read,aws_s3_bucket.create"; strings.Join(got, ",") != want {
+		t.Errorf("changes = %v, want [%s]", got, want)
+	}
+	if checked != 2 {
+		t.Errorf("checked = %d, want 2 types", checked)
+	}
+}
+
+// TestRun_StaticChecksDataSourceRead verifies that static HCL mode checks the
+// read actions of a data block against the policy, labels the finding with
+// the data source address and change read, and counts the type once.
+func TestRun_StaticChecksDataSourceRead(t *testing.T) {
+	in := FromHCL([]hcl.ResourceBlock{
+		{Mode: "data", Type: "aws_secretsmanager_secret_version", Name: "s", Attributes: []string{"secret_id"}},
+	})
+	resolver := fakePermResolver{
+		"data.aws_secretsmanager_secret_version": {"read": {"secretsmanager:GetSecretValue"}},
+	}
+
+	res, err := Run(in, allowing("ec2:DescribeRegions"), Options{Resolver: resolver})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []string{"data.aws_secretsmanager_secret_version.read:secretsmanager:GetSecretValue"}
+	if got := actions(res.Missing); !reflect.DeepEqual(got, want) {
+		t.Errorf("missing = %v, want %v", got, want)
+	}
+	if got := addresses(res.Missing); len(got) != 1 || got[0] != "data.aws_secretsmanager_secret_version.s" {
+		t.Errorf("addresses = %v, want [data.aws_secretsmanager_secret_version.s]", got)
+	}
+	if res.Checked != 1 {
+		t.Errorf("checked = %d, want 1", res.Checked)
+	}
+
+	covered, err := Run(in, allowing("secretsmanager:GetSecretValue"), Options{Resolver: resolver})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(covered.Missing) != 0 || covered.HasGaps() {
+		t.Errorf("a policy granting the read action has gaps: %+v", covered.Missing)
+	}
+}
+
+// TestRun_StaticUnresolvedDataSource verifies that a data block whose type the
+// table lacks is reported as an unresolved type, not passed in silence.
+func TestRun_StaticUnresolvedDataSource(t *testing.T) {
+	in := FromHCL([]hcl.ResourceBlock{{Mode: "data", Type: "aws_unknown_service_thing", Name: "s"}})
+	res, err := Run(in, allowing("ec2:DescribeRegions"), Options{Resolver: fakePermResolver{}})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got, want := addresses(res.Unresolved), []string{"data.aws_unknown_service_thing.s"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("unresolved = %v, want %v", got, want)
+	}
+	if res.Unresolved[0].Change != plan.Read || res.Checked != 0 {
+		t.Errorf("change = %q, checked = %d; want read, 0", res.Unresolved[0].Change, res.Checked)
+	}
+	if !res.HasGaps() {
+		t.Error("an unresolved data source type should fail the run")
 	}
 }
 

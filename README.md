@@ -70,6 +70,8 @@ destroyed, counts as complete.
 
 PermCheck can't check a resource type that neither the embedded table nor the CloudFormation registry knows. This happens for a resource type newer than the pinned tag of the provider version the run checks, and for a Plugin Framework resource that the registry lacks. PermCheck reports each such type as unresolved, with the resources of that type, and counts it as a gap. The checked count in the summary line leaves out the resources of an unresolved type, in plan mode and in static mode. The run fails with exit code 1 and never prints `All required permissions covered`.
 
+A data source read is reported the same way, under the type `data.` followed by the data source type, such as `data.aws_eks_cluster_auth`. No schema source fills a data source type the table lacks, because the CloudFormation registry has no data sources, so such a type stays unresolved rather than passing in silence.
+
 Each output format reports unresolved types:
 
 - `text` lists them under `Unresolved resource types (N), no permission data:`, one entry per type, followed by its resources.
@@ -86,7 +88,7 @@ PermCheck checks each managed resource change in the plan by its action:
 
 - A replace runs a delete of the old object and a create of the new one. PermCheck checks both. The delete reads the prior state and the create reads the planned state, and the report lists each with its own change (`aws_sqs_queue.q (delete)` and `aws_sqs_queue.q (create)`). The summary counts the replaced resource once.
 - A `forget` (a `removed` block with `destroy = false`) drops the object from state without an API call, so PermCheck skips it.
-- A data source read (`data.aws_iam_policy_document.p`) doesn't call a mutating API, so PermCheck skips it in plan mode and static HCL mode.
+- A data source read (`data.aws_secretsmanager_secret_version.s`) needs the IAM actions the provider's read function makes, such as `secretsmanager:GetSecretValue`. Terraform reads a data source during the plan when its arguments are known and no dependency has a pending change, and the plan then lists it in `prior_state`. When an argument is known only after apply, or a `depends_on` names a resource with a pending change, Terraform defers the read to the apply and lists it in `resource_changes` with mode `data`. PermCheck checks both, and reports the finding as `data.aws_secretsmanager_secret_version.s (read)`, with `"resource_type": "data.aws_secretsmanager_secret_version"` and `"change": "read"` in `json`. A data source read is the type's own work, so an action the rules class as data-plane on a resource, such as `s3:GetObject` for `data.aws_s3_object`, is required on a data source read. In static HCL mode PermCheck checks a `data` block the same way, with its type as `data.` followed by the data source type. A data source type the table lacks is reported as an unresolved type (see [Unresolved resource types](#unresolved-resource-types)).
 - A no-op doesn't need a permission. PermCheck keeps its values so that a change referencing it can derive its target ARN.
 - An import (a resource change with `change.importing`) needs the type's `read` actions, because the import function reads the object and the provider refreshes it, and the `import` actions where the permissions table records what the import function itself calls. Terraform lists an import as a no-op or beside an update or replace, and PermCheck reports the import on its own (`aws_iam_access_key.ci (import)`). The summary counts the resource once.
 - A delete runs for a resource whose block is gone from the configuration. A plan lists that delete, and PermCheck checks it. Static HCL mode reads only the blocks the configuration declares, so it can't see that delete. Check a change that removes a resource with a plan.
@@ -203,7 +205,8 @@ is unknown only because the provider computes it, so it counts as unset.
 `tags_all` never counts, because it reads as unknown on every taggable resource.
 
 In static HCL mode PermCheck checks each resource block with the attributes
-that block writes. When one of two `aws_api_gateway_rest_api` blocks sets
+that block writes, and checks each `data` block for the actions the data
+source's read needs. When one of two `aws_api_gateway_rest_api` blocks sets
 `body`, PermCheck reports the permission that depends on `body` for that block.
 
 Some actions configure a feature that most resources don't use, such as the
@@ -581,6 +584,10 @@ directory, or pointed at with `--config`):
   - the address without `count` and `for_each` keys, so `aws_s3_bucket.logs`
     matches `aws_s3_bucket.logs[0]` and `module.app.aws_s3_bucket.logs`
     matches `module.app["eu"].aws_s3_bucket.logs`.
+  - a data source by its type or address, such as
+    `data.aws_secretsmanager_secret_version` or
+    `data.aws_secretsmanager_secret_version.s`, which leaves a resource of
+    the same name unmatched.
   - for a declared need, `needs.<sid>`. A run without `--principal` checks
     the needs of every mapped principal, and two of them may use the same
     sid. `needs.<sid>` matches that sid for each principal. The need of a
@@ -1402,6 +1409,8 @@ print to stdout.
 The binary embeds the permissions of every terraform-provider-aws resource type at two pinned tags, `v5.100.0` and `v6.72.0`, one per major version. The table is `internal/permdata/permissions.json`. For each resource type it lists, per operation, each IAM action and the attribute tests that guard the provider's call. It also marks the operations whose parse missed calls, and PermCheck adds CloudFormation permissions to those. A default run reads this table, so it doesn't need git, network access to GitHub, or a provider clone.
 
 The two parses go into one file. A requirement both versions share appears once, without a mark. A resource type, operation or requirement that only one version has carries `"providers": ["5"]` or `"providers": ["6"]`. The format is documented in `internal/permdata/format.go`.
+
+The table holds data source types too, under keys with a `data.` prefix such as `data.aws_secretsmanager_secret_version`, so a data source never collides with a resource of the same type. A data source entry lists its `read` operation only, the actions the provider's read function makes. At `v6.72.0` the table holds 689 of the provider's 689 data source types: 667 with read actions and 22 with an empty read. At `v5.100.0` it holds 608 of 608, including `data.aws_redshift_service_account`, which only 5.x has. A data source whose read makes no AWS call, such as `data.aws_iam_policy_document`, has an empty read list, and so does `data.aws_eks_cluster_auth`, because its read presigns an STS `GetCallerIdentity` request, which AWS documents as needing no IAM permission.
 
 #### Which provider version a run checks
 

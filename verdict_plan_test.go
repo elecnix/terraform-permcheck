@@ -47,11 +47,33 @@ func TestValidate_PlanVerdicts(t *testing.T) {
 			want: []string{"organizations:MoveAccount [conditional: parent_id]"},
 		},
 		{
-			// A deferred data source read is not a managed resource change.
-			name:     "data source read is skipped",
+			// A deferred data source read that needs no permission counts as
+			// checked and passes.
+			name:     "data source read that needs no permission passes",
 			args:     planArgs("data_source_plan.json", "none_policy.json"),
-			want:     []string{"No resources to check."},
+			want:     []string{"All required permissions covered (1 resource change checked)."},
 			wantNone: []string{"aws_iam_policy_document"},
+		},
+		{
+			// data.aws_eks_cluster_auth presigns an STS GetCallerIdentity
+			// request, which needs no IAM permission. The data source reads
+			// nothing that fails for want of a grant, so it passes instead of
+			// being reported unresolved.
+			name:     "data source read that needs no permission passes from the table",
+			args:     planArgs("data_source_eks_cluster_auth_plan.json", "none_policy.json"),
+			want:     []string{"All required permissions covered (1 resource change checked)."},
+			wantNone: []string{"aws_eks_cluster_auth", "unresolved"},
+		},
+		{
+			// A data source read needs the action its read function calls, and
+			// the report names it as a read of the data source.
+			name: "data source read requires its read action",
+			args: planArgs("data_source_read_plan.json", "none_policy.json"),
+			gaps: true,
+			want: []string{
+				"secretsmanager:GetSecretValue [required]\n    → data.aws_secretsmanager_secret_version.s (read)",
+				"1 resource change checked, 1 distinct missing permission found.",
+			},
 		},
 		{
 			// forget removes the object from state and calls no API.
@@ -101,15 +123,16 @@ func TestValidate_PlanVerdicts(t *testing.T) {
 		planVerdictCase{
 			// A plan terraform wrote: a replace, a forget, a deferred data
 			// source read, a module, and an account whose parent_id is
-			// known only after apply. The data source and the forget are
-			// not checked, so five resources are.
+			// known only after apply. The data source reads locally and
+			// needs no permission, so six changes are checked and the
+			// forget is not.
 			name: "real plan",
 			args: realArgs("policy.json"),
 			gaps: true,
 			want: []string{
 				"organizations:MoveAccount [conditional: parent_id]\n    → aws_organizations_account.a (create)",
 				"sqs:DeleteQueue [required]\n    → aws_sqs_queue.q (delete)",
-				"5 resource changes checked, 2 distinct missing permissions found.",
+				"6 resource changes checked, 2 distinct missing permissions found.",
 			},
 			wantNone: []string{"aws_iam_policy_document", "aws_sqs_queue.kept"},
 		},

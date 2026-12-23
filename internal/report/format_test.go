@@ -999,3 +999,41 @@ func TestFormat_UnverifiedPolicySourceReasons(t *testing.T) {
 		}
 	}
 }
+
+// TestFormat_DataSourceRead names a data source read in every format: the
+// address carries the data. prefix, the change is read, the GitHub annotation
+// says (read), and the json report carries the data source type and change
+// with the same checked count as the text summary.
+func TestFormat_DataSourceRead(t *testing.T) {
+	m := iam.MissingAction{ResourceType: "data.aws_secretsmanager_secret_version", ResourceName: "s", Change: "read", Action: "secretsmanager:GetSecretValue", Class: iam.ClassManagement}
+	locs := Locations{"data.aws_secretsmanager_secret_version.s": {Path: "secrets.tf", Line: 4}}
+
+	text := formatMissing([]iam.MissingAction{m}, locs)
+	if !strings.Contains(text, "  → data.aws_secretsmanager_secret_version.s (read) [secrets.tf:4]\n") {
+		t.Errorf("text = %q, want the data source address, change read, and location", text)
+	}
+
+	ann := formatGitHubAnnotations([]iam.MissingAction{m}, locs)
+	if !strings.Contains(ann, "needed by: data.aws_secretsmanager_secret_version.s (read)") || !strings.Contains(ann, "file=secrets.tf,line=4") {
+		t.Errorf("annotations = %q", ann)
+	}
+
+	raw := formatJSON([]iam.MissingAction{m}, nil, 1, "resource changes", locs)
+	var out JSONResult
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Missing) != 1 {
+		t.Fatalf("json missing = %+v, want one finding", out.Missing)
+	}
+	got := out.Missing[0]
+	if got.ResourceType != "data.aws_secretsmanager_secret_version" || got.ResourceName != "s" || got.Change != "read" || got.MissingAction != "secretsmanager:GetSecretValue" {
+		t.Errorf("json missing[0] = %+v", got)
+	}
+	if got.File != "secrets.tf" || got.Line != 4 {
+		t.Errorf("json location = %s:%d, want secrets.tf:4", got.File, got.Line)
+	}
+	if out.Checked != 1 || out.Label != "resource changes" || out.Status != "gaps_found" {
+		t.Errorf("json status/checked/label = %q/%d/%q, want gaps_found/1/resource changes", out.Status, out.Checked, out.Label)
+	}
+}
