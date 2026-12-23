@@ -40,7 +40,7 @@ const secretPoliciesPlan = `{
 // Secrets Manager source types, and resolves each one to the secret it
 // attaches to.
 func TestPolicySources_SecretsManager(t *testing.T) {
-	sources := PolicySources(parseRaw(t, secretPoliciesPlan), nil, nil)
+	sources := PolicySources(parseRaw(t, secretPoliciesPlan), nil)
 	var got []string
 	for _, s := range sources {
 		line := s.Address + " " + s.Path + " " + string(s.Kind) + " " + s.Service + " text=" + s.Text
@@ -118,7 +118,7 @@ const servicePoliciesPlan = `{
 // known value that isn't an ARN, such as a bucket name or a queue URL, names
 // its resource by that value.
 func TestPolicySources_ServiceResourcePolicies(t *testing.T) {
-	sources := PolicySources(parseRaw(t, servicePoliciesPlan), nil, nil)
+	sources := PolicySources(parseRaw(t, servicePoliciesPlan), nil)
 	var got []string
 	for _, s := range sources {
 		line := s.Address + " " + s.Service

@@ -32,7 +32,7 @@ func TestPolicySources_RoleTrustPolicy(t *testing.T) {
 		 "change": {"actions": ["delete"], "before": {"name": "app-gone", "assume_role_policy": "`+trust+`"}, "after": null}}
 	]}`)
 	var trustSources []PolicySource
-	for _, s := range PolicySources(changes, nil, nil) {
+	for _, s := range PolicySources(changes, nil) {
 		if s.Service == "sts" {
 			trustSources = append(trustSources, s)
 		}

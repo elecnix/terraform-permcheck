@@ -937,19 +937,19 @@ the data source's values in `prior_state`, and PermCheck reads the `policy`
 attribute from there. When terraform defers the read to the apply, the policy
 text stays unknown.
 
-Terraform also defers the read of an `aws_iam_policy_document` when its
-arguments hold a value computed at apply time, such as the ARN of a role the
-same plan creates. PermCheck evaluates such a document when every unknown
-value in it is the ARN of a managed resource of the plan. It replaces each
-unknown ARN with the resource's ARN pattern, such as
-`arn:*:ecr:*:*:repository/app` for a repository the plan creates, and checks
-the needs against the resulting policy. A document that holds any other
-unknown value stays an unknown source with the notice it gives today.
-
-An AWS managed policy and a customer managed policy that another stack
-creates stay unknown, since the plan holds neither. A
-`data "aws_iam_policy"` block with the policy's ARN is the way to give
-PermCheck their text.
+A `data "aws_iam_policy_document"` whose arguments hold a value terraform
+computes at apply time stays an unknown source too, even when that value is
+the ARN of a resource the plan creates. Terraform's plan JSON records the
+references of an expression and its constant value, not the expression's
+text, so a bare `aws_s3_bucket.b.arn` and a string built from it such as
+`"${aws_s3_bucket.b.arn}/*"`, `"${aws_s3_bucket.b.arn}*"`,
+`join("/", [aws_s3_bucket.b.arn, "*"])` or `format("%s/*", aws_s3_bucket.b.arn)`
+all show the same references. The `policy` attribute that reads the
+document's `json` attribute has the same shape whether it names the attribute
+directly or wraps it in `replace`, `trimspace` or a template. PermCheck
+therefore can't tell what the applied policy says, so it keeps the source
+unknown with its notice. The capture in
+`internal/plan/testdata/computed_document_capture` holds this evidence.
 
 The `permissions_boundary` of an `aws_iam_role` or an `aws_iam_user` is a
 policy ARN. PermCheck finds its text as it finds the text of an attached
@@ -1277,31 +1277,15 @@ name at apply time. When the plan has both
 `aws_iam_group_policy_attachments_exclusive` for the group, the plan lists
 every policy of the group, and the source goes away.
 
-A computed `aws_iam_policy_document` that PermCheck evaluates replaces each
-unknown ARN with the ARN pattern of a managed resource of the plan. The
-pattern stands for a set of ARNs, and the real ARN is one member of that set.
-PermCheck keeps a `Missing` verdict provable and a covered verdict sound by
-these rules:
-
-- A grant on a replaced pattern proves a need missing only when the pattern
-  shares no ARN with the need's resource.
-- It proves a need covered only when the need's resource contains every ARN
-  the pattern stands for, as `arn:*:ecr:*:*:repository/*` contains
-  `arn:*:ecr:*:*:repository/app`. Otherwise the grant counts as coverage by
-  default and is unverified with the reason `resource_scope` under
-  `--strict-resources`.
-- A `Deny` on a replaced pattern is never definite, since the real ARN is one
-  ARN of the pattern and the deny may spare the target. A `Deny` on a
-  replaced `NotResource` pattern is definite only when the pattern shares no
-  ARN with the target.
-
-A condition value or an action that terraform computes at apply time keeps
-the document unknown: a condition compares strings, where an ARN pattern does
-not stand for a set. The plan's configuration section records the references
-of an expression and its constant value, but not the text of an expression
-that mixes a reference with other values. PermCheck therefore takes an
-unknown value whose expression references one managed resource's `arn` to be
-that ARN, and any other expression keeps the document unknown.
+A `data "aws_iam_policy_document"` that terraform reads during the apply stays
+an unknown source (see [Policies PermCheck reads](#policies-permcheck-reads)):
+the plan JSON doesn't show the text of its expressions, so an expression that
+references a managed resource's `arn` can't be shown to be that ARN rather
+than a string built from it, and the `policy` attribute that reads the
+document's `json` can't be shown to be that JSON rather than a transformed
+string. An AWS managed policy and a customer managed policy that another
+stack creates stay unknown as well, since the plan holds neither; a
+`data "aws_iam_policy"` block with the policy's ARN gives PermCheck its text.
 
 PermCheck assumes that the plan lists every resource policy too. For a
 resource that the plan doesn't contain, or whose policy the plan doesn't set,
@@ -1332,8 +1316,8 @@ The `json` report of a run that checks a mapped need lists these kinds in
 
 A policy source whose text PermCheck can't read is an unknown source:
 
-- a policy whose text terraform computes at apply time, unless it is a
-  computed `aws_iam_policy_document` that PermCheck evaluates (see
+- a policy whose text terraform computes at apply time, such as one that
+  reads a computed `aws_iam_policy_document` (see
   [Policies PermCheck reads](#policies-permcheck-reads)).
 - a managed policy outside the plan, such as an AWS managed policy without a
   data block.
@@ -1362,7 +1346,7 @@ grant covers is unverified with one of these reasons:
 | Reason | The grant PermCheck can't check |
 |--------|---------------------------------|
 | `condition` | a policy whose link to the principal is undecidable, a resource policy grant to an ARN with the role's name in an unknown account, a session grant that the boundary doesn't allow, a KMS grant, or a condition PermCheck can't evaluate |
-| `resource_scope` | a resource policy whose resource may be the need's resource, or a grant in an evaluated policy document whose replaced ARN pattern the need's resource does not contain |
+| `resource_scope` | a resource policy whose resource may be the need's resource |
 | `policy_unknown` | an unknown source, including an unknown boundary and the key policy of a KMS key outside the plan |
 | `cross_account` | a resource in another account whose resource policy the plan doesn't contain, or that PermCheck doesn't read |
 
@@ -1371,14 +1355,6 @@ and principal. A notice doesn't change the exit code:
 
 ```
 notice: aws_iam_role_policy.task_secrets: policy text is known only after apply; needs of "task" may be granted by it
-```
-
-A source whose policy text PermCheck evaluated from a computed
-`aws_iam_policy_document` is a known source, and its notice names the document
-and the ARN patterns that stood in for the unknown ARNs:
-
-```
-notice: aws_iam_role_policy.task_image: terraform computes the policy text at apply time, and PermCheck evaluated data.aws_iam_policy_document.task_image in its place, with arn:*:ecr:*:*:repository/app for the ARNs the plan doesn't know; needs of "task" are checked against it
 ```
 
 The notice for a managed policy outside the plan gives the fix. For a
@@ -1424,8 +1400,6 @@ Each entry of `sources` has these fields:
 | `kind` | `identity`, `boundary` or `resource` |
 | `text` | `known`, or `unknown` for an unknown source |
 | `unknown_reason` | for an unknown source: `computed`, `unread`, `outside_plan` for a managed policy, an inline policy that an exclusive resource lists, a group outside the plan, or the key policy of a KMS key outside the plan, `attached_outside_plan` for the implicit source of a principal outside the plan, or `cross_account` |
-| `evaluated_document` | for a source whose text PermCheck evaluated from the plan's partial state, the address of the `data "aws_iam_policy_document"` whose JSON text it read |
-| `computed_arns` | the ARN patterns that stand in place of ARNs terraform computes at apply time in `evaluated_document` |
 | `link` | `yes`, or `maybe` when PermCheck can't decide it from the plan. A resource policy is `yes` when its resource is the resource of a checked need, and `maybe` when it may be |
 | `policy_arn` | the known ARN of the managed policy that the source attaches |
 | `policy_name` | the known name of an inline policy |

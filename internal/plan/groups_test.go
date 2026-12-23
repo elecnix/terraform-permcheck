@@ -33,7 +33,7 @@ func TestPolicySources_UserAndGroupTypes(t *testing.T) {
 				 "change": {"actions": ["create"], "after": {"arn": "arn:aws:iam::123456789012:policy/x", "policy": "`+policy+`"}, "after_unknown": {}}},
 				{"address": "`+c.typ+`.x", "type": "`+c.typ+`", "name": "x",
 				 "change": {"actions": ["create"], "after": {`+c.after+`}, "after_unknown": {}}}]}`)
-			sources := PolicySources(changes, nil, nil)
+			sources := PolicySources(changes, nil)
 			if len(sources) != 1 {
 				t.Fatalf("got %d sources, want 1: %+v", len(sources), sources)
 			}
@@ -131,7 +131,7 @@ const groupsPlan = `{
 // no.
 func TestGroups_Member(t *testing.T) {
 	changes := parseRaw(t, groupsPlan)
-	sources := PolicySources(changes, nil, nil)
+	sources := PolicySources(changes, nil)
 	groups := ParseGroups(changes, sources, nil)
 	if len(groups.Memberships) != 2 {
 		t.Fatalf("memberships = %+v, want 2", groups.Memberships)
@@ -167,7 +167,7 @@ func TestGroups_Member(t *testing.T) {
 // reference and a known name of one group, two names, and an unknown value.
 func TestGroups_Same(t *testing.T) {
 	changes := parseRaw(t, groupsPlan)
-	groups := ParseGroups(changes, PolicySources(changes, nil, nil), nil)
+	groups := ParseGroups(changes, PolicySources(changes, nil), nil)
 	byRef := PolicyLink{Type: groupType, References: []string{"aws_iam_group.deployers.name", "aws_iam_group.deployers"}}
 	cases := []struct {
 		name string
@@ -193,7 +193,7 @@ func TestGroups_Same(t *testing.T) {
 // it, and a group whose name the plan doesn't know.
 func TestGroups_OutsideGroups(t *testing.T) {
 	changes := parseRaw(t, groupsPlan)
-	sources := PolicySources(changes, nil, nil)
+	sources := PolicySources(changes, nil)
 	ci := changeAt(t, changes, "aws_iam_user.ci", "create")
 	user := func(l PolicyLink) LinkMatch { return l.Match(ci) }
 	got := ParseGroups(changes, sources, nil).OutsideGroups(user, sources, nil)

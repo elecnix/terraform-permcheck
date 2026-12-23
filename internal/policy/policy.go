@@ -40,45 +40,6 @@ type Statement struct {
 	// it, so Parse never reads it from a policy's JSON, and the JSON form
 	// of a statement leaves it out.
 	unverified UnverifiedReason
-	// computed holds the Resource and NotResource patterns of the statement
-	// that stand for an ARN terraform computes at apply time, which the
-	// check replaced with the resource's ARN pattern (see
-	// Document.MarkComputedPatterns). A grant on one of them covers only the
-	// ARNs its pattern stands for, and a Deny on one is never definite.
-	computed map[string]bool
-}
-
-// MarkComputedPatterns marks, in every statement of d, the Resource and
-// NotResource entries that are one of patterns. Each such pattern stands for
-// an ARN that terraform computes at apply time, which the check replaced with
-// the pattern from the plan (see plan.PolicySource.ComputedARNs). It returns
-// d. A pattern that also appears as a literal in another statement only makes
-// that statement's grant less certain, never a gap.
-func (d *Document) MarkComputedPatterns(patterns []string) *Document {
-	if len(patterns) == 0 {
-		return d
-	}
-	set := make(map[string]bool, len(patterns))
-	for _, p := range patterns {
-		set[p] = true
-	}
-	mark := func(s *Statement, resources []string) {
-		for _, r := range resources {
-			if !set[r] {
-				continue
-			}
-			if s.computed == nil {
-				s.computed = map[string]bool{}
-			}
-			s.computed[r] = true
-		}
-	}
-	for i := range d.Statements {
-		s := &d.Statements[i]
-		mark(s, s.Resource)
-		mark(s, s.NotResource)
-	}
-	return d
 }
 
 // statementList handles a Statement given as one object or as an array.
@@ -202,11 +163,6 @@ func (s Statement) matchesAction(action string) bool {
 // shown to exclude nothing.
 func (s Statement) deniesEveryResource() bool {
 	for _, r := range s.Resource {
-		if s.computed[r] {
-			// The real ARN is one ARN the pattern stands for, not the
-			// pattern's whole set, so it doesn't deny every resource.
-			continue
-		}
 		if globContains(r, inPartitionOf(anyARN, r)) {
 			return true
 		}
@@ -246,41 +202,14 @@ func inPartitionOf(target, pattern string) string {
 // Resource pattern is compared with target only when target is one of the
 // forms with the pattern's segment count (see targetsLike).
 func (s Statement) mayApplyTo(target string, forms []string) bool {
-	may, _ := s.appliesTo(target, forms)
-	return may
-}
-
-// appliesTo reports whether the statement can apply to a resource matching
-// the target pattern, and whether it certainly covers every ARN the target
-// stands for.
-//
-// certain is true when a Resource entry that is not computed overlaps the
-// target, as before MarkComputedPatterns, and when every ARN a computed
-// Resource pattern stands for lies inside the target (globContains). Under
-// --strict-resources that check decides whether the grant is verified or
-// unverified with the reason resource_scope. A NotResource computed pattern
-// makes the statement apply to the target unless it provably shares no ARN
-// with it, and then never certainly.
-func (s Statement) appliesTo(target string, forms []string) (may, certain bool) {
 	if len(s.NotResource) > 0 {
-		certain = true
 		for _, r := range s.NotResource {
-			if !s.computed[r] && globContains(r, target) {
-				// A literal NotResource pattern excludes every ARN of the
-				// target.
-				return false, false
+			if globContains(r, target) {
+				return false
 			}
 		}
-		for _, r := range s.NotResource {
-			if s.computed[r] && arnIntersect(r, target) {
-				// The real NotResource is one ARN the pattern stands for,
-				// which may be inside the target.
-				certain = false
-			}
-		}
-		return true, certain
+		return true
 	}
-	may = false
 	for _, r := range s.Resource {
 		if !containsString(targetsLike(r, forms), target) {
 			continue
@@ -288,18 +217,11 @@ func (s Statement) appliesTo(target string, forms []string) (may, certain bool) 
 		if literalOfOtherShape(r, target) {
 			continue
 		}
-		if !arnIntersect(r, target) {
-			continue
-		}
-		if !s.computed[r] {
-			return true, true
-		}
-		may = true
-		if globContains(target, r) {
-			certain = true
+		if arnIntersect(r, target) {
+			return true
 		}
 	}
-	return may, certain
+	return false
 }
 
 // literalOfOtherShape reports whether a grant without a wildcard has a
@@ -338,14 +260,6 @@ func containsString(list []string, s string) bool {
 func (s Statement) appliesToAll(target string) bool {
 	if len(s.NotResource) > 0 {
 		for _, r := range s.NotResource {
-			if s.computed[r] {
-				// The real ARN the pattern stands for may be inside the
-				// target, so the Deny is not definite.
-				if arnIntersect(r, target) {
-					return false
-				}
-				continue
-			}
 			if arnIntersect(r, target) {
 				return false
 			}
@@ -353,14 +267,6 @@ func (s Statement) appliesToAll(target string) bool {
 		return true
 	}
 	for _, r := range s.Resource {
-		if s.computed[r] {
-			// The real ARN is one ARN the pattern stands for, so a Deny on
-			// it is not definite for every ARN of the target.
-			if !strings.ContainsAny(r, "*?") && globContains(r, inPartitionOf(target, r)) {
-				return true
-			}
-			continue
-		}
 		if globContains(r, inPartitionOf(target, r)) {
 			return true
 		}
@@ -436,9 +342,6 @@ func (s Statement) grantsEveryResource() bool {
 		return false
 	}
 	for _, r := range s.Resource {
-		if s.computed[r] {
-			continue
-		}
 		if globContains(r, "arn:*") {
 			return true
 		}

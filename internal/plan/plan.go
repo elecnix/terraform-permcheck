@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
-	"strconv"
 	"strings"
 )
 
@@ -95,11 +94,6 @@ type ResourceChange struct {
 	// paths keeps the decoded states for gates on nested attribute paths.
 	// Nil for a change built without plan state.
 	paths *pathState
-
-	// exprs are the configuration expressions of the resource, by
-	// top-level attribute (see indexConfiguration). Nil when the plan has
-	// no configuration entry for the resource.
-	exprs map[string]tfExpression
 }
 
 // NoOp is the Change of a resource the plan leaves as it is. Parse keeps it so
@@ -229,16 +223,11 @@ type tfConfigResource struct {
 	Expressions map[string]tfExpression `json:"expressions"`
 }
 
-// tfExpression mirrors a single attribute expression or a nested block. Its
-// references list records every resource the expression references even when
-// the value is computed at apply time. Constant is the constant_value of an
-// expression with no references, such as a literal string or list. Blocks
-// holds the elements of a nested block list, each a map from attribute or
-// nested block name to its expression.
+// tfExpression mirrors a single attribute expression; only its references
+// matter here. The references list records every resource the expression
+// references even when the value is computed at apply time.
 type tfExpression struct {
-	References []string
-	Constant   json.RawMessage
-	Blocks     []map[string]tfExpression
+	References []string `json:"references"`
 }
 
 // UnmarshalJSON reads an attribute expression or a nested block. Terraform
@@ -249,7 +238,6 @@ type tfExpression struct {
 func (e *tfExpression) UnmarshalJSON(raw []byte) error {
 	var blocks []map[string]tfExpression
 	if json.Unmarshal(raw, &blocks) == nil {
-		e.Blocks = blocks
 		for _, block := range blocks {
 			for _, expr := range block {
 				e.References = append(e.References, expr.References...)
@@ -258,52 +246,12 @@ func (e *tfExpression) UnmarshalJSON(raw []byte) error {
 		return nil
 	}
 	var expr struct {
-		References []string        `json:"references"`
-		Constant   json.RawMessage `json:"constant_value"`
+		References []string `json:"references"`
 	}
 	if json.Unmarshal(raw, &expr) == nil {
 		e.References = expr.References
-		e.Constant = expr.Constant
 	}
 	return nil
-}
-
-// expressionAt returns the configuration expression at a dotted attribute
-// path, such as inline_policy.0.policy or statement.1.resources. A numeric
-// segment indexes the Blocks of the expression before it. It reports false
-// when the resource has no configuration entry or the path isn't there.
-func (rc *ResourceChange) expressionAt(path string) (tfExpression, bool) {
-	if rc.exprs == nil {
-		return tfExpression{}, false
-	}
-	segs := strings.Split(path, ".")
-	return exprAt(rc.exprs, segs)
-}
-
-// exprAt walks segs through the expressions of one object (the top-level
-// attributes of a resource, or one block). An attribute name is followed by
-// any number of block indices, each followed by an attribute name.
-func exprAt(exprs map[string]tfExpression, segs []string) (tfExpression, bool) {
-	e, ok := exprs[segs[0]]
-	if !ok {
-		return tfExpression{}, false
-	}
-	rest := segs[1:]
-	for len(rest) >= 2 {
-		i, err := strconv.Atoi(rest[0])
-		if err != nil || i < 0 || i >= len(e.Blocks) {
-			return tfExpression{}, false
-		}
-		e, ok = e.Blocks[i][rest[1]]
-		if !ok {
-			return tfExpression{}, false
-		}
-		rest = rest[2:]
-	}
-	if len(rest) != 0 {
-		return tfExpression{}, false
-	}
-	return e, true
 }
 
 // tfModuleCall mirrors a module call in the configuration section, whose
@@ -520,8 +468,6 @@ type planEntry struct {
 	// beforeValue, afterValue and unknownValue are the same three states
 	// decoded whole, for gates on nested attribute paths.
 	beforeValue, afterValue, unknownValue any
-	// exprs are the configuration expressions of the entry.
-	exprs map[string]tfExpression
 }
 
 func decodeEntry(rc tfResourceChange, cfg *tfConfigResource) *planEntry {
@@ -534,9 +480,6 @@ func decodeEntry(rc tfResourceChange, cfg *tfConfigResource) *planEntry {
 	e.beforeValue = decodeState(rc.Change.Before)
 	e.afterValue = decodeState(rc.Change.After)
 	e.unknownValue = decodeState(rc.Change.AfterUnknown)
-	if cfg != nil {
-		e.exprs = cfg.Expressions
-	}
 	return e
 }
 
@@ -585,7 +528,6 @@ func (e *planEntry) change(action string) *ResourceChange {
 		References:        e.references,
 		Configured:        e.configured,
 		paths:             paths,
-		exprs:             e.exprs,
 	}
 }
 
@@ -608,7 +550,6 @@ func (e *planEntry) dataSourceChange() *ResourceChange {
 		References:        e.references,
 		Configured:        e.configured,
 		paths:             paths,
-		exprs:             e.exprs,
 	}
 }
 

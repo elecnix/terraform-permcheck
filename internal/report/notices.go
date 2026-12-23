@@ -25,25 +25,12 @@ func (r *Report) notices() string {
 	}
 	for _, p := range r.principals {
 		for _, s := range p.Sources {
-			switch {
-			case s.Unknown:
+			if s.Unknown {
 				b.WriteString(sourceNotice(p, s) + "\n")
-			case s.EvaluatedDocument != "":
-				b.WriteString(evaluatedNotice(p, s) + "\n")
 			}
 		}
 	}
 	return b.String()
-}
-
-// evaluatedNotice says that terraform computes a source's policy text at
-// apply time, and that PermCheck evaluated the named aws_iam_policy_document
-// in its place, substituting the ARN patterns of managed resources of the
-// plan for the ARNs the plan doesn't know. A reader can tell such a source
-// from one whose text the plan holds.
-func evaluatedNotice(p check.PrincipalSources, s principal.Applied) string {
-	return fmt.Sprintf("notice: %s: terraform computes the policy text at apply time, and PermCheck evaluated %s in its place, with %s for the ARNs the plan doesn't know; needs of %q are checked against it",
-		s.Address, s.EvaluatedDocument, strings.Join(s.ComputedARNs, ", "), p.Label)
 }
 
 // sourceNotice says why the text of a policy source of the principal p is

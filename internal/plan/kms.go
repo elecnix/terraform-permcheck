@@ -49,7 +49,7 @@ var kmsKeyLink = attributeLink("key_id", kmsKeyType)
 func keyPolicyOfKey(rc *ResourceChange, ctx sourceContext) []policyText {
 	set := keyPolicySetBy(rc, ctx)
 	if maySet(rc, "policy") {
-		t := readText(rc, "policy", ctx)
+		t := readText(rc, "policy")
 		t.maybe = set != LinkNo
 		return []policyText{t}
 	}
@@ -82,7 +82,7 @@ func keyPolicySetBy(key *ResourceChange, ctx sourceContext) LinkMatch {
 // PolicyMaybe when a key it may attach to writes its own policy attribute
 // too (see keyPolicyOfKey).
 func keyPolicyText(rc *ResourceChange, ctx sourceContext) []policyText {
-	t := readText(rc, "policy", ctx)
+	t := readText(rc, "policy")
 	link := kmsKeyLink(rc)
 	for _, c := range ctx.changes {
 		if c.Type == kmsKeyType && c.Change != "delete" && maySet(c, "policy") && keyLinkMatch(link, c) != LinkNo {

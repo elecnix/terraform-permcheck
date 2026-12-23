@@ -68,9 +68,6 @@ func onResource(s Statement, attached, as []string) (Statement, bool) {
 	exact := true
 	var resources []string
 	seen := map[string]bool{}
-	// computed collects the rewritten patterns that stand for an ARN
-	// terraform computes at apply time in s.
-	computed := map[string]bool{}
 	add := func(patterns ...string) {
 		for _, x := range patterns {
 			if !seen[x] {
@@ -82,14 +79,6 @@ func onResource(s Statement, attached, as []string) (Statement, bool) {
 	if len(s.NotResource) > 0 {
 		for _, n := range s.NotResource {
 			for _, p := range attached {
-				if s.computed[n] {
-					// The real NotResource is one ARN the pattern stands
-					// for, so the statement may or may not apply.
-					if arnIntersect(n, p) {
-						exact = false
-					}
-					continue
-				}
 				if globContains(n, inPartitionOf(p, n)) {
 					return s, false
 				}
@@ -99,18 +88,12 @@ func onResource(s Statement, attached, as []string) (Statement, bool) {
 			}
 		}
 		add(as...)
-		for _, x := range resources {
-			if len(s.computed) > 0 {
-				computed[x] = true
-			}
-		}
 	} else {
 		own := []string(s.Resource)
 		if len(own) == 0 {
 			own = []string{"*"}
 		}
 		for _, r := range own {
-			wasComputed := s.computed[r]
 			for _, p := range attached {
 				x, whole, ex, ok := intersectPattern(r, p)
 				switch {
@@ -118,16 +101,8 @@ func onResource(s Statement, attached, as []string) (Statement, bool) {
 					continue
 				case whole:
 					add(as...)
-					if wasComputed {
-						for _, a := range as {
-							computed[a] = true
-						}
-					}
 				default:
 					add(x)
-					if wasComputed {
-						computed[x] = true
-					}
 				}
 				exact = exact && ex
 			}
@@ -138,9 +113,6 @@ func onResource(s Statement, attached, as []string) (Statement, bool) {
 	}
 	s.Resource = resources
 	s.NotResource = nil
-	if len(computed) > 0 {
-		s.computed = computed
-	}
 	if !exact {
 		s.unverified = firstReason(s.unverified, ReasonResourceScope)
 	}

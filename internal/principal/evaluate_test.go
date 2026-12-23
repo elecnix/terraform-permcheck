@@ -24,7 +24,7 @@ func checkPlan(t *testing.T, raw string, needs []iam.Need, strict bool) Result {
 	for i := range needs {
 		needs[i].Principal = "task"
 	}
-	res, err := Check(Principal{Label: "task", Change: role}, needs, plan.PolicySources(changes, nil, nil), plan.Exclusives(changes), strict)
+	res, err := Check(Principal{Label: "task", Change: role}, needs, plan.PolicySources(changes, nil), plan.Exclusives(changes), strict)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestCheck_UnparsablePolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = Check(Principal{Label: "task", Change: changes[0]}, nil, plan.PolicySources(changes, nil, nil), nil, false)
+	_, err = Check(Principal{Label: "task", Change: changes[0]}, nil, plan.PolicySources(changes, nil), nil, false)
 	if err == nil || !strings.Contains(err.Error(), "aws_iam_role_policy.p") {
 		t.Errorf("error = %v, want one that names the source", err)
 	}

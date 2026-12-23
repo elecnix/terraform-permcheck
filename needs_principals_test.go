@@ -24,14 +24,12 @@ type principalsJSON struct {
 		Principal string `json:"principal"`
 		Address   string `json:"address"`
 		Sources   []struct {
-			Address           string   `json:"address"`
-			Kind              string   `json:"kind"`
-			Text              string   `json:"text"`
-			UnknownReason     string   `json:"unknown_reason"`
-			Policy            string   `json:"policy"`
-			Link              string   `json:"link"`
-			EvaluatedDocument string   `json:"evaluated_document"`
-			ComputedARNs      []string `json:"computed_arns"`
+			Address       string `json:"address"`
+			Kind          string `json:"kind"`
+			Text          string `json:"text"`
+			UnknownReason string `json:"unknown_reason"`
+			Policy        string `json:"policy"`
+			Link          string `json:"link"`
 		} `json:"sources"`
 	} `json:"policy_sources"`
 	PlanResourcesSkipped bool `json:"plan_resources_skipped"`
@@ -454,80 +452,38 @@ const (
 	computedDocumentConfig = "testdata/principals/computed_document_config.json"
 )
 
-// A policy document terraform computes at apply time is evaluated when every
-// unknown value in it is the ARN of a managed resource of the plan. Each
-// unknown ARN is replaced by the resource's ARN pattern, so the need the
-// document doesn't grant is missing, where an unknown source covered it
-// before. A grant on the replaced pattern counts as coverage by default, and
-// is unverified with the reason resource_scope under --strict-resources
-// unless the need's resource contains every ARN the pattern stands for.
-func TestPrincipals_ComputedDocumentEvaluated(t *testing.T) {
+// A policy that reads a computed aws_iam_policy_document stays an unknown
+// source. The plan JSON shows only the references of the document's
+// expressions, not their text, so a bare resource ARN cannot be told apart
+// from a string built from it (see internal/plan's computed document capture).
+// The run reports the needs as unverified with policy_unknown under
+// --strict-resources, with the notice it gives for a computed policy.
+func TestPrincipals_ComputedDocumentStaysUnknown(t *testing.T) {
 	stdout, stderr, err := runValidate(t, "--plan-file", computedDocumentPlan, "--config", computedDocumentConfig)
-	if !errors.Is(err, errGapsFound) {
-		t.Fatalf("default mode: want errGapsFound, got %v\nstderr:\n%s", err, stderr)
+	if err != nil {
+		t.Fatalf("default mode: want a pass, got %v\nstderr:\n%s", err, stderr)
 	}
-	r, err := runValidateJSON(t, "--plan-file", computedDocumentPlan, "--config", computedDocumentConfig)
-	if !errors.Is(err, errGapsFound) {
-		t.Fatalf("want errGapsFound, got %v", err)
-	}
-	want := []string{"GrantedOther ssm:GetParameter", "ReadParams ssm:GetParameter"}
-	if got := verdicts(r); strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("default findings =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	if strings.Contains(stderr, "policy text is known only after apply; needs of") {
-		t.Errorf("stderr treats an evaluated document as unknown:\n%s", stderr)
-	}
-	if strings.Contains(stdout, "All required permissions covered") {
-		t.Errorf("stdout = %q, want gaps found", stdout)
+	if !strings.Contains(stdout, "All required permissions covered") {
+		t.Errorf("stdout = %q, want the all-clear line", stdout)
 	}
 	for _, addr := range []string{"aws_iam_role_policy.reader_params", "aws_iam_role_policy.task_image"} {
-		notice := "notice: " + addr + ": "
+		notice := "notice: " + addr + ": policy text is known only after apply; needs of "
 		if !strings.Contains(stderr, notice) {
-			t.Errorf("stderr has no notice for the evaluated document of %s:\n%s", addr, stderr)
+			t.Errorf("stderr has no notice for the computed policy of %s:\n%s", addr, stderr)
 		}
 	}
-	for _, doc := range []string{"data.aws_iam_policy_document.reader_params", "data.aws_iam_policy_document.task_image"} {
-		if !strings.Contains(stderr, doc) {
-			t.Errorf("the notices do not name %s:\n%s", doc, stderr)
-		}
-	}
-	if !strings.Contains(stderr, "arn:*:ecr:*:*:repository/app") {
-		t.Errorf("the notices do not name the replaced ARN pattern:\n%s", stderr)
-	}
-
-	if len(r.PolicySources) != 2 {
-		t.Fatalf("policy_sources = %+v, want reader and task", r.PolicySources)
-	}
-	for _, p := range r.PolicySources {
-		doc := "data.aws_iam_policy_document." + map[string]string{"reader": "reader_params", "task": "task_image"}[p.Principal]
-		var found bool
-		for _, s := range p.Sources {
-			if s.Kind == "identity" {
-				if s.Text != "known" || s.EvaluatedDocument != doc {
-					t.Errorf("%s %s: text = %q, evaluated_document = %q, want known and %q", p.Principal, s.Address, s.Text, s.EvaluatedDocument, doc)
-				}
-				if len(s.ComputedARNs) != 1 || s.ComputedARNs[0] != "arn:*:ecr:*:*:repository/app" {
-					t.Errorf("%s %s: computed_arns = %q, want the repository pattern", p.Principal, s.Address, s.ComputedARNs)
-				}
-				found = true
-			}
-		}
-		if !found {
-			t.Errorf("%s: no identity source in %+v", p.Principal, p.Sources)
-		}
-	}
-
-	sr, err := runValidateJSON(t, "--plan-file", computedDocumentPlan, "--config", computedDocumentConfig, "--strict-resources")
+	r, err := runValidateJSON(t, "--plan-file", computedDocumentPlan, "--config", computedDocumentConfig, "--strict-resources")
 	if !errors.Is(err, errGapsFound) {
 		t.Fatalf("strict mode: want errGapsFound, got %v", err)
 	}
-	wantStrict := []string{
-		"GrantedConcrete ssm:GetParameter unverified resource_scope",
-		"GrantedOther ssm:GetParameter",
-		"ReadParams ssm:GetParameter",
-		"VerifyImage ecr:DescribeImages unverified resource_scope",
+	want := []string{
+		"GrantedWide ssm:GetParameter unverified policy_unknown",
+		"GrantedConcrete ssm:GetParameter unverified policy_unknown",
+		"GrantedOther ssm:GetParameter unverified policy_unknown",
+		"ReadParams ssm:GetParameter unverified policy_unknown",
+		"VerifyImage ecr:DescribeImages unverified policy_unknown",
 	}
-	if got := verdicts(sr); strings.Join(got, "\n") != strings.Join(wantStrict, "\n") {
-		t.Errorf("strict findings =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(wantStrict, "\n"))
+	if got := verdicts(r); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("strict findings =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
