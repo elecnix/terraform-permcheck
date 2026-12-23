@@ -678,3 +678,32 @@ func TestRun_UnresolvedDataSource(t *testing.T) {
 		t.Error("an unresolved data source type should fail the run")
 	}
 }
+
+// TestRun_RequirementsOnlyCountsOnlyResolved checks that a policy-format run
+// counts no unresolved type as checked, as a check against a policy does, and
+// still reports the required actions of the types it resolved.
+func TestRun_RequirementsOnlyCountsOnlyResolved(t *testing.T) {
+	in := FromPlan([]*plan.ResourceChange{
+		{Type: "aws_kms_key", Name: "a", Change: "create"},
+		{Type: "aws_unknown_thing", Name: "b", Change: "create"},
+	})
+	res, err := Run(in, nil, Options{
+		Resolver:         fakeResolver{"aws_kms_key": kmsKey},
+		RequirementsOnly: true,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if res.Checked != 1 {
+		t.Errorf("Checked = %d, want 1: an unresolved type is not checked", res.Checked)
+	}
+	if got := addresses(res.Unresolved); !reflect.DeepEqual(got, []string{"aws_unknown_thing.b"}) {
+		t.Errorf("Unresolved = %v, want aws_unknown_thing.b", got)
+	}
+	if len(res.Required) == 0 {
+		t.Errorf("Required is empty, want the kms actions")
+	}
+	if len(res.Missing) != 0 {
+		t.Errorf("Missing = %v, want none without a policy", res.Missing)
+	}
+}

@@ -512,25 +512,32 @@ func checkPolicy(in Input, loadPolicy func() (Documents, error), needs []iam.Nee
 		return nil, err
 	}
 	if !in.static {
-		// A resource whose type no source knows is not checked, as in static
-		// mode, whether or not an exclusion hides it.
-		unresolved := make(map[string]bool)
-		for _, m := range missing {
-			if m.Unresolved {
-				unresolved[m.ResourceType] = true
-			}
-		}
-		if len(unresolved) > 0 {
-			var resolved []*plan.ResourceChange
-			for _, rc := range changes {
-				if !unresolved[rc.Type] {
-					resolved = append(resolved, rc)
-				}
-			}
-			res.Checked = countResources(resolved)
-		}
+		dropUnresolvedFromChecked(changes, missing, res)
 	}
 	return append(missing, iam.CheckNeedsWith(needs, func(string, string) iam.Grants { return grantor }, opts.Filter.StrictResources)...), nil
+}
+
+// dropUnresolvedFromChecked takes the changes whose type no schema source
+// knows out of the checked count of a plan-mode run: a type that was not
+// resolved was not checked, whether or not a config exclusion hides it. Static
+// mode leaves an unresolved type out of the count already (see staticChanges).
+func dropUnresolvedFromChecked(changes []*plan.ResourceChange, missing []iam.MissingAction, res *Result) {
+	unresolved := make(map[string]bool)
+	for _, m := range missing {
+		if m.Unresolved {
+			unresolved[m.ResourceType] = true
+		}
+	}
+	if len(unresolved) == 0 {
+		return
+	}
+	var resolved []*plan.ResourceChange
+	for _, rc := range changes {
+		if !unresolved[rc.Type] {
+			resolved = append(resolved, rc)
+		}
+	}
+	res.Checked = countResources(resolved)
 }
 
 // changesFor returns the changes to check and sets the checked count, and in
@@ -585,6 +592,9 @@ func checkRequirements(in Input, needs []iam.Need, opts Options, res *Result) ([
 		kept = append(kept, r)
 	}
 	res.Required = kept
+	if !in.static {
+		dropUnresolvedFromChecked(changes, unresolved, res)
+	}
 	return unresolved, nil
 }
 

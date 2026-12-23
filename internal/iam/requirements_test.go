@@ -62,7 +62,10 @@ func TestRequirements_TargetsAreTheValidatedTargets(t *testing.T) {
 		t.Errorf("PassRole class = %v, want management", pass.Class)
 	}
 
-	fn := required["aws_lambda_function.fn lambda:CreateFunction"]
+	fn, ok := required["aws_lambda_function.fn lambda:CreateFunction"]
+	if !ok {
+		t.Fatalf("lambda:CreateFunction is not required: %v", required)
+	}
 	if len(fn.Resources) != 0 || fn.EveryResource {
 		t.Errorf("a function's own actions have no derivable target, got resources %v every=%v", fn.Resources, fn.EveryResource)
 	}
