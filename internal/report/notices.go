@@ -68,6 +68,12 @@ func sourceNotice(p check.PrincipalSources, s principal.Applied) string {
 	if s.ResourcePolicyOutside {
 		return resourcePolicyOutsideNotice(p, s.Resource)
 	}
+	if s.ObjectACL {
+		return objectACLNotice(p, s)
+	}
+	if s.KMSGrantOutside {
+		return kmsGrantOutsideNotice(p, s.Resource)
+	}
 	if s.ResourceOutside {
 		return outsideKeyNotice(p, s.Resource)
 	}
@@ -204,6 +210,18 @@ func outsideKeyNotice(p check.PrincipalSources, resource string) string {
 	return fmt.Sprintf("notice: KMS key %s isn't in the plan, so its key policy is unknown; needs of %q may be granted by it", resource, p.Label)
 }
 
+// objectACLNotice is the notice of the object ACL of an S3 object in a bucket
+// of the plan that doesn't enforce bucket owner ownership.
+func objectACLNotice(p check.PrincipalSources, s principal.Applied) string {
+	return fmt.Sprintf("notice: %s: the bucket's object ownership isn't bucket owner enforced, so the ACL of %s, which the plan doesn't show, may grant or deny needs of %q on it; set object_ownership to BucketOwnerEnforced in an aws_s3_bucket_ownership_controls for the bucket to check them", s.Address, s.Resource, p.Label)
+}
+
+// kmsGrantOutsideNotice is the notice of the grants that the plan doesn't show
+// on a KMS key of a need.
+func kmsGrantOutsideNotice(p check.PrincipalSources, resource string) string {
+	return fmt.Sprintf("notice: KMS key %s may have grants that the plan doesn't show; needs of %q on it may be granted by them", resource, p.Label)
+}
+
 // resourcePolicyOutsideNotice is the notice of the implicit source of a
 // resource that the plan doesn't contain, of a service whose resource
 // policies the check reads. Another stack may set its resource policy.
@@ -253,6 +271,8 @@ func unknownReason(s principal.Applied) string {
 		return reasonAttachedOutside
 	case s.CrossAccount:
 		return reasonCrossAccount
+	case s.ObjectACL, s.KMSGrantOutside:
+		return reasonOutsidePlan
 	case s.OutsidePlan:
 		return reasonOutsidePlan
 	case s.Unread:

@@ -773,6 +773,52 @@
         },
         "after_unknown": {}
       }
+    },
+    {
+      "address": "aws_s3_bucket_ownership_controls.shared",
+      "mode": "managed",
+      "type": "aws_s3_bucket_ownership_controls",
+      "name": "shared",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": null,
+        "after": {
+          "bucket": "app-shared",
+          "rule": [
+            {
+              "object_ownership": "BucketOwnerEnforced"
+            }
+          ],
+          "id": "app-shared"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_ownership_controls.locked",
+      "mode": "managed",
+      "type": "aws_s3_bucket_ownership_controls",
+      "name": "locked",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": null,
+        "after": {
+          "bucket": "app-locked",
+          "rule": [
+            {
+              "object_ownership": "BucketOwnerEnforced"
+            }
+          ],
+          "id": "app-locked"
+        },
+        "after_unknown": {}
+      }
     }
   ],
   "configuration": {

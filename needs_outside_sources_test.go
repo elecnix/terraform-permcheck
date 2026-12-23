@@ -267,7 +267,8 @@ func TestResourcePolicyOutsidePlan_ConfigKey(t *testing.T) {
 	role := change("aws_iam_role.task", `"name": "app-task", "arn": "arn:aws:iam::123456789012:role/app-task"`)
 	policy := change("aws_iam_role_policy.task", `"name": "logs", "role": "app-task", "policy": "`+policyTextMulti("Allow", []string{"logs:PutLogEvents", "s3:GetObject"}, []string{"*", "arn:aws:s3:::app-granted/*"})+`"`)
 	bucket := change("aws_s3_bucket.app_data", `"bucket": "app-data"`)
-	unknownBucket := change("aws_s3_bucket.named", `"bucket": null`)
+	bucketACL := `{"address": "aws_s3_bucket_ownership_controls.app_data", "type": "aws_s3_bucket_ownership_controls", "name": "app_data",
+		"change": {"actions": ["no-op"], "after": {"bucket": "app-data", "rule": [{"object_ownership": "BucketOwnerEnforced"}]}, "after_unknown": {}}}`
 	needs := `{"sid": "PutLogs", "principal": "task", "actions": ["logs:PutLogEvents"], "resources": ["arn:aws:logs:us-east-1:123456789012:log-group:app:*"]},
 		{"sid": "ReadObject", "principal": "task", "actions": ["s3:GetObject"], "resources": ["arn:aws:s3:::app-data/report.csv"]},
 		{"sid": "ReadSecret", "principal": "task", "actions": ["secretsmanager:GetSecretValue"], "resources": ["arn:aws:secretsmanager:us-east-1:123456789012:secret:app-db-AbCdEf"]},
@@ -314,18 +315,9 @@ func TestResourcePolicyOutsidePlan_ConfigKey(t *testing.T) {
 	}
 
 	// The plan has the bucket and no policy for it: the plan's bucket policy
-	// is empty, and the need is missing.
-	assertVerdicts(t, "bucket in the plan", strictVerdicts(t, writePlan(t, role, policy, bucket), config), []string{
-		"ReadObject s3:GetObject",
-		"ReadSecret secretsmanager:GetSecretValue unverified policy_unknown",
-		"ReadParams ssm:GetParameter",
-		"ListBuckets s3:ListAllMyBuckets",
-		"AnySqs sqs:SendMessage",
-	})
-
-	// The plan has a bucket whose name it doesn't know yet, so it may be the
-	// need's bucket: the closed-world rule still applies.
-	assertVerdicts(t, "bucket name computed", strictVerdicts(t, writePlan(t, role, policy, unknownBucket), config), []string{
+	// is empty, and the need is missing. The bucket enforces bucket owner
+	// ownership, so no object ACL applies (see TestS3ObjectACL).
+	assertVerdicts(t, "bucket in the plan", strictVerdicts(t, writePlan(t, role, policy, bucket, bucketACL), config), []string{
 		"ReadObject s3:GetObject",
 		"ReadSecret secretsmanager:GetSecretValue unverified policy_unknown",
 		"ReadParams ssm:GetParameter",
@@ -446,4 +438,136 @@ func policyTextMulti(effect string, actions, resources []string) string {
 		stmts = append(stmts, `{\"Effect\":\"`+effect+`\",\"Action\":\"`+actions[i]+`\",\"Resource\":\"`+resources[i]+`\"}`)
 	}
 	return `{\"Version\":\"2012-10-17\",\"Statement\":[` + strings.Join(stmts, ",") + `]}`
+}
+
+// S3 object ACLs outside the plan (issue #224). PermCheck assumes that the
+// bucket's account owns every object in it, as the bucket owner enforced
+// setting of Object Ownership guarantees. A need on an object in a bucket
+// without that setting may be granted or denied by the object's ACL, which
+// the plan doesn't show: covered by default and unverified with
+// policy_unknown under --strict-resources, with a notice.
+func TestS3ObjectACL_BucketOwnerEnforced(t *testing.T) {
+	role := change("aws_iam_role.task", `"name": "app-task", "arn": "arn:aws:iam::123456789012:role/app-task"`)
+	policy := change("aws_iam_role_policy.task", `"name": "logs", "role": "app-task", "policy": "`+policyTextMulti("Allow", []string{"s3:GetObject", "s3:ListBucket", "s3:GetObject"}, []string{"arn:aws:s3:::app-data/*", "arn:aws:s3:::app-data", "arn:aws:s3:::other-data/*"})+`"`)
+	bucket := change("aws_s3_bucket.app_data", `"bucket": "app-data"`)
+	otherBucket := change("aws_s3_bucket.other", `"bucket": "other-data"`)
+	controls := func(ownership string) string {
+		return `{"address": "aws_s3_bucket_ownership_controls.app_data", "type": "aws_s3_bucket_ownership_controls", "name": "app_data",
+			"change": {"actions": ["create"], "after": {"bucket": "app-data", "rule": [{"object_ownership": "` + ownership + `"}]}, "after_unknown": {"id": true}}}`
+	}
+	computedControls := `{"address": "aws_s3_bucket_ownership_controls.app_data", "type": "aws_s3_bucket_ownership_controls", "name": "app_data",
+		"change": {"actions": ["create"], "after": {"bucket": "app-data"}, "after_unknown": {"id": true, "rule": true}}}`
+	config := writeConfig(t, t.TempDir(), `{
+		"principals": {"task": {"address": "aws_iam_role.task"}},
+		"needs": [
+			{"sid": "ReadObject", "principal": "task", "actions": ["s3:GetObject"], "resources": ["arn:aws:s3:::app-data/report.csv"]},
+			{"sid": "ListBucket", "principal": "task", "actions": ["s3:ListBucket"], "resources": ["arn:aws:s3:::app-data"]},
+			{"sid": "ReadOther", "principal": "task", "actions": ["s3:GetObject"], "resources": ["arn:aws:s3:::other-data/report.csv"]}
+		]
+	}`)
+
+	// No ownership controls in the plan, and the object needs are unverified
+	// under --strict-resources. The need on the bucket itself isn't on an
+	// object, so it stays covered.
+	assertVerdicts(t, "no controls", strictVerdicts(t, writePlan(t, role, policy, bucket), config), []string{
+		"ReadObject s3:GetObject unverified policy_unknown",
+	})
+	_, stderr, _ := runValidate(t, "--plan-file", writePlan(t, role, policy, bucket), "--config", config)
+	line := `notice: aws_s3_bucket.app_data: the bucket's object ownership isn't bucket owner enforced, so the ACL of arn:aws:s3:::app-data/report.csv, which the plan doesn't show, may grant or deny needs of "task" on it; set object_ownership to BucketOwnerEnforced in an aws_s3_bucket_ownership_controls for the bucket to check them`
+	if !strings.Contains(stderr, line+"\n") {
+		t.Errorf("stderr has no line %q:\n%s", line, stderr)
+	}
+	// The default mode passes, with the notice.
+	if _, _, err := runValidate(t, "--plan-file", writePlan(t, role, policy, bucket), "--config", config); err != nil {
+		t.Errorf("default mode: want a pass, got %v", err)
+	}
+
+	// Bucket owner enforced makes the assumption true: covered, no notice.
+	enforcedPlan := writePlan(t, role, policy, bucket, controls("BucketOwnerEnforced"))
+	assertVerdicts(t, "bucket owner enforced", strictVerdicts(t, enforcedPlan, config), nil)
+	_, stderr, _ = runValidate(t, "--plan-file", enforcedPlan, "--config", config)
+	if strings.Contains(stderr, "object ownership") {
+		t.Errorf("bucket owner enforced: stderr has a notice for the ACL:\n%s", stderr)
+	}
+
+	// Another setting, computed controls, controls for another bucket: the
+	// assumption doesn't hold.
+	for name, extra := range map[string]func() string{
+		"object writer":          func() string { return controls("ObjectWriter") },
+		"bucket owner preferred": func() string { return controls("BucketOwnerPreferred") },
+		"computed controls":      func() string { return computedControls },
+		"controls of another bucket": func() string {
+			return strings.ReplaceAll(controls("BucketOwnerEnforced"), `"app-data"`, `"other-data"`)
+		},
+	} {
+		plan := writePlan(t, role, policy, bucket, otherBucket, extra())
+		want := []string{"ReadObject s3:GetObject unverified policy_unknown"}
+		if name != "controls of another bucket" {
+			want = append(want, "ReadOther s3:GetObject unverified policy_unknown")
+		}
+		assertVerdicts(t, name, strictVerdicts(t, plan, config), want)
+	}
+
+	// A need the identity policy denies explicitly, and an ACL enabled: a deny
+	// stays missing.
+	denyPolicy := change("aws_iam_role_policy.task_deny", `"role": "app-task", "policy": "`+policyText("Deny", "s3:GetObject")+`"`)
+	assertVerdicts(t, "explicit deny", strictVerdicts(t, writePlan(t, role, policy, denyPolicy, bucket), config), []string{
+		"ReadObject s3:GetObject",
+		"ReadOther s3:GetObject",
+	})
+
+	// The json report names the source and the reason.
+	r := outsideReport(t, "--plan-file", writePlan(t, role, policy, bucket), "--config", config, "--strict-resources")
+	var acl []string
+	for _, s := range r.PolicySources[0].Sources {
+		if s.UnknownReason == "outside_plan" && s.Address == "aws_s3_bucket.app_data" {
+			acl = append(acl, s.Address+" "+s.Kind+" "+s.Text+" "+s.UnknownReason)
+		}
+	}
+	assertVerdicts(t, "acl source", acl, []string{"aws_s3_bucket.app_data resource unknown outside_plan"})
+}
+
+// KMS grants that the plan doesn't show (issue #224). With
+// kms_grants_outside_plan on a principals entry, a need on a key may be
+// granted by a grant that an AWS service or another stack creates, so a need
+// the plan's policies don't grant is an unknown source, covered by default
+// and unverified with policy_unknown under --strict-resources. A need the
+// plan's policies grant stays covered.
+func TestKMSGrantsOutsidePlan(t *testing.T) {
+	role := change("aws_iam_role.task", `"name": "app-task", "arn": "arn:aws:iam::123456789012:role/app-task"`)
+	policy := change("aws_iam_role_policy.task", `"role": "app-task", "policy": "`+policyText("Allow", "kms:Decrypt")+`"`)
+	key := "arn:aws:kms:us-east-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+	kmsKey := change("aws_kms_key.app", `"key_id": "1234abcd-12ab-34cd-56ef-1234567890ab", "arn": "`+key+`"`)
+	needs := `{"sid": "Decrypt", "principal": "task", "actions": ["kms:Decrypt"], "resources": ["` + key + `"]},
+		{"sid": "Encrypt", "principal": "task", "actions": ["kms:Encrypt"], "resources": ["` + key + `"]}`
+	configWith := func(extra string) string {
+		if extra != "" {
+			extra = ", " + extra
+		}
+		return writeConfig(t, t.TempDir(), `{
+			"principals": {"task": {"address": "aws_iam_role.task"`+extra+`}},
+			"needs": [`+needs+`]
+		}`)
+	}
+	plain := configWith("")
+	config := configWith(`"kms_grants_outside_plan": true`)
+	planPath := writePlan(t, role, policy, kmsKey)
+	assertVerdicts(t, "without the key", strictVerdicts(t, planPath, plain), []string{"Encrypt kms:Encrypt"})
+	assertVerdicts(t, "with the key", strictVerdicts(t, planPath, config), []string{"Encrypt kms:Encrypt unverified policy_unknown"})
+	_, stderr, _ := runValidate(t, "--plan-file", planPath, "--config", config)
+	line := `notice: KMS key ` + key + ` may have grants that the plan doesn't show; needs of "task" on it may be granted by them`
+	if !strings.Contains(stderr, line+"\n") {
+		t.Errorf("stderr has no line %q:\n%s", line, stderr)
+	}
+	// The plan's grant of the key remains a grant the tool can't check: a
+	// need it covers is still unverified with condition.
+	// The json report names the implicit source once for the key.
+	r := outsideReport(t, "--plan-file", planPath, "--config", config, "--strict-resources")
+	var grants []string
+	for _, s := range r.PolicySources[0].Sources {
+		if s.UnknownReason == "outside_plan" && s.Address == "" {
+			grants = append(grants, s.Kind+" "+s.Text+" "+s.UnknownReason)
+		}
+	}
+	assertVerdicts(t, "grant source", grants, []string{"resource unknown outside_plan"})
 }

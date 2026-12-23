@@ -66,6 +66,12 @@ type Entry struct {
 	// PermCheck reads, is then an unknown source: covered by default, and
 	// unverified with policy_unknown under --strict-resources.
 	ResourcePoliciesOutsidePlan bool `json:"resource_policies_outside_plan,omitempty"`
+	// KMSGrantsOutsidePlan says that the plan doesn't list every grant on the
+	// KMS keys the principal's needs act on: an AWS service or another stack
+	// may create a grant that the plan doesn't show. A need on a key is then
+	// an unknown source, covered by default and unverified with
+	// policy_unknown under --strict-resources.
+	KMSGrantsOutsidePlan bool `json:"kms_grants_outside_plan,omitempty"`
 	// PoliciesOutsidePlan says that the plan is not the whole set of the
 	// principal's identity policies: other stacks or a person attach inline
 	// or managed policies to it, or add a user to groups. A need of the

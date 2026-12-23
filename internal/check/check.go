@@ -433,7 +433,8 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 		}
 		for _, label := range slices.Sorted(maps.Keys(mapped)) {
 			entry := opts.Principals[label]
-			p := principal.Principal{Label: label, Groups: groups, PoliciesOutsidePlan: entry.PoliciesOutsidePlan, ResourcePoliciesOutsidePlan: entry.ResourcePoliciesOutsidePlan, ResourcePolicyIndex: resourceIndex}
+			p := principal.Principal{Label: label, Groups: groups, PoliciesOutsidePlan: entry.PoliciesOutsidePlan, ResourcePoliciesOutsidePlan: entry.ResourcePoliciesOutsidePlan, KMSGrantsOutsidePlan: entry.KMSGrantsOutsidePlan, ResourcePolicyIndex: resourceIndex,
+				S3Buckets: plan.S3Buckets(in.changes, iam.ResourceARNPatterns)}
 			if entry.Address != "" {
 				change, err := principal.Find(in.changes, label, entry.Address)
 				if err != nil {

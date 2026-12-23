@@ -775,6 +775,52 @@
       }
     },
     {
+      "address": "aws_s3_bucket_ownership_controls.shared",
+      "mode": "managed",
+      "type": "aws_s3_bucket_ownership_controls",
+      "name": "shared",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": null,
+        "after": {
+          "bucket": "app-shared",
+          "rule": [
+            {
+              "object_ownership": "BucketOwnerEnforced"
+            }
+          ],
+          "id": "app-shared"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_ownership_controls.locked",
+      "mode": "managed",
+      "type": "aws_s3_bucket_ownership_controls",
+      "name": "locked",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": null,
+        "after": {
+          "bucket": "app-locked",
+          "rule": [
+            {
+              "object_ownership": "BucketOwnerEnforced"
+            }
+          ],
+          "id": "app-locked"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
       "address": "aws_iam_role.worker",
       "mode": "managed",
       "type": "aws_iam_role",
@@ -895,6 +941,72 @@
         "after_unknown": {
           "policy": true
         }
+      }
+    },
+    {
+      "address": "aws_s3_bucket_ownership_controls.worker_data",
+      "mode": "managed",
+      "type": "aws_s3_bucket_ownership_controls",
+      "name": "worker_data",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "bucket": "app-worker-data",
+          "id": "app-worker-data",
+          "rule": [
+            {
+              "object_ownership": "BucketOwnerEnforced"
+            }
+          ]
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_ownership_controls.worker_session",
+      "mode": "managed",
+      "type": "aws_s3_bucket_ownership_controls",
+      "name": "worker_session",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "bucket": "app-worker-session",
+          "id": "app-worker-session",
+          "rule": [
+            {
+              "object_ownership": "BucketOwnerEnforced"
+            }
+          ]
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_ownership_controls.worker_denied_session",
+      "mode": "managed",
+      "type": "aws_s3_bucket_ownership_controls",
+      "name": "worker_denied_session",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "bucket": "app-worker-denied-session",
+          "id": "app-worker-denied-session",
+          "rule": [
+            {
+              "object_ownership": "BucketOwnerEnforced"
+            }
+          ]
+        },
+        "after_unknown": {}
       }
     },
     {
