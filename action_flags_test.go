@@ -15,7 +15,9 @@ func runFlags(t *testing.T, env ...string) string {
 	script := `. "$1/action/flags.sh"
 permcheck_flags
 printf '%s\n' "${flags[@]}"`
-	cmd := exec.Command("bash", "-c", script, "bash", ".")
+	// The runner runs a bash step as `bash -e`, so a flag that a blank line
+	// or an empty input leaves out fails here too.
+	cmd := exec.Command("bash", "-eo", "pipefail", "-c", script, "bash", ".")
 	cmd.Env = append([]string{
 		"PATH=" + os.Getenv("PATH"),
 		"INPUT_CLOUD=aws",
@@ -49,6 +51,19 @@ func TestActionFlags_PolicyFilesAndBoundary(t *testing.T) {
 	want = "validate\n--cloud\naws\n--format\ngithub-annotations\n"
 	if got != want {
 		t.Errorf("no policy files:\ngot:\n%s\nwant:\n%s", got, want)
+	}
+
+	// An empty policy-file input, and one whose last line is blank as a YAML
+	// `|` block sends it, still give every flag that follows.
+	got = runFlags(t, "INPUT_POLICY_FILE=", "INPUT_BOUNDARY_FILE=b.json", "INPUT_PRINCIPAL=deploy")
+	want = "validate\n--cloud\naws\n--format\ngithub-annotations\n--boundary-file\nb.json\n--principal\ndeploy\n"
+	if got != want {
+		t.Errorf("empty policy file:\ngot:\n%s\nwant:\n%s", got, want)
+	}
+	got = runFlags(t, "INPUT_POLICY_FILE=a.json\nb.json\n\n", "INPUT_BOUNDARY_FILE=b.json")
+	want = "validate\n--cloud\naws\n--format\ngithub-annotations\n--policy-file\na.json\n--policy-file\nb.json\n--boundary-file\nb.json\n"
+	if got != want {
+		t.Errorf("policy file with a blank last line:\ngot:\n%s\nwant:\n%s", got, want)
 	}
 }
 

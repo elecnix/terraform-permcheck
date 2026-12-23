@@ -13,7 +13,9 @@ permcheck_flags() {
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line#"${line%%[![:space:]]*}"}"
     line="${line%"${line##*[![:space:]]}"}"
-    [ -n "$line" ] && flags+=(--policy-file "$line")
+    if [ -n "$line" ]; then
+      flags+=(--policy-file "$line")
+    fi
   done <<< "${INPUT_POLICY_FILE:-}"
   [ -n "${INPUT_BOUNDARY_FILE:-}" ] && flags+=(--boundary-file "$INPUT_BOUNDARY_FILE")
   [ -n "${INPUT_POLICY_FROM_PLAN_OUTPUT:-}" ] && flags+=(--policy-from-plan-output "$INPUT_POLICY_FROM_PLAN_OUTPUT")
