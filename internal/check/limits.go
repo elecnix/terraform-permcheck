@@ -9,6 +9,7 @@ import (
 
 	"github.com/elecnix/terraform-permcheck/internal/iam"
 	"github.com/elecnix/terraform-permcheck/internal/plan"
+	"github.com/elecnix/terraform-permcheck/internal/policy"
 	"github.com/elecnix/terraform-permcheck/internal/principal"
 )
 
@@ -156,6 +157,57 @@ func rcpLimits(rcps map[string][]string) ([]principal.Limit, error) {
 			}
 			out = append(out, principal.RCP(key, plan.PolicySource{Address: path, Path: "policy", Text: string(raw)}))
 		}
+	}
+	return out, nil
+}
+
+// resourceAccountsConfig returns the resource accounts that the config's
+// resource_accounts key gives, in key order, as the patterns of each resource
+// and of what it holds, such as the objects of a bucket.
+func resourceAccountsConfig(accounts map[string]string) []principal.ResourceAccount {
+	var out []principal.ResourceAccount
+	for _, arn := range slices.Sorted(maps.Keys(accounts)) {
+		out = append(out, principal.ResourceAccount{Patterns: iam.ResourceAccountPatterns(arn), Account: accounts[arn]})
+	}
+	return out
+}
+
+// configResourcePolicies reads the resource policies that the config's
+// resource_policies key gives by resource ARN, in key order. Each policy is a
+// resource policy source of the resource its key names, in the service of
+// that resource's ARN. An ARN of an IAM role names the role's trust policy,
+// whose actions are the sts actions. A policy file that can't be read or
+// doesn't parse is an error, since the policy decides the resource side of a
+// cross-account need.
+func configResourcePolicies(policies map[string]string) ([]plan.PolicySource, error) {
+	var out []plan.PolicySource
+	for _, arn := range slices.Sorted(maps.Keys(policies)) {
+		path := policies[arn]
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("resource_policies[%q]: read %s: %w", arn, path, err)
+		}
+		if _, err := policy.Parse(raw); err != nil {
+			return nil, fmt.Errorf("resource_policies[%q]: parse %s: %w", arn, path, err)
+		}
+		service := strings.SplitN(arn, ":", 6)[2]
+		if service == "iam" {
+			// An IAM ARN names a role's trust policy, whose needs are sts
+			// actions (see requiredResourcePolicy).
+			service = "sts"
+		}
+		var attached []plan.AttachedResource
+		for _, pattern := range iam.ARNPatternsOf(arn) {
+			attached = append(attached, plan.AttachedResource{ARN: pattern, Match: plan.LinkYes})
+		}
+		out = append(out, plan.PolicySource{
+			Address:   path,
+			Path:      "policy",
+			Kind:      plan.KindResource,
+			Service:   service,
+			Text:      string(raw),
+			Resources: attached,
+		})
 	}
 	return out, nil
 }

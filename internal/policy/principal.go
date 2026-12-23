@@ -50,6 +50,12 @@ type Principal struct {
 	// Account is the principal's account id. When it is empty, the account
 	// comes from ARN.
 	Account string
+	// Path is the path of the principal in the plan, such as / or
+	// /service/. It is empty when the plan doesn't show it, or for a
+	// principal outside the plan that is known by its name alone. With
+	// Account and Name it gives the principal's ARN for matching a Principal
+	// element that names it (see matchesARN).
+	Path string
 	// PermissionsBoundary reports that the plan shows a permissions boundary
 	// on the principal.
 	PermissionsBoundary bool
@@ -450,6 +456,29 @@ func (o principalOptions) grants(f principalField, p Principal) match {
 	return best
 }
 
+// matchesARN reports whether an entry of a Principal or NotPrincipal element
+// names the principal by its ARN. When the plan doesn't give the principal's
+// ARN, as for a role it creates, the ARN follows from the account, the path
+// and the name, and the partition of the entry: a principal of an account is
+// the same in every partition.
+func (p Principal) matchesARN(e string) bool {
+	if p.ARN != "" {
+		return e == p.ARN
+	}
+	if p.Account == "" || p.Path == "" || p.name() == "" {
+		return false
+	}
+	parts := strings.SplitN(e, ":", 6)
+	if len(parts) != 6 || parts[0] != "arn" || parts[1] == "" || parts[2] != "iam" || parts[3] != "" || parts[4] != p.Account {
+		return false
+	}
+	path := p.Path
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return parts[5] == p.Kind.arnType()+path+p.name()
+}
+
 func (o principalOptions) grantsEntry(e string, p Principal) match {
 	if e == "*" {
 		return matchYes
@@ -463,7 +492,7 @@ func (o principalOptions) grantsEntry(e string, p Principal) match {
 	if !strings.HasPrefix(e, "arn:") {
 		return matchMaybe
 	}
-	if p.ARN != "" && e == p.ARN {
+	if p.matchesARN(e) {
 		return matchYes
 	}
 	if p.mayBe(e) {
@@ -502,7 +531,7 @@ func denies(f principalField, p Principal) bool {
 	}
 	own := p.account()
 	for _, e := range f.aws {
-		if e == "*" || (p.ARN != "" && e == p.ARN) {
+		if e == "*" || p.matchesARN(e) {
 			return true
 		}
 		if account, ok := accountEntry(e); ok && own != "" && account == own {

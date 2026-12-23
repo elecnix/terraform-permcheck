@@ -72,6 +72,14 @@ type Entry struct {
 	// an unknown source, covered by default and unverified with
 	// policy_unknown under --strict-resources.
 	KMSGrantsOutsidePlan bool `json:"kms_grants_outside_plan,omitempty"`
+	// Account is the account id of the principal: the account that its role
+	// or user lives in. The plan gives it when the principal's ARN is known.
+	// For a role or user whose ARN the plan doesn't know, such as a role the
+	// plan creates, the config may give the account, so that the check can
+	// tell when a need crosses accounts (see principal.CrossAccount).
+	// An entry that gives an arn may set Account to the account of that ARN,
+	// and no other.
+	Account string `json:"account,omitempty"`
 	// PoliciesOutsidePlan says that the plan is not the whole set of the
 	// principal's identity policies: other stacks or a person attach inline
 	// or managed policies to it, or add a user to groups. A need of the
@@ -187,6 +195,9 @@ func validateEntry(label string, e Entry) error {
 		if err := validateName(label, e.Name); err != nil {
 			return err
 		}
+		if err := validateAccount(label, e.Account); err != nil {
+			return err
+		}
 		return validateLimitPolicies(label, e)
 	case e.ARN != "":
 		if err := validateARN(label, e.ARN); err != nil {
@@ -194,6 +205,12 @@ func validateEntry(label string, e Entry) error {
 		}
 		if err := validateType(label, e, "arn", e.ARN); err != nil {
 			return err
+		}
+		if err := validateAccount(label, e.Account); err != nil {
+			return err
+		}
+		if parts := strings.SplitN(e.ARN, ":", 6); len(parts) == 6 && e.Account != "" && e.Account != parts[4] {
+			return fmt.Errorf("principals[%q]: account %q differs from the account of the arn %q", label, e.Account, e.ARN)
 		}
 		return validateLimitPolicies(label, e)
 	}
@@ -210,7 +227,19 @@ func validateEntry(label string, e Entry) error {
 	if e.BoundaryARN != "" {
 		return fmt.Errorf("principals[%q]: boundary_arn is for a principal outside the plan: set permissions_boundary on %s instead", label, e.Address)
 	}
+	if err := validateAccount(label, e.Account); err != nil {
+		return err
+	}
 	return validateLimitPolicies(label, e)
+}
+
+// validateAccount checks the account of a principals entry: empty, when the
+// config doesn't give it, or a 12-digit AWS account id.
+func validateAccount(label, account string) error {
+	if account == "" || (len(account) == 12 && strings.Trim(account, "0123456789") == "") {
+		return nil
+	}
+	return fmt.Errorf("principals[%q]: account %q is not a 12-digit account id", label, account)
 }
 
 // validateLimitPolicies checks the limit policy keys of an entry: a file

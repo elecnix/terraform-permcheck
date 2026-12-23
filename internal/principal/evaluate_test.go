@@ -404,7 +404,7 @@ func TestCrossAccount(t *testing.T) {
 		{"every resource", role, "*", false},
 		{"no resources", role, "", false},
 	} {
-		if got := crossAccount(c.identity, c.resource); got != c.want {
+		if got := crossAccount(c.identity, c.resource, nil); got != c.want {
 			t.Errorf("%s: crossAccount = %v, want %v", c.name, got, c.want)
 		}
 	}

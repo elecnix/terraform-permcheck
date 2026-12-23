@@ -489,6 +489,26 @@ var sourceSpecs = map[string][]sourceSpec{
 	// (https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_resource-policies.html).
 	"aws_secretsmanager_secret_policy": {{kind: KindResource, service: "secretsmanager", texts: attributeText("policy"), link: attributeLink("secret_arn", "aws_secretsmanager_secret")}},
 	"aws_secretsmanager_secret":        {{kind: KindResource, service: "secretsmanager", texts: configuredText("policy"), link: selfLink}},
+	// DynamoDB: "If the IAM principal is from the same account as the
+	// resource owner, a resource-based policy is sufficient to specify
+	// access permissions to the resource", and "When you use both types of
+	// policies, a policy is evaluated as described in Determining whether a
+	// request is allowed or denied within an account"
+	// (https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/rbac-auth-iam-id-based-policies-DDB.html).
+	// The resource-based policy for a table "also includes the index
+	// associated with the table".
+	"aws_dynamodb_table":           {{kind: KindResource, service: "dynamodb", texts: configuredText("resource_policy"), link: selfLink}},
+	"aws_dynamodb_resource_policy": {{kind: KindResource, service: "dynamodb", texts: attributeText("policy"), link: attributeLink("resource_arn", "aws_dynamodb_table")}},
+	// EFS: "An \"allow\" permission on an action in either an IAM identity
+	// policy or a file system resource policy allows access for that
+	// action. The permission does not need to be granted in both an identity
+	// and a resource policy."
+	// (https://docs.aws.amazon.com/efs/latest/ug/iam-access-control-nfs-efs.html).
+	// A file system without a policy has the default policy, which grants
+	// anonymous clients access without IAM, so the identity policies decide
+	// its needs.
+	"aws_efs_file_system_policy": {{kind: KindResource, service: "elasticfilesystem", texts: attributeText("policy"), link: efsPolicyLink}},
+	"aws_efs_file_system":        {{kind: KindResource, service: "elasticfilesystem", texts: configuredText("policy"), link: selfLink}},
 	// "If the parent AWS account owns the resource (bucket or object), it
 	// can grant resource permissions to its IAM principal by using either
 	// the user policy or the resource policy."
@@ -1068,6 +1088,24 @@ func readText(rc *ResourceChange, path string) policyText {
 		return policyText{path: path, text: s}
 	}
 	return policyText{path: path, unknown: true}
+}
+
+// efsPolicyLink links an aws_efs_file_system_policy to its file system
+// through file_system_ref, which takes an id or an ARN, or through the older
+// file_system_id. It returns the link of the attribute that the plan sets.
+func efsPolicyLink(rc *ResourceChange) PolicyLink {
+	for _, attr := range []string{"file_system_ref", "file_system_id"} {
+		if rc.AttributeValues[attr] != "" || len(rc.References[attr]) > 0 || (rc.Attributes != nil && rc.Attributes[attr]) {
+			return PolicyLink{
+				Type:       "aws_efs_file_system",
+				Module:     rc.ModuleAddress,
+				Attribute:  attr,
+				References: rc.References[attr],
+				Value:      rc.AttributeValues[attr],
+			}
+		}
+	}
+	return PolicyLink{Type: "aws_efs_file_system", Module: rc.ModuleAddress, Attribute: "file_system_ref"}
 }
 
 // attributeLink links a source to a principal or resource of type target

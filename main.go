@@ -280,6 +280,8 @@ func validateCmd(args []string) error {
 		Principals: cfg.Principals,
 
 		ResourceControlPolicies: cfg.ResourceControlPolicies,
+		ResourceAccounts:        cfg.ResourceAccounts,
+		ResourcePolicies:        cfg.ResourcePolicies,
 
 		AllowUnresolvedTypes: allowUnresolvedTypes,
 		RequirementsOnly:     policyFormat,
