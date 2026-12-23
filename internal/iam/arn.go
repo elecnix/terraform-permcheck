@@ -199,6 +199,63 @@ var ownARNPatterns = map[string]ownARN{
 	"aws_ecr_repository":        {service: "ecr", derive: attributePatterns("name", ecrRepositoryARNPatterns), value: ecrRepositoryARNPatterns},
 	"aws_kms_key":               {service: "kms", derive: attributePatterns("key_id", kmsKeyARNPatterns), value: kmsKeyARNPatterns},
 	"aws_iam_role":              {service: "sts", derive: roleARNPatterns},
+	"aws_dynamodb_table":        {service: "dynamodb", derive: attributePatterns("name", dynamoTableARNPatterns)},
+	"aws_efs_file_system":       {service: "elasticfilesystem", derive: attributePatterns("id", efsFileSystemARNPatterns), value: efsFileSystemARNPatterns},
+}
+
+// dynamoTableARNPatterns builds the ARN patterns of a planned DynamoDB table
+// named name and of its indexes: arn:aws:dynamodb:REGION:ACCOUNT:table/name,
+// and .../table/name/index/*, since the table's resource policy also covers
+// its indexes.
+func dynamoTableARNPatterns(name string) []string {
+	table := "arn:*:dynamodb:*:*:table/" + name
+	return []string{table, table + "/index/*"}
+}
+
+// efsFileSystemARNPatterns builds the ARN pattern of an EFS file system from
+// its id, fs-xxxx, or from its ARN: an EFS ARN is
+// arn:aws:elasticfilesystem:REGION:ACCOUNT:file-system/id.
+func efsFileSystemARNPatterns(v string) []string {
+	switch {
+	case isARN(v):
+		return []string{v}
+	case strings.HasPrefix(v, "fs-"):
+		return []string{"arn:*:elasticfilesystem:*:*:file-system/" + v}
+	}
+	return nil
+}
+
+// ResourceAccountPatterns returns the ARN patterns of a resource whose
+// account the config gives: its ARN, and for a bucket the ARN pattern of the
+// objects it holds, since a bucket policy covers its objects and they are in
+// the bucket's account. It returns nil for a string that isn't an ARN.
+// ARNPatternsOf returns the ARN patterns of a resource and of what its
+// resource policy also covers, from the resource's ARN: for an S3 bucket the
+// objects it holds, and for a DynamoDB table its indexes. For any other ARN
+// it is the ARN alone.
+func ARNPatternsOf(arn string) []string {
+	parts := strings.SplitN(arn, ":", 6)
+	if len(parts) < 6 || parts[0] != "arn" || parts[2] == "" {
+		return []string{arn}
+	}
+	switch {
+	case parts[2] == "s3" && parts[4] == "":
+		return []string{arn, arn + "/*"}
+	case parts[2] == "dynamodb" && strings.HasPrefix(parts[5], "table/") && !strings.Contains(parts[5], "/index/"):
+		return []string{arn, arn + "/index/*"}
+	}
+	return []string{arn}
+}
+
+func ResourceAccountPatterns(arn string) []string {
+	parts := strings.SplitN(arn, ":", 6)
+	if len(parts) < 6 || parts[0] != "arn" || parts[2] == "" {
+		return nil
+	}
+	if parts[2] == "s3" {
+		return ARNPatternsOf(arn)
+	}
+	return []string{arn}
 }
 
 // ResourcePolicyResource returns the service prefix of the actions that the
@@ -224,7 +281,13 @@ func ResourcePolicyResource(rc *plan.ResourceChange) (service string, patterns [
 // since a bucket policy grants on both.
 func ResourceARNPatterns(rc *plan.ResourceChange) []string {
 	own := ownARNPatterns[rc.Type]
-	return own.withObjects(plannedARN(rc, own.derive))
+	patterns := plannedARN(rc, own.derive)
+	if own.service == "dynamodb" && len(patterns) == 1 {
+		// plannedARN returned the table's known ARN and skipped derive, which
+		// also builds the pattern of the table's indexes.
+		return ARNPatternsOf(patterns[0])
+	}
+	return own.withObjects(patterns)
 }
 
 // LinkValueARNPatterns returns the ARN patterns of the resource of type typ

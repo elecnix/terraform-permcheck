@@ -1,0 +1,340 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.15.6",
+ "resource_changes": [
+  {
+   "address": "aws_iam_role.task",
+   "mode": "managed",
+   "type": "aws_iam_role",
+   "name": "task",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "assume_role_policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"Service\": \"ecs-tasks.amazonaws.com\"}, \"Action\": \"sts:AssumeRole\"}]}",
+     "name": "app-task",
+     "path": "/",
+     "permissions_boundary": null,
+     "inline_policy": [],
+     "managed_policy_arns": []
+    },
+    "after_unknown": {
+     "arn": true,
+     "id": true,
+     "unique_id": true
+    }
+   }
+  },
+  {
+   "address": "aws_iam_role_policy.task",
+   "mode": "managed",
+   "type": "aws_iam_role_policy",
+   "name": "task",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "no-op"
+    ],
+    "before": {
+     "name": "task",
+     "role": "app-task",
+     "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": [\"logs:CreateLogStream\", \"logs:PutLogEvents\"], \"Resource\": \"*\"}]}",
+     "id": "app-task:task"
+    },
+    "after": {
+     "name": "task",
+     "role": "app-task",
+     "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"secretsmanager:GetSecretValue\", \"Resource\": \"arn:aws:secretsmanager:us-east-1:444455556666:secret:*\"}, {\"Effect\": \"Deny\", \"Action\": \"secretsmanager:GetSecretValue\", \"Resource\": \"arn:aws:secretsmanager:us-east-1:444455556666:secret:id-denied-*\"}, {\"Effect\": \"Allow\", \"Action\": \"sts:AssumeRole\", \"Resource\": \"arn:aws:iam::444455556666:role/deploy\"}, {\"Effect\": \"Allow\", \"Action\": [\"kms:Decrypt\", \"kms:GenerateDataKey\"], \"Resource\": \"arn:aws:kms:us-east-1:444455556666:key/*\"}, {\"Effect\": \"Allow\", \"Action\": \"dynamodb:GetItem\", \"Resource\": \"arn:aws:dynamodb:us-east-1:444455556666:table/app\"}, {\"Effect\": \"Allow\", \"Action\": [\"s3:GetObject\", \"dynamodb:GetItem\"], \"Resource\": \"*\"}]}",
+     "id": "app-task:task"
+    },
+    "after_unknown": {}
+   }
+  },
+  {
+   "address": "aws_secretsmanager_secret_policy.app",
+   "mode": "managed",
+   "type": "aws_secretsmanager_secret_policy",
+   "name": "app",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "block_public_policy": null,
+     "secret_arn": "arn:aws:secretsmanager:us-east-1:444455556666:secret:app-db-AbCdEf",
+     "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws:iam::111122223333:role/app-task\"}, \"Action\": [\"secretsmanager:GetSecretValue\", \"secretsmanager:DescribeSecret\"], \"Resource\": \"*\"}]}"
+    },
+    "after_unknown": {
+     "id": true
+    }
+   }
+  },
+  {
+   "address": "aws_secretsmanager_secret_policy.other",
+   "mode": "managed",
+   "type": "aws_secretsmanager_secret_policy",
+   "name": "other",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "block_public_policy": null,
+     "secret_arn": "arn:aws:secretsmanager:us-east-1:444455556666:secret:other-db-AbCdEf",
+     "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws:iam::111122223333:role/app-other\"}, \"Action\": [\"secretsmanager:GetSecretValue\"], \"Resource\": \"*\"}]}"
+    },
+    "after_unknown": {
+     "id": true
+    }
+   }
+  },
+  {
+   "address": "aws_secretsmanager_secret_policy.root",
+   "mode": "managed",
+   "type": "aws_secretsmanager_secret_policy",
+   "name": "root",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "block_public_policy": null,
+     "secret_arn": "arn:aws:secretsmanager:us-east-1:444455556666:secret:root-db-AbCdEf",
+     "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws:iam::111122223333:root\"}, \"Action\": [\"secretsmanager:GetSecretValue\"], \"Resource\": \"*\"}]}"
+    },
+    "after_unknown": {
+     "id": true
+    }
+   }
+  },
+  {
+   "address": "aws_secretsmanager_secret_policy.deny",
+   "mode": "managed",
+   "type": "aws_secretsmanager_secret_policy",
+   "name": "deny",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "block_public_policy": null,
+     "secret_arn": "arn:aws:secretsmanager:us-east-1:444455556666:secret:deny-db-AbCdEf",
+     "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws:iam::111122223333:role/app-task\"}, \"Action\": [\"secretsmanager:GetSecretValue\"], \"Resource\": \"*\"}, {\"Effect\": \"Deny\", \"Principal\": \"*\", \"Action\": \"secretsmanager:GetSecretValue\", \"Resource\": \"*\"}]}"
+    },
+    "after_unknown": {
+     "id": true
+    }
+   }
+  },
+  {
+   "address": "aws_secretsmanager_secret_policy.id_denied",
+   "mode": "managed",
+   "type": "aws_secretsmanager_secret_policy",
+   "name": "id_denied",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "block_public_policy": null,
+     "secret_arn": "arn:aws:secretsmanager:us-east-1:444455556666:secret:id-denied-db-AbCdEf",
+     "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws:iam::111122223333:role/app-task\"}, \"Action\": [\"secretsmanager:GetSecretValue\"], \"Resource\": \"*\"}]}"
+    },
+    "after_unknown": {
+     "id": true
+    }
+   }
+  },
+  {
+   "address": "aws_secretsmanager_secret_policy.computed",
+   "mode": "managed",
+   "type": "aws_secretsmanager_secret_policy",
+   "name": "computed",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "block_public_policy": null,
+     "secret_arn": "arn:aws:secretsmanager:us-east-1:444455556666:secret:computed-db-AbCdEf"
+    },
+    "after_unknown": {
+     "id": true,
+     "policy": true
+    }
+   }
+  },
+  {
+   "address": "aws_secretsmanager_secret_policy.session",
+   "mode": "managed",
+   "type": "aws_secretsmanager_secret_policy",
+   "name": "session",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "block_public_policy": null,
+     "secret_arn": "arn:aws:secretsmanager:us-east-1:444455556666:secret:session-db-AbCdEf",
+     "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws:sts::111122223333:assumed-role/app-bounded/app-session\"}, \"Action\": [\"secretsmanager:GetSecretValue\"], \"Resource\": \"*\"}]}"
+    },
+    "after_unknown": {
+     "id": true
+    }
+   }
+  }
+ ],
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "name": "aws",
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "version_constraint": "6.0.0"
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_iam_role.task",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "task",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {},
+      "name": {
+       "constant_value": "app-task"
+      }
+     }
+    },
+    {
+     "address": "aws_iam_role_policy.task",
+     "mode": "managed",
+     "type": "aws_iam_role_policy",
+     "name": "task",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "task"
+      },
+      "policy": {},
+      "role": {
+       "references": [
+        "aws_iam_role.task.id",
+        "aws_iam_role.task"
+       ]
+      }
+     }
+    },
+    {
+     "address": "aws_secretsmanager_secret_policy.app",
+     "mode": "managed",
+     "type": "aws_secretsmanager_secret_policy",
+     "name": "app",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {},
+      "secret_arn": {
+       "constant_value": "arn:aws:secretsmanager:us-east-1:444455556666:secret:app-db-AbCdEf"
+      }
+     }
+    },
+    {
+     "address": "aws_secretsmanager_secret_policy.other",
+     "mode": "managed",
+     "type": "aws_secretsmanager_secret_policy",
+     "name": "other",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {},
+      "secret_arn": {
+       "constant_value": "arn:aws:secretsmanager:us-east-1:444455556666:secret:other-db-AbCdEf"
+      }
+     }
+    },
+    {
+     "address": "aws_secretsmanager_secret_policy.root",
+     "mode": "managed",
+     "type": "aws_secretsmanager_secret_policy",
+     "name": "root",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {},
+      "secret_arn": {
+       "constant_value": "arn:aws:secretsmanager:us-east-1:444455556666:secret:root-db-AbCdEf"
+      }
+     }
+    },
+    {
+     "address": "aws_secretsmanager_secret_policy.deny",
+     "mode": "managed",
+     "type": "aws_secretsmanager_secret_policy",
+     "name": "deny",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {},
+      "secret_arn": {
+       "constant_value": "arn:aws:secretsmanager:us-east-1:444455556666:secret:deny-db-AbCdEf"
+      }
+     }
+    },
+    {
+     "address": "aws_secretsmanager_secret_policy.id_denied",
+     "mode": "managed",
+     "type": "aws_secretsmanager_secret_policy",
+     "name": "id_denied",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {},
+      "secret_arn": {
+       "constant_value": "arn:aws:secretsmanager:us-east-1:444455556666:secret:id-denied-db-AbCdEf"
+      }
+     }
+    },
+    {
+     "address": "aws_secretsmanager_secret_policy.computed",
+     "mode": "managed",
+     "type": "aws_secretsmanager_secret_policy",
+     "name": "computed",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {},
+      "secret_arn": {
+       "constant_value": "arn:aws:secretsmanager:us-east-1:444455556666:secret:computed-db-AbCdEf"
+      }
+     }
+    },
+    {
+     "address": "aws_secretsmanager_secret_policy.session",
+     "mode": "managed",
+     "type": "aws_secretsmanager_secret_policy",
+     "name": "session",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {},
+      "secret_arn": {
+       "constant_value": "arn:aws:secretsmanager:us-east-1:444455556666:secret:session-db-AbCdEf"
+      }
+     }
+    }
+   ]
+  }
+ }
+}

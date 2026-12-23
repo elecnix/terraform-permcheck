@@ -53,6 +53,16 @@ type Config struct {
 	// policy documents. A mapped need on a matching resource must also pass
 	// them.
 	ResourceControlPolicies map[string][]string `json:"resource_control_policies,omitempty"`
+	// ResourceAccounts maps the ARN of a resource whose ARN has no account
+	// field, such as arn:aws:s3:::app-data, to the 12-digit account id of the
+	// account that holds it. The check then tells when a need on the resource
+	// crosses accounts, and applies the two-sided cross-account rule.
+	ResourceAccounts map[string]string `json:"resource_accounts,omitempty"`
+	// ResourcePolicies maps the ARN of a resource to the file of its resource
+	// policy, for a resource policy that the plan doesn't hold, such as the
+	// policy of a resource in another account. The check reads it with the
+	// resource policies of the plan.
+	ResourcePolicies map[string]string `json:"resource_policies,omitempty"`
 }
 
 // isRCPKey reports whether key of resource_control_policies is a 12-digit
@@ -62,6 +72,27 @@ func isRCPKey(key string) bool {
 		return true
 	}
 	return strings.HasPrefix(key, "arn:") && len(key) > len("arn:")
+}
+
+// isAccountlessARN reports whether s is an ARN without a wildcard whose
+// account field is empty, such as arn:aws:s3:::app-data. Such an ARN names a
+// resource whose account the plan doesn't show.
+func isAccountlessARN(s string) bool {
+	if strings.ContainsAny(s, "*?") {
+		return false
+	}
+	parts := strings.SplitN(s, ":", 6)
+	return len(parts) == 6 && parts[0] == "arn" && parts[1] != "" && parts[2] != "" && parts[4] == "" && parts[5] != ""
+}
+
+// isResourceARN reports whether s is one ARN without a wildcard, such as
+// arn:aws:s3:::app-data or arn:aws:secretsmanager:us-east-1:123456789012:secret:app-db-AbCdEf.
+func isResourceARN(s string) bool {
+	if strings.ContainsAny(s, "*?") {
+		return false
+	}
+	parts := strings.SplitN(s, ":", 6)
+	return len(parts) == 6 && parts[0] == "arn" && parts[1] != "" && parts[2] != "" && parts[5] != ""
 }
 
 // Load reads and validates the config file at filePath.
@@ -94,6 +125,22 @@ func parse(raw []byte) (*Config, error) {
 	for i, p := range c.PolicyFiles {
 		if strings.TrimSpace(p) == "" {
 			return nil, fmt.Errorf("policy_files[%d]: path is required", i)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(c.ResourceAccounts)) {
+		if !isAccountlessARN(key) {
+			return nil, fmt.Errorf("resource_accounts[%q]: a key must be an ARN whose account field is empty, such as arn:aws:s3:::app-data", key)
+		}
+		if account := c.ResourceAccounts[key]; len(account) != 12 || strings.Trim(account, "0123456789") != "" {
+			return nil, fmt.Errorf("resource_accounts[%q]: %q is not a 12-digit account id", key, account)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(c.ResourcePolicies)) {
+		if !isResourceARN(key) {
+			return nil, fmt.Errorf("resource_policies[%q]: a key must be one ARN, without a wildcard, such as arn:aws:s3:::app-data", key)
+		}
+		if strings.TrimSpace(c.ResourcePolicies[key]) == "" {
+			return nil, fmt.Errorf("resource_policies[%q]: path is required", key)
 		}
 	}
 	for _, key := range slices.Sorted(maps.Keys(c.ResourceControlPolicies)) {

@@ -149,3 +149,82 @@ func TestPolicySources_ServiceResourcePolicies(t *testing.T) {
 		t.Errorf("sources =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// newServicesPlan has a DynamoDB table with its resource policy in its own
+// attribute and in an aws_dynamodb_resource_policy, and an EFS file system
+// with its policy in an aws_efs_file_system_policy.
+const newServicesPlan = `{
+	"resource_changes": [
+		{"address": "aws_dynamodb_table.app", "type": "aws_dynamodb_table", "name": "app",
+		 "change": {"actions": ["create"], "after": {"name": "app", "resource_policy": "{}"}, "after_unknown": {"arn": true}}},
+		{"address": "aws_dynamodb_resource_policy.app", "type": "aws_dynamodb_resource_policy", "name": "app",
+		 "change": {"actions": ["create"], "after": {"policy": "{}", "resource_arn": "arn:aws:dynamodb:us-east-1:123456789012:table/other"}, "after_unknown": {}}},
+		{"address": "aws_efs_file_system.data", "type": "aws_efs_file_system", "name": "data",
+		 "change": {"actions": ["no-op"], "after": {"id": "fs-01234567", "policy": "{}"}, "after_unknown": {}}},
+		{"address": "aws_efs_file_system_policy.data", "type": "aws_efs_file_system_policy", "name": "data",
+		 "change": {"actions": ["create"], "after": {"policy": "{}", "file_system_id": "fs-01234567"}, "after_unknown": {}}}
+	],
+	"configuration": {"root_module": {"resources": [
+		{"address": "aws_dynamodb_table.app", "mode": "managed", "type": "aws_dynamodb_table", "name": "app",
+		 "expressions": {"name": {}, "resource_policy": {}}},
+		{"address": "aws_efs_file_system.data", "mode": "managed", "type": "aws_efs_file_system", "name": "data",
+		 "expressions": {"policy": {}}}
+	]}}
+}`
+
+// TestPolicySources_NewServices checks that this version reads the resource
+// policies of DynamoDB tables and EFS file systems, and resolves each to the
+// resource it attaches to.
+func TestPolicySources_NewServices(t *testing.T) {
+	sources := PolicySources(parseRaw(t, newServicesPlan), nil)
+	var got []string
+	for _, s := range sources {
+		line := s.Address + " " + s.Service
+		if s.Unknown || s.Unread {
+			line += " unknown"
+		}
+		for _, r := range s.Resources {
+			to := r.ARN + r.Value
+			if r.Change != nil {
+				to = r.Change.Address
+			}
+			line += " -> " + to + " " + r.Match.String()
+		}
+		got = append(got, line)
+	}
+	want := []string{
+		`aws_dynamodb_table.app dynamodb -> aws_dynamodb_table.app yes`,
+		`aws_dynamodb_resource_policy.app dynamodb -> arn:aws:dynamodb:us-east-1:123456789012:table/other yes`,
+		`aws_efs_file_system.data elasticfilesystem -> aws_efs_file_system.data yes`,
+		`aws_efs_file_system_policy.data elasticfilesystem -> fs-01234567 yes`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("sources =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// An aws_efs_file_system_policy that sets file_system_id also has a
+// provider-computed file_system_ref, which the plan leaves unknown or empty.
+// The link follows the attribute that gives a value or a reference.
+func TestPolicySources_EFSFileSystemIDWithComputedRef(t *testing.T) {
+	plan := `{
+		"resource_changes": [
+			{"address": "aws_efs_file_system.new", "type": "aws_efs_file_system", "name": "new",
+			 "change": {"actions": ["create"], "after": {"name": "data"}, "after_unknown": {"id": true, "arn": true}}},
+			{"address": "aws_efs_file_system_policy.new", "type": "aws_efs_file_system_policy", "name": "new",
+			 "change": {"actions": ["create"], "after": {"file_system_id": "fs-01234567", "policy": "{}"}, "after_unknown": {"file_system_ref": true}}}
+		],
+		"configuration": {"root_module": {"resources": [
+			{"address": "aws_efs_file_system_policy.new", "mode": "managed", "type": "aws_efs_file_system_policy", "name": "new",
+			 "expressions": {"policy": {}, "file_system_id": {"references": ["aws_efs_file_system.new.id", "aws_efs_file_system.new"]}}}
+		]}}
+	}`
+	sources := PolicySources(parseRaw(t, plan), nil)
+	if len(sources) != 1 {
+		t.Fatalf("got %d sources, want 1", len(sources))
+	}
+	s := sources[0]
+	if s.ResourceUnknown || len(s.Resources) != 1 || s.Resources[0].Value != "fs-01234567" || s.Resources[0].Match != LinkYes {
+		t.Errorf("source = %+v, want a link to fs-01234567", s)
+	}
+}

@@ -226,6 +226,12 @@ type Options struct {
 	// the files of its policy documents. A mapped need on a matching
 	// resource must also pass them.
 	ResourceControlPolicies map[string][]string
+	// ResourceAccounts is the config's resource_accounts map: the ARN of a
+	// resource whose ARN has no account field to the account that holds it.
+	ResourceAccounts map[string]string
+	// ResourcePolicies is the config's resource_policies map: the ARN of a
+	// resource to the file of its resource policy.
+	ResourcePolicies map[string]string
 	// AllowUnresolvedTypes keeps unresolved resource types from failing the
 	// run (--allow-unresolved-types or the allow_unresolved_types config
 	// key). They are still reported.
@@ -431,14 +437,27 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 		if err != nil {
 			return Result{}, err
 		}
+		configPolicies, err := configResourcePolicies(opts.ResourcePolicies)
+		if err != nil {
+			return Result{}, err
+		}
+		resourceAccounts := resourceAccountsConfig(opts.ResourceAccounts)
 		for _, label := range slices.Sorted(maps.Keys(mapped)) {
 			entry := opts.Principals[label]
 			p := principal.Principal{Label: label, Groups: groups, PoliciesOutsidePlan: entry.PoliciesOutsidePlan, ResourcePoliciesOutsidePlan: entry.ResourcePoliciesOutsidePlan, KMSGrantsOutsidePlan: entry.KMSGrantsOutsidePlan, ResourcePolicyIndex: resourceIndex,
+				Account: entry.Account, ResourceAccounts: resourceAccounts, ConfigResourcePolicies: configPolicies,
 				S3Buckets: plan.S3Buckets(in.changes, iam.ResourceARNPatterns)}
 			if entry.Address != "" {
 				change, err := principal.Find(in.changes, label, entry.Address)
 				if err != nil {
 					return Result{}, err
+				}
+				if entry.Account != "" {
+					if arn := change.AttributeValues["arn"]; arn != "" {
+						if parts := strings.SplitN(arn, ":", 6); len(parts) == 6 && parts[4] != entry.Account {
+							return Result{}, fmt.Errorf("principals[%q]: account %q differs from the account of %s (%q)", label, entry.Account, change.Address, arn)
+						}
+					}
 				}
 				p.Change = change
 			} else {

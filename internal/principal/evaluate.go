@@ -54,6 +54,26 @@ type Principal struct {
 	// ResourcePolicyIndex holds the ARN patterns of the plan's resources
 	// whose resource policies the check reads (see ResourcePolicyIndex).
 	ResourcePolicyIndex ResourcePolicyIndex
+	// Account is the account id of the principal from the config (see
+	// Entry.Account). It is used when the plan doesn't know the principal's
+	// ARN, such as for a role that the plan creates.
+	Account string
+	// ResourceAccounts are the accounts that the config gives for resources
+	// whose ARN has no account field, such as an S3 bucket (see CrossAccount).
+	ResourceAccounts []ResourceAccount
+	// ConfigResourcePolicies are the resource policies that the config gives
+	// by resource ARN, such as the policy of a resource in another account
+	// that the plan doesn't contain. They are sources of the principal, after
+	// the sources of the plan and its boundary.
+	ConfigResourcePolicies []plan.PolicySource
+}
+
+// ResourceAccount is the account id of a resource whose ARN has no account
+// field, as the config gives it, and the ARN patterns of the resource and of
+// what it holds, such as the objects of a bucket.
+type ResourceAccount struct {
+	Patterns []string
+	Account  string
 }
 
 // resourceType returns the resource type of the principal: aws_iam_role or
@@ -125,15 +145,20 @@ func (p Principal) Identity() policy.Principal {
 		kind = policy.KindUser
 	}
 	if p.Outside != nil {
-		return policy.Principal{Kind: kind, ARN: p.Outside.ARN, Name: p.Outside.Name, PermissionsBoundary: p.Boundary != nil}
+		return policy.Principal{Kind: kind, ARN: p.Outside.ARN, Name: p.Outside.Name, Account: p.Account, PermissionsBoundary: p.Boundary != nil}
 	}
 	out := policy.Principal{Kind: kind}
-	if p.Change == nil {
-		return out
+	if p.Change != nil {
+		out.ARN = p.Change.AttributeValues["arn"]
+		out.Name = p.Change.AttributeValues["name"]
+		out.Path = p.Change.AttributeValues["path"]
+		out.PermissionsBoundary = p.Change.AttributeValues["permissions_boundary"] != "" || p.Change.Attributes["permissions_boundary"]
 	}
-	out.ARN = p.Change.AttributeValues["arn"]
-	out.Name = p.Change.AttributeValues["name"]
-	out.PermissionsBoundary = p.Change.AttributeValues["permissions_boundary"] != "" || p.Change.Attributes["permissions_boundary"]
+	if out.ARN == "" {
+		// The plan doesn't give the principal's ARN, so the config may give
+		// its account. When the ARN is known it decides the account.
+		out.Account = p.Account
+	}
 	return out
 }
 
@@ -360,11 +385,13 @@ func (x ResourcePolicyIndex) Contains(service, resource string) bool {
 // need anyway (see requiredResourcePolicy). A need of one of these services
 // on a resource outside the plan is an unknown source.
 var resourcePolicyServices = map[string]bool{
-	"secretsmanager": true,
-	"s3":             true,
-	"sqs":            true,
-	"sns":            true,
-	"ecr":            true,
+	"secretsmanager":    true,
+	"s3":                true,
+	"sqs":               true,
+	"sns":               true,
+	"ecr":               true,
+	"dynamodb":          true,
+	"elasticfilesystem": true,
 }
 
 // s3ObjectBucket returns the bucket of the plan that an S3 need acts on the
@@ -541,10 +568,16 @@ type Result struct {
 //
 // It returns an error when the plan shows a policy text that doesn't parse.
 func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusives []plan.Exclusive, strict bool) (Result, error) {
-	if p.Boundary != nil {
-		// The boundary of a principal outside the plan comes from the config,
-		// after the sources of the plan.
-		sources = append(slices.Clone(sources), *p.Boundary)
+	if p.Boundary != nil || len(p.ConfigResourcePolicies) > 0 {
+		sources = slices.Clone(sources)
+		if p.Boundary != nil {
+			// The boundary of a principal outside the plan comes from the
+			// config, after the sources of the plan.
+			sources = append(sources, *p.Boundary)
+		}
+		// The resource policies that the config gives by ARN come next, so
+		// the check reads them as it reads the resource policies of the plan.
+		sources = append(sources, p.ConfigResourcePolicies...)
 	}
 	docs := make([]*policy.Document, len(sources))
 	for i, s := range sources {
@@ -601,7 +634,7 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 		service, _, _ := strings.Cut(action, ":")
 		service = strings.ToLower(service)
 		required := requiresResourcePolicy(action) && resource != "*"
-		cross := crossAccount(identity, resource)
+		cross := crossAccount(identity, resource, p.resourceAccount)
 		twoSided := required || cross
 		found := false
 		for i, s := range sources {
@@ -928,13 +961,40 @@ func requiresResourcePolicy(action string) bool {
 //     bucket through a provider, which may assume a role in another
 //     account, and the plan JSON doesn't say which account a provider alias
 //     uses. So the tool never knows a bucket's account.
-func crossAccount(identity policy.Principal, resource string) bool {
+//
+// The config may give an account that the plan leaves out: the account of
+// the principal (see Principal.Account), and the account of a resource whose
+// ARN has no account field, such as a bucket (see ResourceAccounts). A key of
+// resource_accounts applies when the need's resource provably overlaps one of
+// its patterns (see resourceMatch); when the match isn't provable, the
+// account stays unknown and the same-account rule applies.
+func crossAccount(identity policy.Principal, resource string, accountOf func(string) string) bool {
 	own := identity.Account
 	if own == "" {
 		own = arnAccount(identity.ARN)
 	}
 	other := arnAccount(resource)
+	if other == "" && accountOf != nil {
+		other = accountOf(resource)
+	}
 	return own != "" && other != "" && own != other
+}
+
+// resourceAccount returns the account that the config gives for a resource
+// whose ARN has no account field, or "" when it gives none or the need's
+// resource doesn't provably match one of its patterns.
+func (p Principal) resourceAccount(resource string) string {
+	if resource == "" || resource == "*" {
+		// A need without resources, or on every resource, acts on no one
+		// resource, so no resource account applies to it.
+		return ""
+	}
+	for _, ra := range p.ResourceAccounts {
+		if _, m := resourceMatch(resource, ra.Patterns); m == plan.LinkYes {
+			return ra.Account
+		}
+	}
+	return ""
 }
 
 // arnAccount returns the account id in the account field of an ARN, or ""
@@ -1184,7 +1244,7 @@ func mustParse(text string) *policy.Document {
 func attachedPatterns(typ string, a plan.AttachedResource) []string {
 	switch {
 	case a.ARN != "":
-		return []string{a.ARN}
+		return iam.ARNPatternsOf(a.ARN)
 	case a.Value != "":
 		return iam.LinkValueARNPatterns(typ, a.Value)
 	case a.Change != nil:

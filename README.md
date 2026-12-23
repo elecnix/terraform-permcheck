@@ -870,6 +870,12 @@ whether it's a role or a user, so a `name` entry is a role unless it sets
 `"type": "user"`. The optional `type` is `role` or `user`. An `address` or an
 `arn` already gives the kind.
 
+An `account` key gives the account id of the role or user, which the plan
+does not show when it creates them and AWS assigns the ARN at apply time. With
+the account known, PermCheck can tell when a need crosses accounts (see
+[Needs on a resource in another account](#needs-on-a-resource-in-another-account)).
+On an `arn` entry, `account` must equal the account of the ARN.
+
 An entry may also name policies the plan can't show. `boundary_arn` gives the
 permissions boundary of a role or user outside the plan (see
 [Permissions boundaries](#permissions-boundaries)). `policies_outside_plan`
@@ -883,8 +889,10 @@ that a KMS grant the plan doesn't show may grant the principal's needs (see
 {
   "principals": {
     "ops": { "name": "ops-admin", "boundary_arn": "arn:aws:iam::123456789012:policy/ops-boundary", "policies_outside_plan": true },
-    "task": { "address": "aws_iam_role.task", "resource_policies_outside_plan": true, "kms_grants_outside_plan": true }
-  }
+    "task": { "address": "aws_iam_role.task", "account": "123456789012", "resource_policies_outside_plan": true, "kms_grants_outside_plan": true }
+  },
+  "resource_accounts": { "arn:aws:s3:::partner-data": "444455556666" },
+  "resource_policies": { "arn:aws:s3:::partner-data": "policies/partner-data.json" }
 }
 ```
 
@@ -918,6 +926,12 @@ A run fails with exit code 2 in these cases:
   know.
 - A `boundary_arn` isn't the ARN of an IAM managed policy, or it is on an
   `address` entry, whose boundary the plan shows as `permissions_boundary`.
+- An `account` isn't a 12-digit account id, or it differs from the account of
+  an `arn` entry.
+- A key of `resource_accounts` isn't an ARN with an empty account field and
+  no wildcard, or a value isn't a 12-digit account id.
+- A key of `resource_policies` isn't one ARN without a wildcard, a path is
+  empty, or the policy file can't be read or doesn't parse.
 
 Releases from v0.11.0 on read `principals`. An older release ignores the key and
 checks every need against the `--policy-*` document.
@@ -1138,6 +1152,8 @@ documentation confirms how they combine with identity policies:
 | ECR | `aws_ecr_repository_policy` | [Repository policies vs IAM policies](https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policies.html#repository-policy-vs-iam-policy) |
 | KMS | the `policy` of `aws_kms_key`, `aws_kms_key_policy`, `aws_kms_grant`, and `aws_kms_alias` to find a key from an alias | [Key policies](https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html), [grants](https://docs.aws.amazon.com/kms/latest/developerguide/grants.html) |
 | STS | the `assume_role_policy` of `aws_iam_role`, for `sts:AssumeRole`, `sts:TagSession`, `sts:SetSourceIdentity` and `sts:SetContext` | [Enforcement code logic](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html), [Principal element](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html) |
+| DynamoDB | the `resource_policy` of `aws_dynamodb_table`, `aws_dynamodb_resource_policy` | [Authorization with identity-based and resource-based policies](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/rbac-auth-iam-id-based-policies-DDB.html) |
+| EFS | the `policy` of `aws_efs_file_system`, `aws_efs_file_system_policy` | [Using IAM to control access to file systems](https://docs.aws.amazon.com/efs/latest/ug/iam-access-control-nfs-efs.html) |
 
 The `policy` attribute of a resource such as `aws_sqs_queue` is a source only
 when the configuration writes it. When the configuration leaves it out, the
@@ -1187,6 +1203,10 @@ statement whose `Resource` refers to part of the resource keeps it, and a
 statement on another resource grants nothing. A bucket policy covers the
 bucket and its objects. A statement on `arn:aws:s3:::app-data` grants on the
 bucket only, so it doesn't give `s3:GetObject` on `arn:aws:s3:::app-data/*`.
+A DynamoDB table's resource policy covers the table and its indexes in the
+same way: a statement on the table ARN grants on the table only, and one on
+`arn:aws:dynamodb:us-east-1:123456789012:table/app/index/*` grants on the
+indexes only.
 A statement on `arn:aws:s3:::app-data/*` grants on the objects only, so it
 doesn't give `s3:ListBucket` on the bucket. PermCheck assumes that the
 bucket's account is the owner of each object in it, as the bucket owner
@@ -1412,7 +1432,7 @@ When the plan doesn't contain the resource's policy, PermCheck counts the need
 as covered by default and prints a notice for the resource. Under
 `--strict-resources` it reports the need unverified with the reason
 `cross_account`. A resource policy that PermCheck doesn't read, such as the
-policy of a DynamoDB table, or the trust policy of a role outside the plan,
+policy of an OpenSearch domain, or the trust policy of a role outside the plan,
 gets the `cross_account` reason too:
 
 ```
@@ -1421,8 +1441,28 @@ notice: arn:aws:iam::444455556666:role/deploy is outside the account of "task", 
 
 PermCheck uses the one-account rule when it can't read both accounts. That
 happens when the plan creates the role and AWS assigns its ARN at apply time,
-when the need has no `resources`, and for S3. A bucket ARN has an empty
-account field, and the plan doesn't say which account a provider alias uses.
+when the need has no `resources` or its resource has a wildcard in the account
+field, and for an ARN whose account field is empty, such as an S3 bucket ARN.
+The config supplies the accounts the plan leaves out:
+
+- `account` on a `principals` entry gives the account of its role or user (see
+  [The `principals` map](#the-principals-map)).
+- `resource_accounts` maps the ARN of a resource whose ARN has no account field
+  to its 12-digit account id, such as `{"arn:aws:s3:::app-data": "444455556666"}`.
+  Its key also covers the objects of a bucket.
+- `resource_policies` maps the ARN of a resource to the path of its resource
+  policy file, such as `{"arn:aws:s3:::app-data": "policies/app-data.json"}`.
+  PermCheck reads that file as the resource's whole policy: an `Allow` in it
+  allows the resource side, an explicit `Deny` in it makes the need missing,
+  and a need its statements do not allow has no grant on the resource side.
+  A bucket ARN covers its objects. An IAM role ARN names the role's trust
+  policy, whose needs are the `sts` actions.
+
+The config's resource policies are read with the resource policies of the
+plan (see [Policies PermCheck reads](#policies-permcheck-reads)). Where the
+config leaves an account unknown, the same-account rule applies: the policy
+joins the identity side as a resource policy of the plan does, so an `Allow`
+in it grants and a `Deny` in it overrides.
 
 ##### Assumptions and limits
 
@@ -1517,10 +1557,16 @@ resource that the plan doesn't contain, or whose policy the plan doesn't set,
 PermCheck sees an empty resource policy, and checks the need against the
 identity policies alone. A resource policy set outside the plan can grant a
 need that PermCheck reports as missing, or deny a need that it reports as
-covered. Two inputs narrow that gap. A `data "aws_s3_bucket_policy"` block or a
+covered. The config narrows that gap in three ways. A
+`data "aws_s3_bucket_policy"` block or a
 `data "aws_secretsmanager_secret"` block gives the policy text of a bucket or
 a secret outside the plan, `Deny` statements included (see
-[Policies PermCheck reads](#policies-permcheck-reads)). And
+[Policies PermCheck reads](#policies-permcheck-reads)). `resource_policies`
+gives the policy of any other resource whose ARN it names, and
+`resource_accounts` gives the account of a resource whose ARN has no account
+field, so a need on it gets the cross-account rule (see
+[Needs on a resource in another account](#needs-on-a-resource-in-another-account)).
+And
 `resource_policies_outside_plan` on a `principals` entry says that another
 stack may set the policy of a resource the plan doesn't contain: a need of the
 principal on such a resource, of a service whose resource policies PermCheck
@@ -1684,7 +1730,7 @@ Each entry of `sources` has these fields:
 
 | Field | Value |
 |-------|-------|
-| `address` | the terraform address of the resource that sets the policy. The implicit source of a principal outside the plan has none |
+| `address` | the terraform address of the resource that sets the policy, or the path of the policy file that `resource_policies` names. The implicit source of a principal outside the plan has none |
 | `path` | the attribute path of the policy in that resource, such as `policy` or `inline_policy.0.policy` |
 | `kind` | `identity`, `boundary` or `resource`, or the kind of a limit policy from the config: `scp`, `rcp`, `session_policy` or `vpc_endpoint_policy` |
 | `text` | `known`, or `unknown` for an unknown source |
