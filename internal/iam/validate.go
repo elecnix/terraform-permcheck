@@ -183,6 +183,43 @@ func DefaultFilter() FilterConfig {
 // plus the ones AWS implies (see impliedRequirements). checkChange decides
 // each of them the same way.
 func Validate(changes []*plan.ResourceChange, doc Grants, resolver Resolver, filter FilterConfig) ([]MissingAction, error) {
+	return validate(changes, doc, resolver, filter, nil)
+}
+
+// RequiredAction is an action a run needs, with what the action acts on. It
+// is the requirement the validator checks a policy against, and what the
+// policy format prints.
+type RequiredAction struct {
+	// MissingAction names the action and what needs it. The verdict fields of
+	// MissingAction stay zero: no policy was checked.
+	MissingAction
+	// Resources lists the ARN patterns of the resources the action acts on:
+	// every form of each target's ARN, so a grant on one form covers it. It is
+	// nil when the plan shows no target, and then any Resource grants the
+	// action.
+	Resources []string
+	// EveryResource is set for an action IAM authorizes on Resource "*",
+	// whatever the resource's ARN: only a grant on every resource covers it.
+	EveryResource bool
+}
+
+// Requirements returns the actions the changes need, in the order the report
+// lists them, and the changes whose type no schema source knows. It checks no
+// policy: no action is missing, and the gates and filters decide what is
+// needed exactly as Validate does.
+func Requirements(changes []*plan.ResourceChange, resolver Resolver, filter FilterConfig) (required []RequiredAction, unresolved []MissingAction, err error) {
+	var collected []RequiredAction
+	missing, err := validate(changes, nil, resolver, filter, func(r RequiredAction) { collected = append(collected, r) })
+	if err != nil {
+		return nil, nil, err
+	}
+	return collected, missing, nil
+}
+
+// validate checks the changes against doc and reports the gaps. A nil doc
+// checks no policy: nothing is missing, and every required action goes to
+// collect instead.
+func validate(changes []*plan.ResourceChange, doc Grants, resolver Resolver, filter FilterConfig, collect func(RequiredAction)) ([]MissingAction, error) {
 	var missing []MissingAction
 
 	// Every change, no-op included, can be the target of a reference.
@@ -242,7 +279,7 @@ func Validate(changes []*plan.ResourceChange, doc Grants, resolver Resolver, fil
 		// data-plane or optional is the work, as on a dedicated resource (see
 		// isDedicated).
 		dedicated := isDedicated(schema) || isOwnWork(rc)
-		missing = append(missing, checkChange(rc, paths, doc, dedicated, inPlan, filter)...)
+		missing = append(missing, checkChangeCollecting(rc, paths, doc, dedicated, inPlan, filter, collect)...)
 	}
 
 	return missing, nil
@@ -300,18 +337,52 @@ func operationRequirements(schema *Schema, op string) []Requirement {
 // dependentActions) also needs them, and each one the policy does not grant
 // is a finding of its own that names the action it depends on.
 func checkChange(rc *plan.ResourceChange, reqs []targeted, doc Grants, dedicated bool, inPlan map[string]bool, filter FilterConfig) []MissingAction {
+	return checkChangeCollecting(rc, reqs, doc, dedicated, inPlan, filter, nil)
+}
+
+// checkChangeCollecting is checkChange with a collector for the actions the
+// change requires, before any verdict. A nil doc checks no policy.
+func checkChangeCollecting(rc *plan.ResourceChange, reqs []targeted, doc Grants, dedicated bool, inPlan map[string]bool, filter FilterConfig, collect func(RequiredAction)) []MissingAction {
 	var missing []MissingAction
+	// emit hands collect the actions a kept path requires, with the targets
+	// the validator checks them on. The dependent actions get a record of
+	// their own, on no target: the validator checks them by action alone.
+	emit := func(action string, class Class, gateAttr, dependsOn string, paths []targeted) {
+		if collect == nil {
+			return
+		}
+		r := RequiredAction{MissingAction: MissingAction{
+			Action: action, Service: actionService(action), Class: class,
+			ConditionAttribute: gateAttr, DependsOn: dependsOn,
+		}.on(rc)}
+		seen := map[string]bool{}
+		for _, p := range paths {
+			if p.everyResource {
+				r.EveryResource = true
+				continue
+			}
+			for _, forms := range p.targets {
+				for _, f := range forms {
+					if !seen[f] {
+						seen[f] = true
+						r.Resources = append(r.Resources, f)
+					}
+				}
+			}
+		}
+		collect(r)
+	}
 	// classify decides whether the plan reports an action on its own: some
 	// path's gate holds, no sub-resource owns it, and the filter keeps its
 	// class. It returns the class and the gate attribute the report shows.
-	classify := func(paths actionPaths) (class Class, gateAttr string, kept bool) {
-		action := paths.action
+	// gates are the effective gates of the action, after the hidden-gate
+	// substitution (see withHiddenGates).
+	classify := func(action string, gates []Gate) (class Class, gateAttr string, kept bool) {
 		// An action is needed when the gate of any path that reaches it
 		// holds. A gate holds when its presence test and its change test
 		// both pass. When the plan does not show presence (static HCL
 		// mode) or change (static mode, or a delete with no planned
 		// state), that test passes, so the permission is kept.
-		gates := withHiddenGates(rc.Type, action, paths.gates())
 		needed, gateAttr, bestEffort := evaluateGates(gates, rc)
 		if !needed {
 			return 0, "", false
@@ -348,41 +419,60 @@ func checkChange(rc *plan.ResourceChange, reqs []targeted, doc Grants, dedicated
 	// it, is still reported with its parent.
 	direct := make(map[string]bool, len(groups))
 	for _, g := range groups {
-		if _, _, kept := classify(g); kept {
+		gates, _ := withHiddenGates(rc.Type, g.action, g.gates())
+		if _, _, kept := classify(g.action, gates); kept {
 			direct[g.action] = true
 		}
 	}
 	for _, paths := range groups {
 		action := paths.action
-		class, gateAttr, kept := classify(paths)
+		gates, hidden := withHiddenGates(rc.Type, action, paths.gates())
+		class, gateAttr, kept := classify(action, gates)
 		if !kept {
 			continue
 		}
+		// held are the paths that run for this change: the ones whose gate
+		// holds. When a hidden gate decided the action, every producer path
+		// is ungated and so runs when the action is needed.
+		var held []targeted
+		if hidden {
+			held = paths.paths
+		} else {
+			for _, p := range paths.paths {
+				if p.holds(rc) {
+					held = append(held, p)
+				}
+			}
+		}
+		emit(action, class, gateAttr, "", held)
 
 		// Action coverage, resource-scoped when the target ARN is derivable
 		// from the plan, and condition-scoped when the plan shows the
 		// value of a condition key the policy uses.
-		if verdict := paths.verdict(rc, doc, filter.StrictResources); verdict.Verdict != policy.Covered {
-			m := newFinding(action, class, verdict).on(rc)
-			m.ConditionAttribute = gateAttr
-			if verdict.Verdict == policy.Missing && verdict.Boundary == "" {
-				m.GrantedOn = doc.GrantedResources(action)
+		if doc != nil {
+			if verdict := paths.verdict(rc, doc, filter.StrictResources); verdict.Verdict != policy.Covered {
+				m := newFinding(action, class, verdict).on(rc)
+				m.ConditionAttribute = gateAttr
+				if verdict.Verdict == policy.Missing && verdict.Boundary == "" {
+					m.GrantedOn = doc.GrantedResources(action)
+				}
+				missing = append(missing, m)
 			}
-			missing = append(missing, m)
 		}
 
 		// The dependent actions share the action's gate, class and filter,
 		// whether or not the action itself is granted. One the plan
 		// requires on its own is reported on its own.
-		for _, p := range paths.paths {
-			if !p.holds(rc) {
-				continue
-			}
+		for _, p := range held {
 			for _, dep := range dependenciesOf(p.Requirement) {
 				if direct[dep.Action] {
 					continue
 				}
 				direct[dep.Action] = true
+				emit(dep.Action, class, gateAttr, dep.dependsOn, []targeted{dep})
+				if doc == nil {
+					continue
+				}
 				if verdict := dependencyVerdict(dep.Action, doc, filter.StrictResources); verdict.Verdict != policy.Covered {
 					m := newFinding(dep.Action, class, verdict).on(rc)
 					m.ConditionAttribute = gateAttr

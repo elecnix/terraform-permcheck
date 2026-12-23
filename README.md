@@ -224,6 +224,8 @@ to one inside a nested block. The provider reads a value for it at apply time,
 so PermCheck still requires the permission. An attribute the configuration leaves out
 is unknown only because the provider computes it, so it counts as unset.
 `tags_all` never counts, because it reads as unknown on every taggable resource.
+The `policy` format includes a conditional action, since a plan cannot prove the
+condition is false (see [Printing the policy a run needs](#printing-the-policy-a-run-needs)).
 
 In static HCL mode PermCheck checks each resource block with the attributes
 that block writes, and checks each `data` block for the actions the data
@@ -600,6 +602,9 @@ directory, or pointed at with `--config`):
   ]
 }
 ```
+
+The `policy` format leaves out an action an exclusion matches, since an
+exclusion says the provider does not need it.
 
 - **`permission`** (required) — the IAM action to suppress. Supports glob
   patterns, e.g. `s3:*`.
@@ -1460,6 +1465,10 @@ whose needs are all mapped principals' needs may omit the policy (see
 under (see [Permissions boundaries](#permissions-boundaries)). A boundary
 needs a policy to limit, so it is a usage error without one.
 
+`--format policy` prints the policy a run needs instead of checking one, so it
+needs no policy source and refuses one (see [Printing the policy a run
+needs](#printing-the-policy-a-run-needs)).
+
 ```bash
 # Two attached managed policies and the permissions boundary
 terraform show -json plan.tfplan | terraform-permcheck validate \
@@ -1468,6 +1477,57 @@ terraform show -json plan.tfplan | terraform-permcheck validate \
   --boundary-file deploy_boundary.json \
   --cloud aws
 ```
+
+### Printing the policy a run needs
+
+The `policy` format prints the IAM policy document a run needs, so a user who
+starts from nothing, or who adds a resource type, can attach it to the deploy
+role and refine it. It reads no policy: the run needs no `--policy-file`, and a
+`--policy-file`, `--policy-from-plan-output`, `--policy-from-state-output` or
+`--boundary-file` together with `--format policy` is a usage error with exit
+code 2. The `policy_files` and `boundary_file` keys of the config have no effect
+on it. The document goes to stdout and nothing else does.
+
+```bash
+terraform show -json plan.tfplan | terraform-permcheck validate \
+  --cloud aws --format policy > deploy_policy.json
+terraform-permcheck validate --plan-file plan.json \
+  --policy-file deploy_policy.json --cloud aws
+```
+
+The document holds one `Allow` statement per resource and target. Its `Sid`
+names the terraform address the actions belong to, such as
+`AwsIamRoleBackup`, and its `Resource` lists the ARN patterns the validator
+checks the grant on, such as `arn:*:iam::*:role/app` for a role the plan names.
+An action whose target the plan does not supply, an action IAM authorizes on
+`*`, and a dependent action go to a statement on `*`, as does every action of
+static HCL mode, which has no plan to derive an ARN from. A declared need gets a
+statement named `Needs<Sid>`, such as `NeedsEcrVerify`. A source that needs
+several targets gets one statement per target, and the `Sid` adds the target's
+service, such as `AwsLambdaFunctionFnOnIam` for the role the function passes.
+Within a statement the actions and the resources are sorted and without
+duplicates, and the statements come in `Sid` order, so two runs on one plan
+print the same bytes.
+
+The document covers every change the run checks: resource changes, data source
+reads, import blocks, ephemeral resources in static HCL mode, action
+invocations and `terraform query` list blocks. It leaves out the declared needs
+of a mapped principal, which belong to the role or user the `principals` map
+names, not to the deploy role a policy document is printed for.
+
+The document is a starting point to refine, not a least-privilege review. It
+includes an action the provider calls only under a condition, because a plan
+cannot prove the condition is false, unless `--only-required` drops it. It
+leaves out an action the config excludes, because an exclusion says the
+provider does not need the action, and a create an `out_of_band` declaration
+covers. `--no-filter` adds the optional actions, and `--aws-provider-version`
+picks the provider version the actions come from, as in every other format.
+
+A run that needs no action prints a document with an empty `Statement` list,
+which says the run needs nothing. A run with a resource type no schema source
+knows still prints the document, names the type on stderr, and exits 1, since
+the document grants nothing for it. `--allow-unresolved-types` lets that run
+exit 0.
 
 ### Flags of `validate`
 
@@ -1481,7 +1541,7 @@ terraform show -json plan.tfplan | terraform-permcheck validate \
 | `--policy-from-state-output` | none | Read the policy from the state output with this name |
 | `--state-file` | stdin | Path to the state JSON from `terraform show -json`, or `-` for stdin. Used with `--policy-from-state-output`. The plan and the state can't both come from stdin |
 | `--terraform-root` | none | Terraform root directory. Adds file and line numbers to `github-annotations` and `json` findings. The file paths are relative to the repository root, so GitHub places the annotation on the file it names. Without `--plan-file`, it turns on static HCL mode, which reads the `.tf` files and the `.tfquery.hcl` query files under the root |
-| `--format` | `text` | Output format: `text`, `github-annotations`, or `json` |
+| `--format` | `text` | Output format: `text`, `github-annotations`, `json`, or `policy` (see [Printing the policy a run needs](#printing-the-policy-a-run-needs)) |
 | `--exit-zero` | `false` | Exit 0 even when gaps are found (warn, don't fail) |
 | `--only-required` | `false` | Report only unconditional `[required]` permissions, and drop `[conditional: ...]` ones |
 | `--no-filter` | `false` | Report every permission the schema sources list, including `[optional]` ones |
@@ -1500,6 +1560,7 @@ terraform show -json plan.tfplan | terraform-permcheck validate \
 | `text` | The all-clear line | Findings, the summary line, the notices of a run with mapped principals, and the blocks no call creates |
 | `github-annotations` | Annotations, the summary line and the all-clear line | The notices of a run with mapped principals |
 | `json` | The JSON report | Nothing |
+| `policy` | The IAM policy document the run needs | The note naming a resource type no schema source knows, which the document grants nothing for |
 
 Error messages, usage errors and warnings, such as a file map that
 `--terraform-root` can't build, go to stderr in every format. The notices of
@@ -1512,8 +1573,8 @@ print to stdout.
 
 | Code | Meaning |
 |------|---------|
-| 0 | All permissions covered, `--exit-zero` was set, or help was printed |
-| 1 | Permission gaps found, including unverified findings under `--strict-resources` and unresolved resource types. The findings go to the stream that [Output streams](#output-streams) gives for the format |
+| 0 | All permissions covered, `--exit-zero` was set, a `policy` run printed its document for resolved resource types, or help was printed |
+| 1 | Permission gaps found, including unverified findings under `--strict-resources` and unresolved resource types, or a `policy` run printed its document while a resource type stayed unresolved. The findings go to the stream that [Output streams](#output-streams) gives for the format |
 | 2 | Usage error, invalid input or configuration, or a schema lookup that still failed after retries (network error, timeout, HTTP 5xx or 429) |
 
 ### Embedded permissions table

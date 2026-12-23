@@ -1,0 +1,7 @@
+--- stdout ---
+{
+  "Version": "2012-10-17",
+  "Statement": []
+}
+--- stderr ---
+Note: no permission data for resource type aws_new_thing (aws_new_thing.a, aws_new_thing.b["k"]); the document grants nothing for it.

@@ -24,15 +24,16 @@ const (
 	Text              Format = "text"
 	GitHubAnnotations Format = "github-annotations"
 	JSON              Format = "json"
+	Policy            Format = "policy"
 )
 
 // ParseFormat returns the Format named s, or an error when s names none.
 func ParseFormat(s string) (Format, error) {
 	switch f := Format(s); f {
-	case Text, GitHubAnnotations, JSON:
+	case Text, GitHubAnnotations, JSON, Policy:
 		return f, nil
 	}
-	return "", fmt.Errorf("unsupported format %q (supported: text, github-annotations, json)", s)
+	return "", fmt.Errorf("unsupported format %q (supported: text, github-annotations, json, policy)", s)
 }
 
 // finding is a missing action with its file location resolved.
@@ -134,6 +135,10 @@ type Report struct {
 	// no ephemeral resource, so no ephemeral block was checked. The text
 	// report says so and points at static HCL mode.
 	ephemeralHidden bool
+
+	// required are the actions the run needs, which the policy format
+	// prints. It is set only when the run asked for them.
+	required []iam.RequiredAction
 }
 
 // New builds the report of res. locations gives the file and line of each
@@ -142,7 +147,8 @@ type Report struct {
 func New(res check.Result, locations Locations, showExcluded bool) *Report {
 	r := &Report{checked: res.Checked, label: res.Label, needs: res.Needs, unresolvedAllowed: res.UnresolvedAllowed, hasGaps: res.HasGaps(),
 		principals: res.Principals, resourcesSkipped: res.PlanResourcesSkipped, skipped: res.Skipped,
-		outOfBand: res.OutOfBand, ephemeralHidden: res.EphemeralNotVisible}
+		outOfBand: res.OutOfBand, ephemeralHidden: res.EphemeralNotVisible,
+		required: res.Required}
 	locate := func(m iam.MissingAction) finding {
 		f := finding{MissingAction: m}
 		if loc, ok := locations.Of(m); ok {
@@ -191,14 +197,20 @@ func New(res check.Result, locations Locations, showExcluded bool) *Report {
 // prints the all-clear line, even when the type is allowed or excluded: the
 // tool did not check that type.
 //
-// Every format but json starts stderr with the notices of a run with mapped
-// principals (see notices). The json report carries the same facts in its
-// policy_sources and plan_resources_skipped keys.
+// Every format but json and policy starts stderr with the notices of a run
+// with mapped principals (see notices). The json report carries the same
+// facts in its policy_sources and plan_resources_skipped keys, and the policy
+// format reads no policy and checks no mapped need. The policy format prints
+// the policy document on stdout and nothing on stderr but the note naming the
+// resource types it grants nothing for.
 func (r *Report) Write(f Format, stdout, stderr io.Writer) {
-	if f != JSON {
+	if f != JSON && f != Policy {
 		fmt.Fprint(stderr, r.notices())
 	}
 	switch f {
+	case Policy:
+		fmt.Fprint(stdout, r.policy())
+		fmt.Fprint(stderr, r.unresolvedPolicyNote())
 	case JSON:
 		fmt.Fprint(stdout, r.json())
 	case GitHubAnnotations:

@@ -48,7 +48,7 @@ func ValidateOutOfBand(rules []OutOfBand) error {
 // resource, not that it never touches it.
 func ApplyOutOfBand(missing []MissingAction, rules []OutOfBand) (kept []MissingAction, outOfBand []ExcludedAction) {
 	for _, m := range missing {
-		if o, ok := matchOutOfBand(m, rules); ok {
+		if o, ok := MatchOutOfBand(m, rules); ok {
 			outOfBand = append(outOfBand, ExcludedAction{MissingAction: m, Reason: o.Reason})
 			continue
 		}
@@ -57,8 +57,8 @@ func ApplyOutOfBand(missing []MissingAction, rules []OutOfBand) (kept []MissingA
 	return kept, outOfBand
 }
 
-// matchOutOfBand returns the first declaration that covers m's create, if any.
-func matchOutOfBand(m MissingAction, rules []OutOfBand) (OutOfBand, bool) {
+// MatchOutOfBand returns the first declaration that covers m's create, if any.
+func MatchOutOfBand(m MissingAction, rules []OutOfBand) (OutOfBand, bool) {
 	if m.Change != "create" || m.Need != "" {
 		return OutOfBand{}, false
 	}

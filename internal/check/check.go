@@ -225,6 +225,11 @@ type Options struct {
 	// run (--allow-unresolved-types or the allow_unresolved_types config
 	// key). They are still reported.
 	AllowUnresolvedTypes bool
+	// RequirementsOnly fills Result.Required with the actions the run needs
+	// and checks no policy: Result.Missing stays empty, the policy is never
+	// loaded, and the needs of mapped principals are left out, since those
+	// belong to another role. The policy format (--format policy) sets it.
+	RequirementsOnly bool
 }
 
 // Result is the outcome of a check, ready for the report layer.
@@ -265,6 +270,10 @@ type Result struct {
 	// JSON lists no ephemeral resource, so it checked no ephemeral block.
 	// Static HCL mode checks them.
 	EphemeralNotVisible bool
+	// Required are the actions the run needs, after the config's exclusions
+	// and out_of_band declarations. It is set only when
+	// Options.RequirementsOnly asks for it.
+	Required []iam.RequiredAction
 }
 
 // Skipped is a resource block that no module call creates.
@@ -362,6 +371,11 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 	mapped := map[string][]iam.Need{}
 	for _, n := range selected {
 		if _, ok := opts.Principals[n.Principal]; ok {
+			// A mapped need belongs to its principal's role, not to the role
+			// a policy document is printed for.
+			if opts.RequirementsOnly {
+				continue
+			}
 			mapped[n.Principal] = append(mapped[n.Principal], n)
 		} else {
 			needs = append(needs, n)
@@ -371,7 +385,7 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 		label := slices.Sorted(maps.Keys(mapped))[0]
 		return Result{}, fmt.Errorf("principal %q is mapped in the config's principals, and static HCL mode has no plan to read its policies from: pass --plan-file, or select an unmapped principal with --principal", label)
 	}
-	if loadPolicy == nil && len(needs) > 0 {
+	if loadPolicy == nil && len(needs) > 0 && !opts.RequirementsOnly {
 		return Result{}, fmt.Errorf("one of --policy-file, --policy-from-plan-output, or --policy-from-state-output is required")
 	}
 
@@ -381,13 +395,16 @@ func Run(in Input, loadPolicy func() (Documents, error), opts Options) (Result, 
 	}
 
 	var missing []iam.MissingAction
-	if loadPolicy == nil {
+	switch {
+	case opts.RequirementsOnly:
+		missing, err = checkRequirements(in, needs, opts, &res)
+	case loadPolicy == nil:
 		res.PlanResourcesSkipped = true
-	} else {
+	default:
 		missing, err = checkPolicy(in, loadPolicy, needs, opts, &res)
-		if err != nil {
-			return Result{}, err
-		}
+	}
+	if err != nil {
+		return Result{}, err
 	}
 
 	if len(mapped) > 0 {
@@ -485,13 +502,9 @@ func checkPolicy(in Input, loadPolicy func() (Documents, error), needs []iam.Nee
 	}
 	resolver = newMemoResolver(resolver)
 
-	changes := in.changes
-	res.Checked = countResources(changes)
-	if in.static {
-		changes, res.Checked, res.Skipped, err = staticChanges(in.blocks, resolver)
-		if err != nil {
-			return nil, err
-		}
+	changes, err := changesFor(in, resolver, res)
+	if err != nil {
+		return nil, err
 	}
 
 	missing, err := iam.Validate(changes, grantor, resolver, opts.Filter.config())
@@ -499,25 +512,90 @@ func checkPolicy(in Input, loadPolicy func() (Documents, error), needs []iam.Nee
 		return nil, err
 	}
 	if !in.static {
-		// A resource whose type no source knows is not checked, as in static
-		// mode, whether or not an exclusion hides it.
-		unresolved := make(map[string]bool)
-		for _, m := range missing {
-			if m.Unresolved {
-				unresolved[m.ResourceType] = true
-			}
-		}
-		if len(unresolved) > 0 {
-			var resolved []*plan.ResourceChange
-			for _, rc := range changes {
-				if !unresolved[rc.Type] {
-					resolved = append(resolved, rc)
-				}
-			}
-			res.Checked = countResources(resolved)
-		}
+		dropUnresolvedFromChecked(changes, missing, res)
 	}
 	return append(missing, iam.CheckNeedsWith(needs, func(string, string) iam.Grants { return grantor }, opts.Filter.StrictResources)...), nil
+}
+
+// dropUnresolvedFromChecked takes the changes whose type no schema source
+// knows out of the checked count of a plan-mode run: a type that was not
+// resolved was not checked, whether or not a config exclusion hides it. Static
+// mode leaves an unresolved type out of the count already (see staticChanges).
+func dropUnresolvedFromChecked(changes []*plan.ResourceChange, missing []iam.MissingAction, res *Result) {
+	unresolved := make(map[string]bool)
+	for _, m := range missing {
+		if m.Unresolved {
+			unresolved[m.ResourceType] = true
+		}
+	}
+	if len(unresolved) == 0 {
+		return
+	}
+	var resolved []*plan.ResourceChange
+	for _, rc := range changes {
+		if !unresolved[rc.Type] {
+			resolved = append(resolved, rc)
+		}
+	}
+	res.Checked = countResources(resolved)
+}
+
+// changesFor returns the changes to check and sets the checked count, and in
+// static mode the skipped blocks. Static mode resolves every type before
+// validation, so an unknown type is reported once per block.
+func changesFor(in Input, resolver iam.Resolver, res *Result) ([]*plan.ResourceChange, error) {
+	changes := in.changes
+	res.Checked = countResources(changes)
+	if in.static {
+		var err error
+		changes, res.Checked, res.Skipped, err = staticChanges(in.blocks, resolver)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return changes, nil
+}
+
+// checkRequirements fills res.Required with the actions the input and the
+// unmapped needs require, after the config's exclusions and out_of_band
+// declarations, and returns the unresolved resource types as findings. It
+// checks no policy.
+func checkRequirements(in Input, needs []iam.Need, opts Options, res *Result) ([]iam.MissingAction, error) {
+	resolver := opts.Resolver
+	if resolver == nil {
+		resolver = ResolverFor(SourceEmbedded, "")
+	}
+	resolver = newMemoResolver(resolver)
+
+	changes, err := changesFor(in, resolver, res)
+	if err != nil {
+		return nil, err
+	}
+	required, unresolved, err := iam.Requirements(changes, resolver, opts.Filter.config())
+	if err != nil {
+		return nil, err
+	}
+	required = append(required, iam.RequiredNeeds(needs)...)
+	// An exclusion says the provider does not need the action, and an
+	// out_of_band declaration says this principal never creates the
+	// resource, so neither action belongs in the policy a run prints.
+	kept := make([]iam.RequiredAction, 0, len(required))
+	for _, r := range required {
+		if _, ok := iam.MatchExclusion(r.MissingAction, opts.Exclusions); ok {
+			continue
+		}
+		if in.static {
+			if _, ok := iam.MatchOutOfBand(r.MissingAction, opts.OutOfBand); ok {
+				continue
+			}
+		}
+		kept = append(kept, r)
+	}
+	res.Required = kept
+	if !in.static {
+		dropUnresolvedFromChecked(changes, unresolved, res)
+	}
+	return unresolved, nil
 }
 
 // memoResolver remembers each lookup of a run, error included, so a type

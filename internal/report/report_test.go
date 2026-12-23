@@ -136,12 +136,12 @@ func TestSource(t *testing.T) {
 }
 
 func TestParseFormat(t *testing.T) {
-	for _, s := range []string{"text", "github-annotations", "json"} {
+	for _, s := range []string{"text", "github-annotations", "json", "policy"} {
 		if f, err := ParseFormat(s); err != nil || string(f) != s {
 			t.Errorf("ParseFormat(%q) = %q, %v", s, f, err)
 		}
 	}
-	if _, err := ParseFormat("sarif"); err == nil || err.Error() != `unsupported format "sarif" (supported: text, github-annotations, json)` {
+	if _, err := ParseFormat("sarif"); err == nil || err.Error() != `unsupported format "sarif" (supported: text, github-annotations, json, policy)` {
 		t.Errorf("ParseFormat(sarif) error = %v", err)
 	}
 }

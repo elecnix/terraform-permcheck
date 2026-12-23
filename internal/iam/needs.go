@@ -102,6 +102,53 @@ func SelectNeeds(needs []Need, principal string, mapped map[string]bool) ([]Need
 	return out, nil
 }
 
+// RequiredNeeds returns the actions the needs require, one entry per action
+// and resource, in the order CheckNeedsWith checks them, with the sid of the
+// need that requires them. A need with no resources and a dependent action
+// carry no target, and "*" marks a need on every resource. No policy is
+// consulted.
+func RequiredNeeds(needs []Need) []RequiredAction {
+	var out []RequiredAction
+	for _, n := range needs {
+		base := MissingAction{Need: n.Sid, Reason: n.Reason, Class: ClassManagement}
+		add := func(action, resource string, everyResource bool, dependsOn string) {
+			m := base
+			m.Action = action
+			m.Service = actionService(action)
+			m.NeedResource = resource
+			m.DependsOn = dependsOn
+			out = append(out, RequiredAction{MissingAction: m, EveryResource: everyResource})
+		}
+		for _, action := range n.Actions {
+			if len(n.Resources) == 0 {
+				add(action, "", false, "")
+				continue
+			}
+			for _, r := range n.Resources {
+				if r == "*" {
+					add(action, r, true, "")
+				} else {
+					add(action, r, false, "")
+				}
+			}
+		}
+		listed := make(map[string]bool, len(n.Actions))
+		for _, action := range n.Actions {
+			listed[action] = true
+		}
+		for _, action := range n.Actions {
+			for _, dep := range dependentActions[action] {
+				if listed[dep.action] {
+					continue
+				}
+				listed[dep.action] = true
+				add(dep.action, "", false, action)
+			}
+		}
+	}
+	return out
+}
+
 // Grants decides whether a principal's policies grant an action. A
 // *policy.Document is one: the policy a run reads from its --policy-*
 // source. The policy set of a mapped principal is another.
