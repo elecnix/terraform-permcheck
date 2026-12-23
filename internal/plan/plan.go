@@ -16,9 +16,10 @@ type ResourceChange struct {
 	ModuleAddress string
 	// Type is the terraform type: the resource type, e.g. "aws_backup_vault",
 	// for a data source read "data." followed by the data source type, e.g.
-	// "data.aws_secretsmanager_secret_version", and for an ephemeral
-	// resource open "ephemeral." followed by its type, e.g.
-	// "ephemeral.aws_kms_secrets", so the three kinds never collide when two
+	// "data.aws_secretsmanager_secret_version", for an ephemeral resource
+	// open "ephemeral." followed by its type, e.g. "ephemeral.aws_kms_secrets",
+	// and for an action "action." followed by the action type, e.g.
+	// "action.aws_lambda_invoke", so the four kinds never collide when two
 	// share a type name. A plan that terraform wrote carries no ephemeral
 	// change (see Open): its type appears in static HCL mode only.
 	Type string
@@ -27,7 +28,8 @@ type ResourceChange struct {
 	// `module.a["x"].aws_iam_role.r[0]`. It is empty when the source has
 	// none (static HCL mode).
 	Address string
-	// Change is "create", "update", "delete", Import, or NoOp. A replace
+	// Change is "create", "update", "delete", Import, Read, Open, Invoke, or
+	// NoOp. A replace
 	// becomes two changes, a delete that reads the prior state and a create
 	// that reads the planned state, in the order terraform runs them. An
 	// import becomes an Import change, ahead of any update or replace the
@@ -102,6 +104,15 @@ const Import = "import"
 // caller's credentials, so the change needs the type's read permissions.
 const Read = "read"
 
+// Invoke is the Change of an action: terraform invokes one during the apply
+// when a resource's lifecycle action_trigger names it, or from the command
+// line with terraform plan -invoke, and the invoke calls the provider's
+// Invoke method with the caller's credentials, so the change needs the type's
+// invoke permissions. Terraform lists each action it will invoke in the
+// plan's action_invocations, and one it defers to the apply in
+// deferred_action_invocations (see testdata/action_capture).
+const Invoke = "invoke"
+
 // Open is the Change of an ephemeral resource: terraform opens one during the
 // plan when it can and otherwise during the apply, and the open calls the
 // provider's Open method with the caller's credentials, so the change needs
@@ -138,9 +149,32 @@ func (rc *ResourceChange) InstanceName() string {
 
 // tfPlanJSON mirrors the subset of `terraform show -json plan.tfplan` we need.
 type tfPlanJSON struct {
-	ResourceChanges []tfResourceChange `json:"resource_changes"`
-	Configuration   *tfConfiguration   `json:"configuration"`
-	PriorState      *tfPriorState      `json:"prior_state"`
+	ResourceChanges           []tfResourceChange           `json:"resource_changes"`
+	ActionInvocations         []tfActionInvocation         `json:"action_invocations"`
+	DeferredActionInvocations []tfDeferredActionInvocation `json:"deferred_action_invocations"`
+	Configuration             *tfConfiguration             `json:"configuration"`
+	PriorState                *tfPriorState                `json:"prior_state"`
+}
+
+// tfActionInvocation mirrors one entry of the plan's action_invocations, which
+// lists each action terraform will invoke: one a resource's lifecycle
+// action_trigger runs, one the -invoke flag names, and one deferred to the
+// apply in deferred_action_invocations. config_values holds the config block's
+// values, top-level, as terraform resolved them.
+type tfActionInvocation struct {
+	Address       string          `json:"address"`
+	Type          string          `json:"type"`
+	Name          string          `json:"name"`
+	ConfigValues  json.RawMessage `json:"config_values"`
+	ConfigUnknown json.RawMessage `json:"config_unknown"`
+}
+
+// tfDeferredActionInvocation mirrors one entry of the plan's
+// deferred_action_invocations, whose reason says why terraform could not decide
+// the invocation during the plan.
+type tfDeferredActionInvocation struct {
+	Reason           string             `json:"reason"`
+	ActionInvocation tfActionInvocation `json:"action_invocation"`
 }
 
 // tfPriorState mirrors the prior_state section of a plan, which holds the
@@ -307,7 +341,63 @@ func Parse(raw []byte, prefix string) ([]*ResourceChange, error) {
 		}
 	}
 	changes = append(changes, priorStateReads(plan.PriorState, prefix, configs, deferred)...)
+	for _, inv := range plan.ActionInvocations {
+		if rc, ok := actionChange(inv, prefix); ok {
+			changes = append(changes, rc)
+		}
+	}
+	for _, d := range plan.DeferredActionInvocations {
+		if rc, ok := actionChange(d.ActionInvocation, prefix); ok {
+			changes = append(changes, rc)
+		}
+	}
 	return changes, nil
+}
+
+// actionChange builds the invoke change of one action invocation. An action
+// the plan does not invoke, such as a declared action block no action_trigger
+// references and no -invoke flag names, is in the configuration section only
+// and yields no change: applying this plan runs none of its calls. An action's
+// config values are the state its gates read, and the configuration section
+// does not carry the action's expressions, so Configured stays nil and a value
+// guard falls back to presence.
+func actionChange(inv tfActionInvocation, prefix string) (*ResourceChange, bool) {
+	if inv.Type == "" {
+		return nil, false
+	}
+	if prefix != "" && !strings.HasPrefix(inv.Type, prefix) {
+		return nil, false
+	}
+	module, _ := splitActionAddress(inv.Address)
+	values, hasValues := stateFields(inv.ConfigValues)
+	unknown, _ := stateFields(inv.ConfigUnknown)
+	return &ResourceChange{
+		ModuleAddress:     module,
+		Type:              "action." + inv.Type,
+		Name:              inv.Name,
+		Address:           inv.Address,
+		Change:            Invoke,
+		Attributes:        attributePresence(values, hasValues, unknown, nil),
+		ChangedAttributes: map[string]bool{},
+		AttributeValues:   attributeStringValues(values, hasValues),
+	}, true
+}
+
+// splitActionAddress splits an action instance address into its module
+// address and the action part: module.m.action.aws_sns_publish.mod has module
+// address module.m, and action.aws_lambda_invoke.each["a"] has none.
+func splitActionAddress(addr string) (module, action string) {
+	i := strings.Index(addr, "action.")
+	if i < 0 {
+		return "", addr
+	}
+	if i == 0 {
+		return "", addr
+	}
+	if !strings.HasSuffix(addr[:i], ".") {
+		return "", addr
+	}
+	return strings.TrimSuffix(addr[:i], "."), addr[i:]
 }
 
 // priorStateReads returns the data source reads the plan made from prior_state,

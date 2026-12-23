@@ -6,6 +6,110 @@
     "6": "v6.72.0"
   },
   "resources": {
+    "action.aws_cloudfront_create_invalidation": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"cloudfront:CreateInvalidation"},
+          {"action":"cloudfront:GetInvalidation"},
+          {"action":"cloudfront:GetDistribution"}
+        ]
+      }
+    },
+    "action.aws_codebuild_start_build": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"codebuild:StartBuild"},
+          {"action":"codebuild:BatchGetBuilds"}
+        ]
+      }
+    },
+    "action.aws_dms_start_replication_task_assessment_run": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"dms:StartReplicationTaskAssessmentRun"},
+          {"action":"dms:DescribeReplicationTaskAssessmentRuns"}
+        ]
+      }
+    },
+    "action.aws_dynamodb_create_backup": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"dynamodb:CreateBackup"},
+          {"action":"dynamodb:DescribeBackup"}
+        ]
+      }
+    },
+    "action.aws_ec2_stop_instance": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"ec2:StopInstances"},
+          {"action":"ec2:DescribeInstances"}
+        ]
+      }
+    },
+    "action.aws_elasticache_apply_service_update": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"elasticache:BatchApplyUpdateAction"},
+          {"action":"elasticache:DescribeUpdateActions"}
+        ]
+      }
+    },
+    "action.aws_events_put_events": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"events:PutEvents"}
+        ]
+      }
+    },
+    "action.aws_lambda_invoke": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"lambda:InvokeFunction"}
+        ]
+      }
+    },
+    "action.aws_ses_send_email": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"ses:SendEmail"}
+        ]
+      }
+    },
+    "action.aws_sfn_start_execution": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"states:StartExecution"}
+        ]
+      }
+    },
+    "action.aws_sns_publish": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"sns:Publish"}
+        ]
+      }
+    },
+    "action.aws_transcribe_start_transcription_job": {
+      "providers": ["6"],
+      "ops": {
+        "invoke": [
+          {"action":"transcribe:StartTranscriptionJob"},
+          {"action":"transcribe:GetTranscriptionJob"}
+        ]
+      }
+    },
     "aws_accessanalyzer_analyzer": {
       "ops": {
         "create": [

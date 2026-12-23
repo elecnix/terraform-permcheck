@@ -82,6 +82,9 @@ var resourceRules = map[string]resourceRule{
 	// An invocation is its own target. A qualifier the plan sets, version or
 	// alias, is part of the ARN IAM checks the invoke against.
 	"aws_lambda_invocation": {targets: ownTarget(lambdaInvocationARNPatterns)},
+	// The aws_lambda_invoke action is the same call on the function its config
+	// names: lambda:InvokeFunction on function:<name>[:<qualifier>].
+	"action.aws_lambda_invoke": {targets: ownTarget(lambdaInvocationARNPatterns)},
 
 	"aws_lambda_function":          {passesRole: []string{"role"}, passedToService: "lambda.amazonaws.com"},
 	"aws_sfn_state_machine":        {passesRole: []string{"role_arn"}, passedToService: "states.amazonaws.com"},

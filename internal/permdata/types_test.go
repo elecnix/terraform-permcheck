@@ -146,3 +146,77 @@ func TestEmbedded_DataSourceCoverage(t *testing.T) {
 		}
 	}
 }
+
+// TestEmbedded_ActionInvoke checks that the embedded table holds the
+// provider's action types under an "action." key, with the IAM action its
+// Invoke method makes, that the two provider generations are kept apart (only
+// 6.x has actions), and that an action never collides with a resource data
+// source or ephemeral resource.
+func TestEmbedded_ActionInvoke(t *testing.T) {
+	s, err := Embedded().Resolve("action.aws_lambda_invoke")
+	if err != nil {
+		t.Fatalf("Resolve(action.aws_lambda_invoke): %v", err)
+	}
+	if got := s.Actions("invoke"); !contains(got, "lambda:InvokeFunction") {
+		t.Errorf("invoke = %v, want lambda:InvokeFunction", got)
+	}
+	if ops := len(s.Ops); ops != 1 {
+		t.Errorf("ops = %v, want invoke only", s.Ops)
+	}
+
+	publish, err := Embedded().Resolve("action.aws_sns_publish")
+	if err != nil {
+		t.Fatalf("Resolve(action.aws_sns_publish): %v", err)
+	}
+	if got := publish.Actions("invoke"); !contains(got, "sns:Publish") {
+		t.Errorf("invoke = %v, want sns:Publish", got)
+	}
+
+	// The aws_lambda_invoke action is not the aws_lambda_invocation ephemeral
+	// resource; they keep separate keys and operations.
+	ephemeral, err := Embedded().Resolve("ephemeral.aws_lambda_invocation")
+	if err != nil {
+		t.Fatalf("Resolve(ephemeral.aws_lambda_invocation): %v", err)
+	}
+	if ephemeral.TypeName != "ephemeral.aws_lambda_invocation" || ephemeral.Ops["invoke"] != nil {
+		t.Errorf("ephemeral.aws_lambda_invocation = %+v, want an open-only ephemeral entry", ephemeral)
+	}
+
+	tbl, err := Embedded().Table()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		ref   string
+		total int
+	}{
+		{"v6.72.0", 12},
+		{"v5.100.0", 0},
+	} {
+		n := 0
+		for key, s := range tbl.Schemas[tc.ref] {
+			if !strings.HasPrefix(key, "action.") {
+				continue
+			}
+			n++
+			if reqs, ok := s.Requirements("invoke"); !ok {
+				t.Errorf("%s %s: no invoke operation", tc.ref, key)
+			} else if len(reqs) == 0 {
+				t.Errorf("%s %s: empty invoke", tc.ref, key)
+			}
+		}
+		if n != tc.total {
+			t.Errorf("%s holds %d action types, want %d", tc.ref, n, tc.total)
+		}
+	}
+	// Every action type of v6.72.0 is marked provider 6 only, so a root
+	// locked to 5.x resolves none of them.
+	for key := range tbl.Schemas["v6.72.0"] {
+		if !strings.HasPrefix(key, "action.") {
+			continue
+		}
+		if _, ok := tbl.Schemas["v5.100.0"][key]; ok {
+			t.Errorf("v5.100.0 holds %s, want no action entry", key)
+		}
+	}
+}
