@@ -158,11 +158,11 @@ type PolicyLink struct {
 	// such as the roles of an aws_iam_policy_attachment. It is nil when the
 	// attribute isn't a list, or when terraform computes it at apply time.
 	Values []string
-	// Outside is true for a source that the config attaches to the role or
-	// user outside the plan that its entry names, such as the boundary of
-	// its boundary_arn. Match reports LinkNo for it, and MatchOutside
-	// reports LinkYes.
-	Outside bool
+	// Outside names the role or user outside the plan that the config
+	// attaches the source to, such as the boundary of its boundary_arn.
+	// Match reports LinkNo for it, and MatchOutside reports LinkYes for that
+	// principal only.
+	Outside *OutsidePrincipal
 }
 
 // LinkMatch is the answer to whether a policy source attaches to a
@@ -201,7 +201,7 @@ func (m LinkMatch) String() string {
 // only when the known values agree, and it is undecidable when a value is
 // unknown.
 func (l PolicyLink) Match(p *ResourceChange) LinkMatch {
-	if l.Outside || p == nil || p.Type != l.Type {
+	if l.Outside != nil || p == nil || p.Type != l.Type {
 		return LinkNo
 	}
 	if l.Self != "" {
@@ -650,9 +650,9 @@ func dataPolicySources(data []DataSource) []PolicySource {
 			Resources: []AttachedResource{attached},
 			Unknown:   d.Deferred || d.Values[address] == "",
 		}
-		if !src.Unknown && attached.Match == LinkMaybe {
+		if attached.Match == LinkMaybe {
 			// The data source doesn't say which resource its policy belongs
-			// to.
+			// to, so it may attach to any resource of its type.
 			src.ResourceUnknown = true
 		}
 		if !d.Deferred && src.Text == "" {

@@ -152,6 +152,17 @@
               ]
             }
           }
+        },
+        {
+          "address": "aws_s3_bucket_ownership_controls.logs",
+          "mode": "managed",
+          "type": "aws_s3_bucket_ownership_controls",
+          "name": "logs",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {},
+            "rule": {}
+          }
         }
       ]
     }

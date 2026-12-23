@@ -88,11 +88,30 @@ func ownershipOfBucket(bucket, controls *ResourceChange) LinkMatch {
 	if l.Value == "" {
 		return LinkMaybe
 	}
-	known := bucket.AttributeValues["bucket"]
-	if known == "" && !strings.HasPrefix(l.Value, "arn:") {
-		return LinkMaybe
+	if strings.HasPrefix(l.Value, "arn:") {
+		if arn := bucket.AttributeValues["arn"]; arn != "" {
+			if strings.EqualFold(l.Value, arn) {
+				return LinkYes
+			}
+			return LinkNo
+		}
+		// A bucket ARN is arn:partition:s3:::name. The plan may know the
+		// bucket's name when it doesn't know its ARN yet.
+		parts := strings.SplitN(l.Value, ":", 6)
+		name := bucket.AttributeValues["bucket"]
+		switch {
+		case len(parts) != 6 || parts[0] != "arn" || parts[2] != "s3" || parts[3] != "" || parts[4] != "", name == "":
+			return LinkMaybe
+		case strings.EqualFold(parts[5], name):
+			return LinkYes
+		}
+		return LinkNo
 	}
-	if l.Value == known || l.Value == bucket.AttributeValues["arn"] {
+	known := bucket.AttributeValues["bucket"]
+	switch {
+	case known == "":
+		return LinkMaybe
+	case l.Value == known:
 		return LinkYes
 	}
 	return LinkNo

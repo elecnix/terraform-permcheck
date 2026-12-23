@@ -36,11 +36,21 @@ func TestMatchOutside(t *testing.T) {
 		{"a list without the name", PolicyLink{Type: "aws_iam_role", Values: []string{"app-task"}}, byName, LinkNo},
 		{"the inline policy of a role of the plan", PolicyLink{Type: "aws_iam_role", Self: "aws_iam_role.task"}, byName, LinkNo},
 		{"a user link", PolicyLink{Type: "aws_iam_user", Value: "ops-admin"}, byName, LinkNo},
+		{"a link the config attaches to this outside principal", PolicyLink{Type: "aws_iam_role", Outside: &byName}, byName, LinkYes},
+		{"a link the config attaches to another outside principal", PolicyLink{Type: "aws_iam_role", Outside: &OutsidePrincipal{Type: roleType, Name: "deploy"}}, byName, LinkNo},
+		{"a link the config attaches to the same name in another account", PolicyLink{Type: "aws_iam_role", Outside: &OutsidePrincipal{Type: roleType, Name: "ops-admin", ARN: "arn:aws:iam::210987654321:role/ops-admin"}}, byARN, LinkNo},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			if got := c.link.MatchOutside(c.role); got != c.want {
 				t.Errorf("MatchOutside = %v, want %v", got, c.want)
+			}
+			if c.link.Outside != nil {
+				// A link that the config attaches to an outside principal
+				// attaches to no principal of the plan.
+				if got := c.link.Match(&ResourceChange{Type: roleType, Name: "ops-admin", Address: "aws_iam_role.ops"}); got != LinkNo {
+					t.Errorf("Match = %v, want no", got)
+				}
 			}
 		})
 	}

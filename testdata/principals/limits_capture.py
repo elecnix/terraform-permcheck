@@ -66,13 +66,16 @@ entries = [
     # ACL that decides a need.
     change("aws_s3_bucket_ownership_controls.worker_data", "aws_s3_bucket_ownership_controls", "worker_data", {
         "bucket": "app-worker-data", "id": "app-worker-data",
-        "rule": [{"object_ownership": "BucketOwnerEnforced"}]}),
+        "rule": [{"object_ownership": "BucketOwnerEnforced"}]},
+        expressions={"bucket": {}, "rule": {}}),
     change("aws_s3_bucket_ownership_controls.worker_session", "aws_s3_bucket_ownership_controls", "worker_session", {
         "bucket": "app-worker-session", "id": "app-worker-session",
-        "rule": [{"object_ownership": "BucketOwnerEnforced"}]}),
+        "rule": [{"object_ownership": "BucketOwnerEnforced"}]},
+        expressions={"bucket": {}, "rule": {}}),
     change("aws_s3_bucket_ownership_controls.worker_denied_session", "aws_s3_bucket_ownership_controls", "worker_denied_session", {
         "bucket": "app-worker-denied-session", "id": "app-worker-denied-session",
-        "rule": [{"object_ownership": "BucketOwnerEnforced"}]}),
+        "rule": [{"object_ownership": "BucketOwnerEnforced"}]},
+        expressions={"bucket": {}, "rule": {}}),
     # A bucket policy that grants the worker role's ARN directly, which a
     # session policy limits as a permissions boundary does.
     change("aws_s3_bucket.worker_data", "aws_s3_bucket", "worker_data", {

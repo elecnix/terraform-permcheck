@@ -44,6 +44,15 @@ func TestS3Buckets_ObjectOwnership(t *testing.T) {
 			changes: []string{controlsChange("aws_s3_bucket_ownership_controls.other", `"other-data"`, rule("BucketOwnerEnforced"), "")},
 		},
 		{
+			name:    "bucket named by its ARN",
+			changes: []string{controlsChange("aws_s3_bucket_ownership_controls.data", `"arn:aws:s3:::app-data"`, rule("BucketOwnerEnforced"), "")},
+			want:    true,
+		},
+		{
+			name:    "another bucket's ARN",
+			changes: []string{controlsChange("aws_s3_bucket_ownership_controls.data", `"arn:aws:s3:::other-data"`, rule("BucketOwnerEnforced"), "")},
+		},
+		{
 			name:    "computed rule",
 			changes: []string{controlsChange("aws_s3_bucket_ownership_controls.data", `"app-data"`, `[]`, `"rule": true`)},
 		},

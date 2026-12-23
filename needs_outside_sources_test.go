@@ -569,3 +569,52 @@ func TestKMSGrantsOutsidePlan(t *testing.T) {
 	}
 	assertVerdicts(t, "grant source", grants, []string{"resource unknown outside_plan"})
 }
+
+// A permissions boundary doesn't limit a resource policy grant to a session
+// of the role. A resource policy outside the plan may hold such a grant, so a
+// need on an outside resource that the boundary doesn't allow is covered by
+// default and unverified under --strict-resources, not missing at the
+// boundary.
+func TestResourcePolicyOutsidePlan_BoundaryDoesNotLimitSessionGrant(t *testing.T) {
+	role := change("aws_iam_role.task", `"name": "app-task", "arn": "arn:aws:iam::123456789012:role/app-task", "permissions_boundary": "`+opsLogsOnlyPolicyARN+`"`)
+	boundary := change("aws_iam_policy.ops_boundary", `"name": "ops-boundary", "arn": "`+opsLogsOnlyPolicyARN+`", "policy": "`+policyText("Allow", "logs:*")+`"`)
+	policy := change("aws_iam_role_policy.task", `"role": "app-task", "policy": "`+policyText("Allow", "s3:GetObject")+`"`)
+	config := writeConfig(t, t.TempDir(), `{
+		"principals": {"task": {"address": "aws_iam_role.task", "resource_policies_outside_plan": true}},
+		"needs": [{"sid": "ReadObject", "principal": "task", "actions": ["s3:GetObject"], "resources": ["arn:aws:s3:::other-bucket/key"]}]
+	}`)
+	assertVerdicts(t, "with the boundary", strictVerdicts(t, writePlan(t, role, boundary, policy), config), []string{
+		"ReadObject s3:GetObject unverified policy_unknown",
+	})
+}
+
+// A deferred read of a policy data source whose bucket or secret the plan
+// doesn't know may attach to any resource of its type: its source is an
+// unknown source, and it may apply to the resource of the need.
+func TestResourcePolicyOutsidePlan_DeferredUnknownTarget(t *testing.T) {
+	role := change("aws_iam_role.task", `"name": "app-task", "arn": "arn:aws:iam::123456789012:role/app-task"`)
+	policy := change("aws_iam_role_policy.task", `"role": "app-task", "policy": "`+policyText("Allow", "logs:PutLogEvents")+`"`)
+	deferred := `{"address": "data.aws_s3_bucket_policy.app_data", "mode": "data", "type": "aws_s3_bucket_policy", "name": "app_data",
+		"change": {"actions": ["read"], "after": {}, "after_unknown": {"bucket": true, "policy": true}}}`
+	config := writeConfig(t, t.TempDir(), `{
+		"principals": {"task": {"address": "aws_iam_role.task"}},
+		"needs": [{"sid": "ReadObject", "principal": "task", "actions": ["s3:GetObject"], "resources": ["arn:aws:s3:::app-data/report.csv"]}]
+	}`)
+	planPath := t.TempDir() + "/plan.json"
+	if err := writeFile(planPath, `{"format_version": "1.2", "resource_changes": [`+role+`,`+policy+`,`+deferred+`]}`); err != nil {
+		t.Fatal(err)
+	}
+	assertVerdicts(t, "deferred unknown target", strictVerdicts(t, planPath, config), []string{
+		"ReadObject s3:GetObject unverified policy_unknown",
+	})
+	r := outsideReport(t, "--plan-file", planPath, "--config", config, "--strict-resources")
+	var found bool
+	for _, s := range r.PolicySources[0].Sources {
+		if s.Address == "data.aws_s3_bucket_policy.app_data" && s.Link == "maybe" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("the deferred source doesn't carry a may link: %+v", r.PolicySources[0].Sources)
+	}
+}

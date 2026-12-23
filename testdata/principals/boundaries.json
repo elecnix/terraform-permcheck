@@ -1285,6 +1285,28 @@
               "constant_value": "arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess"
             }
           }
+        },
+        {
+          "address": "aws_s3_bucket_ownership_controls.shared",
+          "mode": "managed",
+          "type": "aws_s3_bucket_ownership_controls",
+          "name": "shared",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {},
+            "rule": {}
+          }
+        },
+        {
+          "address": "aws_s3_bucket_ownership_controls.locked",
+          "mode": "managed",
+          "type": "aws_s3_bucket_ownership_controls",
+          "name": "locked",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {},
+            "rule": {}
+          }
         }
       ]
     }

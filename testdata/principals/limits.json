@@ -1688,6 +1688,28 @@
           }
         },
         {
+          "address": "aws_s3_bucket_ownership_controls.shared",
+          "mode": "managed",
+          "type": "aws_s3_bucket_ownership_controls",
+          "name": "shared",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {},
+            "rule": {}
+          }
+        },
+        {
+          "address": "aws_s3_bucket_ownership_controls.locked",
+          "mode": "managed",
+          "type": "aws_s3_bucket_ownership_controls",
+          "name": "locked",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {},
+            "rule": {}
+          }
+        },
+        {
           "address": "aws_iam_policy.session_computed",
           "mode": "managed",
           "type": "aws_iam_policy",
@@ -1721,6 +1743,39 @@
                 "data.aws_iam_policy_document.logs"
               ]
             }
+          }
+        },
+        {
+          "address": "aws_s3_bucket_ownership_controls.worker_data",
+          "mode": "managed",
+          "type": "aws_s3_bucket_ownership_controls",
+          "name": "worker_data",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {},
+            "rule": {}
+          }
+        },
+        {
+          "address": "aws_s3_bucket_ownership_controls.worker_session",
+          "mode": "managed",
+          "type": "aws_s3_bucket_ownership_controls",
+          "name": "worker_session",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {},
+            "rule": {}
+          }
+        },
+        {
+          "address": "aws_s3_bucket_ownership_controls.worker_denied_session",
+          "mode": "managed",
+          "type": "aws_s3_bucket_ownership_controls",
+          "name": "worker_denied_session",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {},
+            "rule": {}
           }
         },
         {

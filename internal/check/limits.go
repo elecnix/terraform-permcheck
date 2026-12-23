@@ -121,13 +121,14 @@ func principalLimits(label string, entry principal.Entry, rcpLimits []principal.
 // every action.
 func outsideBoundary(entry principal.Entry, changes []*plan.ResourceChange, data []plan.DataSource) plan.PolicySource {
 	arn := entry.BoundaryARN
+	outside := entry.Outside()
 	address, text, found := plan.ManagedPolicyText(arn, changes, data)
 	src := plan.PolicySource{
 		Address:   arn,
 		Path:      "boundary_arn",
 		Kind:      plan.KindBoundary,
 		PolicyARN: arn,
-		Link:      plan.PolicyLink{Type: entry.Outside().Type, Outside: true},
+		Link:      plan.PolicyLink{Type: entry.Outside().Type, Outside: &outside},
 	}
 	switch {
 	case !found:

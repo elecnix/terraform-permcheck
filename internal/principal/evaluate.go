@@ -677,7 +677,11 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 			// may set its resource policy, which may grant (or deny) the
 			// need. The plan's resources of the service keep the closed-world
 			// rule: their policy is the plan's, or empty when it sets none.
+			// A resource policy grant to a session of the role escapes the
+			// permissions boundary, as a source the plan doesn't hold does
+			// (see resourcePolicy).
 			merged = append(merged, policy.UnknownSource())
+			beyond = append(beyond, policy.UnknownSource())
 			if !outsideSeen[resource] {
 				outsideSeen[resource] = true
 				outside = append(outside, Applied{
@@ -711,8 +715,10 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 				set.GrantedPolicies = knownPolicies
 				// The bucket doesn't enforce bucket owner ownership, so the
 				// object's ACL, which the plan doesn't show, may grant the need
-				// or deny it.
+				// or deny it. A resource policy grant to a session of the role
+				// escapes the permissions boundary.
 				merged = append(merged, policy.UnknownSource())
+				beyond = append(beyond, policy.UnknownSource())
 				mayDeny = true
 				if key := "acl:" + resource; !outsideSeen[key] {
 					outsideSeen[key] = true

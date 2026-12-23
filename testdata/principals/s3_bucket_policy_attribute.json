@@ -117,6 +117,17 @@
             },
             "policy": {}
           }
+        },
+        {
+          "address": "aws_s3_bucket_ownership_controls.data",
+          "mode": "managed",
+          "type": "aws_s3_bucket_ownership_controls",
+          "name": "data",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {},
+            "rule": {}
+          }
         }
       ]
     }
