@@ -181,7 +181,7 @@ func ParseDir(dir string) ([]ResourceBlock, error) {
 		}
 		blocks[i].DisplayPath = relPath(root, blocks[i].Filename)
 	}
-	markUntriggeredActions(blocks)
+	markUntriggeredActions(blocks, configs, reasons)
 
 	return blocks, nil
 }
@@ -254,19 +254,28 @@ func resourcesOf(blocks []*bodyBlock) []ResourceBlock {
 // or terraform apply -invoke, which the configuration does not show, so the
 // reason names both. An action triggered only by a resource block that is
 // itself absent (count = 0, or a module nothing creates) is untriggered too:
-// applying this configuration runs neither.
-func markUntriggeredActions(blocks []ResourceBlock) {
+// applying this configuration runs neither. Every resource block counts as a
+// possible trigger, whatever provider it belongs to: a terraform_data or
+// random_pet resource can run an AWS action from its action_trigger, although
+// its own block is not projected to a ResourceBlock. configs holds every
+// block of every module directory and absent holds the reasons gate worked
+// out for the blocks that create no instance.
+func markUntriggeredActions(blocks []ResourceBlock, configs map[string]*dirConfig, absent map[string]string) {
 	triggered := map[string]map[string]bool{}
-	for _, b := range blocks {
-		if b.Mode != "resource" || b.Absent != "" {
-			continue
-		}
-		dir := filepath.Dir(b.Filename)
-		for _, ref := range b.ActionRefs {
-			if triggered[dir] == nil {
-				triggered[dir] = map[string]bool{}
+	for dir, cfg := range configs {
+		for _, b := range cfg.resources {
+			if b.kind != "resource" {
+				continue
 			}
-			triggered[dir][ref] = true
+			if _, gone := absent[keyOf(b.file, b.line)]; gone {
+				continue
+			}
+			for _, ref := range b.actionRefs {
+				if triggered[dir] == nil {
+					triggered[dir] = map[string]bool{}
+				}
+				triggered[dir][ref] = true
+			}
 		}
 	}
 	for i := range blocks {

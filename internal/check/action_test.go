@@ -55,7 +55,7 @@ func TestRun_StaticChecksActionInvoke(t *testing.T) {
 		t.Errorf("missing = %v, want %v", got, want)
 	}
 	if got := addresses(res.Missing); len(got) != 1 || got[0] != "action.aws_lambda_invoke.x" {
-		t.Errorf("addresses = %v, want [action.aws_lambda_invoke.x]", got)
+		t.Fatalf("addresses = %v, want [action.aws_lambda_invoke.x]", got)
 	}
 	if res.Missing[0].Change != plan.Invoke {
 		t.Errorf("change = %q, want invoke", res.Missing[0].Change)

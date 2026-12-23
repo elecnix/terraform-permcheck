@@ -69,6 +69,13 @@ func TestParse_ActionInvocationShapes(t *testing.T) {
 				"name": "mod",
 				"config_values": {"topic_arn": "arn:aws:sns:us-east-1:111122223333:t", "message": "hi"},
 				"invoke_action_trigger": {}
+			},
+			{
+				"address": "module.action.action.aws_lambda_invoke.named",
+				"type": "aws_lambda_invoke",
+				"name": "named",
+				"config_values": {"function_name": "fn"},
+				"invoke_action_trigger": {}
 			}
 		],
 		"deferred_action_invocations": [
@@ -94,6 +101,7 @@ func TestParse_ActionInvocationShapes(t *testing.T) {
 	}{
 		"action.aws_lambda_invoke.each[\"a\"]":            {"", `each["a"]`, Invoke, "qualifier", "live"},
 		"module.m.action.aws_sns_publish.mod":             {"module.m", "mod", Invoke, "topic_arn", "arn:aws:sns:us-east-1:111122223333:t"},
+		"module.action.action.aws_lambda_invoke.named":    {"module.action", "named", Invoke, "function_name", "fn"},
 		"action.aws_cloudfront_create_invalidation.later": {"", "later", Invoke, "distribution_id", "EDFDVBD6EXAMPLE"},
 	}
 	if len(changes) != len(want) {

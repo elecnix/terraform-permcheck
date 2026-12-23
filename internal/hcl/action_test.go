@@ -147,3 +147,67 @@ action "aws_lambda_invoke" "x" {
 		t.Errorf("location = %+v, want main.tf:2", loc)
 	}
 }
+
+// A resource of another provider, such as terraform_data or random_pet, can
+// run an action from its lifecycle action_trigger, so an action it names is
+// triggered even though the resource block is not one of aws_ types.
+func TestParseDir_ActionTriggeredByNonAWSResource(t *testing.T) {
+	root := writeTree(t, map[string]string{
+		"main.tf": `
+action "aws_lambda_invoke" "x" {
+  config {
+    function_name = "my_function"
+  }
+}
+
+resource "terraform_data" "d" {
+  input = "hello"
+
+  lifecycle {
+    action_trigger {
+      events  = [after_create]
+      actions = [action.aws_lambda_invoke.x]
+    }
+  }
+}
+`,
+	})
+	reasons := absentReasons(t, root)
+	if reason, ok := reasons["aws_lambda_invoke.x"]; ok {
+		t.Errorf("action triggered by terraform_data is absent: %s", reason)
+	}
+}
+
+// A module whose name is "action", or ends in "action", does not confuse the
+// trigger match: the map is keyed by module directory, not by address text.
+func TestParseDir_ActionTriggeredInNamedModule(t *testing.T) {
+	root := writeTree(t, map[string]string{
+		"main.tf": `
+module "action" {
+  source = "./action"
+}
+`,
+		"action/main.tf": `
+action "aws_lambda_invoke" "x" {
+  config {
+    function_name = "my_function"
+  }
+}
+
+resource "aws_sqs_queue" "q" {
+  name = "events"
+
+  lifecycle {
+    action_trigger {
+      events  = [after_create]
+      actions = [action.aws_lambda_invoke.x]
+    }
+  }
+}
+`,
+	})
+	reasons := absentReasons(t, root)
+	if reason, ok := reasons["aws_lambda_invoke.x"]; ok {
+		t.Errorf("action triggered in module action is absent: %s", reason)
+	}
+}

@@ -143,6 +143,47 @@ resource "aws_sqs_queue" "q" {
 	}
 }
 
+// TestStaticHCL_ActionTriggeredByNonAWSResourceIsChecked checks that an action
+// invoked from a terraform_data resource's action_trigger is checked, since a
+// resource of any provider can run an action.
+func TestStaticHCL_ActionTriggeredByNonAWSResourceIsChecked(t *testing.T) {
+	root := t.TempDir()
+	policy := writeTree(t, root, map[string]string{
+		"main.tf": `
+action "aws_lambda_invoke" "x" {
+  config {
+    function_name = "my_function"
+  }
+}
+
+resource "terraform_data" "d" {
+  input = "hello"
+
+  lifecycle {
+    action_trigger {
+      events  = [after_create]
+      actions = [action.aws_lambda_invoke.x]
+    }
+  }
+}
+`,
+	})
+	res := staticJSON(t, root, policy)
+
+	if res["status"] != "gaps_found" {
+		t.Fatalf("status = %v, want gaps_found; res = %v", res["status"], res)
+	}
+	found := false
+	for _, a := range missingActions(res) {
+		if a == "lambda:InvokeFunction" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("missing = %v, want lambda:InvokeFunction", res["missing"])
+	}
+}
+
 // TestStaticHCL_ActionExcludedOnInvoke checks that a config exclusion can
 // name the action's invoke: it excludes the finding and the run passes.
 func TestStaticHCL_ActionExcludedOnInvoke(t *testing.T) {

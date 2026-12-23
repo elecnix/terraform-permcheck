@@ -142,29 +142,64 @@ func frameworkStruct(f *ast.File, annotation func(string) string) string {
 		if !ok || fd.Recv != nil || fd.Body == nil || fd.Doc == nil || annotation(fd.Doc.Text()) == "" {
 			continue
 		}
-		name, varName := "", ""
-		ast.Inspect(fd.Body, func(n ast.Node) bool {
-			if name != "" {
-				return false
-			}
-			switch n := n.(type) {
-			case *ast.CompositeLit:
+		return returnedStructType(fd.Body)
+	}
+	return ""
+}
+
+// returnedStructType returns the named type a constructor body builds: the
+// first composite literal of a named type in it, or, when it builds none, the
+// type of the local variable its return statement returns the address of. A
+// constructor that declares the type in a local variable and returns its
+// address, as some actions do, names its type only that way.
+func returnedStructType(body *ast.BlockStmt) string {
+	name := ""
+	locals := map[string]string{}
+	var returned []string
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.CompositeLit:
+			if name == "" {
 				if id, ok := n.Type.(*ast.Ident); ok {
 					name = id.Name
 				}
-			case *ast.ValueSpec:
-				if varName == "" && n.Type != nil {
-					if id, ok := n.Type.(*ast.Ident); ok && len(n.Names) > 0 {
-						varName = id.Name
+			}
+		case *ast.ValueSpec:
+			if n.Type != nil {
+				if id, ok := n.Type.(*ast.Ident); ok {
+					for _, v := range n.Names {
+						locals[v.Name] = id.Name
 					}
 				}
 			}
-			return true
-		})
-		if name != "" {
-			return name
+		case *ast.ReturnStmt:
+			for _, r := range n.Results {
+				if id := returnedIdent(r); id != "" {
+					returned = append(returned, id)
+				}
+			}
 		}
-		return varName
+		return true
+	})
+	if name != "" {
+		return name
+	}
+	for _, id := range returned {
+		if t := locals[id]; t != "" {
+			return t
+		}
+	}
+	return ""
+}
+
+// returnedIdent returns the identifier a return expression returns, directly
+// or through its address, or "".
+func returnedIdent(e ast.Expr) string {
+	if u, ok := e.(*ast.UnaryExpr); ok && u.Op == token.AND {
+		e = u.X
+	}
+	if id, ok := e.(*ast.Ident); ok {
+		return id.Name
 	}
 	return ""
 }

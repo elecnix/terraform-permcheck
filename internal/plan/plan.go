@@ -368,7 +368,7 @@ func actionChange(inv tfActionInvocation, prefix string) (*ResourceChange, bool)
 	if prefix != "" && !strings.HasPrefix(inv.Type, prefix) {
 		return nil, false
 	}
-	module, _ := splitActionAddress(inv.Address)
+	module := splitActionAddress(inv.Address, inv.Type, inv.Name)
 	values, hasValues := stateFields(inv.ConfigValues)
 	unknown, _ := stateFields(inv.ConfigUnknown)
 	return &ResourceChange{
@@ -383,21 +383,24 @@ func actionChange(inv tfActionInvocation, prefix string) (*ResourceChange, bool)
 	}, true
 }
 
-// splitActionAddress splits an action instance address into its module
-// address and the action part: module.m.action.aws_sns_publish.mod has module
-// address module.m, and action.aws_lambda_invoke.each["a"] has none.
-func splitActionAddress(addr string) (module, action string) {
-	i := strings.Index(addr, "action.")
-	if i < 0 {
-		return "", addr
+// splitActionAddress returns the module address of an action instance, or ""
+// for the root module. The action part is built from the type and name, so a
+// module whose name ends in "action" or is itself "action" cannot confuse the
+// split: module.action.action.aws_lambda_invoke.x has module address
+// module.action.
+func splitActionAddress(addr, typ, name string) string {
+	local := "action." + typ + "." + name
+	if strings.HasPrefix(addr, local) {
+		if rest := addr[len(local):]; rest == "" || strings.HasPrefix(rest, "[") {
+			return ""
+		}
 	}
-	if i == 0 {
-		return "", addr
+	if i := strings.LastIndex(addr, "."+local); i >= 0 {
+		if rest := addr[i+1+len(local):]; rest == "" || strings.HasPrefix(rest, "[") {
+			return addr[:i]
+		}
 	}
-	if !strings.HasSuffix(addr[:i], ".") {
-		return "", addr
-	}
-	return strings.TrimSuffix(addr[:i], "."), addr[i:]
+	return ""
 }
 
 // priorStateReads returns the data source reads the plan made from prior_state,

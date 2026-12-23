@@ -68,6 +68,28 @@ func (a *nothingAction) Invoke(ctx context.Context, req action.InvokeRequest, re
 }
 `
 
+// actionLocalVarSrc is an action whose constructor declares its type in a
+// local variable and returns its address rather than a composite literal.
+const actionLocalVarSrc = `package demo
+
+// @Action("aws_demo_local", name="Local")
+func newLocalAction(_ context.Context) (action.ActionWithConfigure, error) {
+	var r localAction
+	return &r, nil
+}
+
+type localAction struct {
+	framework.ActionWithModel[localActionModel]
+}
+
+func (a *localAction) Invoke(ctx context.Context, req action.InvokeRequest, resp *action.InvokeResponse) {
+	conn := a.Meta().SNSClient(ctx)
+	if _, err := conn.Publish(ctx, &sns.PublishInput{}); err != nil {
+		resp.Diagnostics.AddError("publishing", err.Error())
+	}
+}
+`
+
 // actionDemoResourceSrc is a resource that shares its type with the
 // aws_demo_invoke action, so the test can check that their keys never
 // collide.
@@ -96,6 +118,7 @@ func actionProvider(t *testing.T) *SourceProvider {
 	}
 	for name, src := range map[string]string{
 		"invoke_action.go":  actionInvokeSrc,
+		"local_action.go":   actionLocalVarSrc,
 		"publish_action.go": actionUnquotedSrc,
 		"nothing_action.go": actionNoCallSrc,
 		"demo_resource.go":  actionDemoResourceSrc,
@@ -135,6 +158,14 @@ func TestSourceProvider_Actions(t *testing.T) {
 		t.Fatalf("Resolve(action.aws_demo_publish): %v", err)
 	}
 	if got := pub.Actions("invoke"); len(got) != 1 || got[0] != "sns:Publish" {
+		t.Errorf("invoke actions = %v, want [sns:Publish]", got)
+	}
+
+	local, err := p.Resolve("action.aws_demo_local")
+	if err != nil {
+		t.Fatalf("Resolve(action.aws_demo_local): %v", err)
+	}
+	if got := local.Actions("invoke"); len(got) != 1 || got[0] != "sns:Publish" {
 		t.Errorf("invoke actions = %v, want [sns:Publish]", got)
 	}
 
