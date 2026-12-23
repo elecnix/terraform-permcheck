@@ -88,7 +88,15 @@
         "actions": [
           "no-op"
         ],
-        "before": null,
+        "before": {
+          "bucket": "app-data",
+          "rule": [
+            {
+              "object_ownership": "BucketOwnerEnforced"
+            }
+          ],
+          "id": "app-data"
+        },
         "after": {
           "bucket": "app-data",
           "rule": [
@@ -160,7 +168,12 @@
           "name": "data",
           "provider_config_key": "aws",
           "expressions": {
-            "bucket": {},
+            "bucket": {
+              "references": [
+                "aws_s3_bucket.data.id",
+                "aws_s3_bucket.data"
+              ]
+            },
             "rule": {}
           }
         }

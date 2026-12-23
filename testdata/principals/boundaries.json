@@ -784,7 +784,15 @@
         "actions": [
           "no-op"
         ],
-        "before": null,
+        "before": {
+          "bucket": "app-shared",
+          "rule": [
+            {
+              "object_ownership": "BucketOwnerEnforced"
+            }
+          ],
+          "id": "app-shared"
+        },
         "after": {
           "bucket": "app-shared",
           "rule": [
@@ -807,7 +815,15 @@
         "actions": [
           "no-op"
         ],
-        "before": null,
+        "before": {
+          "bucket": "app-locked",
+          "rule": [
+            {
+              "object_ownership": "BucketOwnerEnforced"
+            }
+          ],
+          "id": "app-locked"
+        },
         "after": {
           "bucket": "app-locked",
           "rule": [
@@ -1293,7 +1309,12 @@
           "name": "shared",
           "provider_config_key": "aws",
           "expressions": {
-            "bucket": {},
+            "bucket": {
+              "references": [
+                "aws_s3_bucket.shared.id",
+                "aws_s3_bucket.shared"
+              ]
+            },
             "rule": {}
           }
         },
@@ -1304,7 +1325,12 @@
           "name": "locked",
           "provider_config_key": "aws",
           "expressions": {
-            "bucket": {},
+            "bucket": {
+              "references": [
+                "aws_s3_bucket.locked.id",
+                "aws_s3_bucket.locked"
+              ]
+            },
             "rule": {}
           }
         }

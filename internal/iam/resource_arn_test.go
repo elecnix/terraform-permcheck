@@ -73,3 +73,16 @@ func TestResourcePolicyResource(t *testing.T) {
 		t.Errorf("group = %q %v %v, want no resource policy", service, patterns, ok)
 	}
 }
+
+// A link attribute that names a secret by its ARN gives that ARN as the
+// pattern, and one that names it by its name gets AWS's random suffix.
+func TestLinkValueARNPatterns_Secret(t *testing.T) {
+	for _, c := range []struct{ value, want string }{
+		{"app-db", "arn:*:secretsmanager:*:*:secret:app-db-??????"},
+		{"arn:aws:secretsmanager:us-east-1:123456789012:secret:app-db-AbCdEf", "arn:aws:secretsmanager:us-east-1:123456789012:secret:app-db-AbCdEf"},
+	} {
+		if got := strings.Join(LinkValueARNPatterns("aws_secretsmanager_secret", c.value), " "); got != c.want {
+			t.Errorf("LinkValueARNPatterns(%q) = %q, want %q", c.value, got, c.want)
+		}
+	}
+}
