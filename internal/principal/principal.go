@@ -38,7 +38,26 @@ type Entry struct {
 	// when Type is empty. An address or an ARN already gives the kind, and a
 	// Type that differs from it is an error.
 	Type string `json:"type,omitempty"`
+	// SCPFiles are the service control policy documents that apply to the
+	// principal, as paths to JSON files. Every need of the principal must
+	// also pass each of them.
+	SCPFiles []string `json:"scp_files,omitempty"`
+	// SessionPolicyFiles are the session policy documents that the caller
+	// passes when it creates the principal's session, as paths to JSON
+	// files.
+	SessionPolicyFiles []string `json:"session_policy_files,omitempty"`
+	// SessionPolicyARNs are managed policies that the caller passes as
+	// session policies when it creates the principal's session, by ARN.
+	// PermCheck reads the text of each policy from the plan.
+	SessionPolicyARNs []string `json:"session_policy_arns,omitempty"`
+	// VPCEndpoints are the terraform addresses of the aws_vpc_endpoint
+	// resources that the principal's requests go through. PermCheck checks
+	// each need of an endpoint's service against the endpoint's policy.
+	VPCEndpoints []string `json:"vpc_endpoints,omitempty"`
 }
+
+// VPCEndpointType is the resource type of a VPC endpoint.
+const VPCEndpointType = "aws_vpc_endpoint"
 
 // The values of Entry.Type.
 const (
@@ -144,7 +163,10 @@ func validateEntry(label string, e Entry) error {
 		if err := validateARN(label, e.ARN); err != nil {
 			return err
 		}
-		return validateType(label, e, "arn", e.ARN)
+		if err := validateType(label, e, "arn", e.ARN); err != nil {
+			return err
+		}
+		return validateLimitPolicies(label, e)
 	}
 	typ, ok := plan.AddressType(e.Address)
 	switch {
@@ -153,7 +175,48 @@ func validateEntry(label string, e Entry) error {
 	case typ != roleType && typ != userType:
 		return fmt.Errorf("principals[%q]: address %q has the type %s, and a principal must be an %s or an %s", label, e.Address, typ, roleType, userType)
 	}
-	return validateType(label, e, "address", e.Address)
+	if err := validateType(label, e, "address", e.Address); err != nil {
+		return err
+	}
+	return validateLimitPolicies(label, e)
+}
+
+// validateLimitPolicies checks the limit policy keys of an entry: a file
+// path that is not empty, a session policy ARN of an IAM managed policy, and
+// the terraform address of an aws_vpc_endpoint.
+func validateLimitPolicies(label string, e Entry) error {
+	for i, p := range e.SCPFiles {
+		if strings.TrimSpace(p) == "" {
+			return fmt.Errorf("principals[%q]: scp_files[%d]: path is required", label, i)
+		}
+	}
+	for i, p := range e.SessionPolicyFiles {
+		if strings.TrimSpace(p) == "" {
+			return fmt.Errorf("principals[%q]: session_policy_files[%d]: path is required", label, i)
+		}
+	}
+	for i, arn := range e.SessionPolicyARNs {
+		if !isManagedPolicyARN(arn) {
+			return fmt.Errorf("principals[%q]: session_policy_arns[%d]: %q is not the ARN of an IAM managed policy, such as arn:aws:iam::123456789012:policy/session-scope", label, i, arn)
+		}
+	}
+	for i, address := range e.VPCEndpoints {
+		typ, ok := plan.AddressType(address)
+		if !ok || typ != VPCEndpointType {
+			return fmt.Errorf("principals[%q]: vpc_endpoints[%d]: %q is not the terraform address of an %s, such as %s.sqs", label, i, address, VPCEndpointType, VPCEndpointType)
+		}
+	}
+	return nil
+}
+
+// isManagedPolicyARN reports whether s has the shape of the ARN of an IAM
+// managed policy, such as arn:aws:iam::123456789012:policy/session-scope or
+// arn:aws:iam::aws:policy/ReadOnlyAccess
+// (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html#identifiers-arns).
+func isManagedPolicyARN(s string) bool {
+	parts := strings.SplitN(s, ":", 6)
+	return len(parts) == 6 && parts[0] == "arn" && parts[1] != "" && parts[2] == "iam" &&
+		strings.HasPrefix(parts[5], "policy/") && len(parts[5]) > len("policy/") && !strings.ContainsAny(s, "*?")
 }
 
 // validateType checks that the type of an address or arn entry, when the

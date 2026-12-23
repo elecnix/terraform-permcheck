@@ -27,6 +27,9 @@ type Principal struct {
 	// plan.ParseGroups). A user gets the policies of each group it belongs
 	// to. They play no part for a role.
 	Groups plan.Groups
+	// Limits are the limit policies the config gives the principal (see
+	// Limit). Every need must also pass each of them.
+	Limits []Limit
 }
 
 // resourceType returns the resource type of the principal: aws_iam_role or
@@ -119,6 +122,185 @@ const (
 	UnlistedGroups  = "groups"
 )
 
+// The kinds of policy that can only remove permissions, as the json report
+// and the findings name them. See Limit.
+const (
+	KindSCP               = "scp"
+	KindRCP               = "rcp"
+	KindSessionPolicy     = "session_policy"
+	KindVPCEndpointPolicy = "vpc_endpoint_policy"
+)
+
+// LimitMatch says whether a limit policy applies to a need.
+type LimitMatch int
+
+const (
+	// LimitNo means the limit doesn't apply to the need.
+	LimitNo LimitMatch = iota
+	// LimitYes means the limit applies to the need.
+	LimitYes
+	// LimitMaybe means the plan doesn't decide whether the limit applies.
+	LimitMaybe
+)
+
+// Limit is a policy document that can only remove permissions, and that a
+// mapped need must also pass, as it must pass a permissions boundary. The
+// config supplies service control policies, resource control policies,
+// session policies and VPC endpoint policies (see Check and Set.Limits).
+//
+// AWS evaluates each kind at a different point of the policy evaluation
+// logic (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html):
+//
+//   - A service control policy ("scp") applies to the principals of the
+//     account it is attached to, and denies a request that holds no Allow in
+//     it. The enforcement code evaluates it before resource-based policies,
+//     so it limits every grant, including a resource policy grant to a
+//     session of the role
+//     (https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html).
+//   - A resource control policy ("rcp") applies to the resources of the
+//     account it is attached to and of the services that support RCPs, and
+//     denies a request that holds no Allow in it. It limits every grant
+//     (https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html).
+//   - A session policy ("session_policy") limits the identity policies and
+//     a resource policy grant to the principal's ARN, and doesn't limit a
+//     resource policy grant to a session ARN: its rule is the permissions
+//     boundary's
+//     (https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html#policies_session).
+//   - A VPC endpoint policy ("vpc_endpoint_policy") applies to the requests
+//     of its service that go through the endpoint, and a request through the
+//     endpoint must also pass it
+//     (https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html).
+//
+// Each limit can only remove permissions, so a Missing verdict stays
+// provable. A limit whose text the plan doesn't show may allow any action,
+// so it never makes a need missing; under --strict-resources it makes the
+// need unverified with the reason policy_unknown. A limit the plan can't
+// decide applies to a need for the same reason: under --strict-resources the
+// need is unverified with the reason resource_scope.
+type Limit struct {
+	// Kind is the kind of policy: KindSCP, KindRCP, KindSessionPolicy or
+	// KindVPCEndpointPolicy.
+	Kind string
+	// Source is the document: the config file path of a service control
+	// policy, a session policy file or a resource control policy, the
+	// aws_iam_policy or the ARN of a session policy given as a managed policy
+	// ARN, or the aws_vpc_endpoint of an endpoint policy. Text holds the
+	// document unless Unknown is true.
+	Source plan.PolicySource
+	// Doc is the parsed document of Source.Text, set by Check. It is nil
+	// when Source.Unknown is true.
+	Doc *policy.Document
+	// Session is true for a session policy, whose rule is the permissions
+	// boundary's (see Set).
+	Session bool
+	// Maybe is true when the plan doesn't decide whether the limit applies
+	// to the need (see LimitMatch), set by Check.
+	Maybe bool
+	// Covers says whether the limit applies to a need's action and
+	// resource: LimitYes when it applies, LimitMaybe when the plan doesn't
+	// decide, LimitNo when it doesn't. A nil Covers applies the limit to
+	// every need.
+	Covers func(action, resource string) LimitMatch
+}
+
+// match reports whether the limit applies to a need's action and resource.
+func (l Limit) match(action, resource string) LimitMatch {
+	if l.Covers == nil {
+		return LimitYes
+	}
+	return l.Covers(action, resource)
+}
+
+// RCP returns the limit of the resource control policy document in source,
+// which the config keys by key: a 12-digit account id or an ARN pattern of
+// the resources the policy covers. It applies to the needs of the services
+// that support RCPs, on resources the key covers. A need on "*" or without
+// resources acts on no particular resource of the account, so no RCP applies
+// to it.
+func RCP(key string, source plan.PolicySource) Limit {
+	return Limit{Kind: KindRCP, Source: source, Covers: func(action, resource string) LimitMatch {
+		return rcpCovers(key, action, resource)
+	}}
+}
+
+// Endpoint returns the limit of the policy of a VPC endpoint of service. It
+// applies to the needs of that service, whose requests take the path through
+// the endpoint.
+func Endpoint(service string, source plan.PolicySource) Limit {
+	return Limit{Kind: KindVPCEndpointPolicy, Source: source, Covers: func(action, _ string) LimitMatch {
+		s, _, _ := strings.Cut(action, ":")
+		if strings.EqualFold(s, service) {
+			return LimitYes
+		}
+		return LimitNo
+	}}
+}
+
+// rcpServices are the service prefixes of the actions that RCPs apply to,
+// from the list of services that support RCPs
+// (https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html).
+// An action of any other service is not limited by an RCP, so a service that
+// AWS adds to the list stays unverified until the list here names it.
+var rcpServices = map[string]bool{
+	"appflow": true, "app-integrations": true, "appstream": true, "dsql": true,
+	"bedrock-agentcore": true, "clouddirectory": true, "cloudfront": true, "cloudsearch": true,
+	"cloudwatch": true, "internetmonitor": true, "logs": true, "networkmonitor": true,
+	"rum": true, "cognito-identity": true, "cognito-idp": true, "comprehend": true,
+	"comprehendmedical": true, "firehose": true, "devops-guru": true, "dynamodb": true,
+	"dax": true, "autoscaling": true, "ebs": true, "ecr": true, "ecr-public": true,
+	"elasticfilesystem": true, "schemas": true, "gamelift": true, "inspector-scan": true,
+	"kendra": true, "kinesisvideo": true, "macie2": true, "managedblockchain": true,
+	"grafana": true, "memorydb": true, "aoss": true, "personalize": true, "polly": true,
+	"s3": true, "securitylake": true, "sns": true, "swf": true, "sqs": true,
+	"textract": true, "timestream-influxdb": true, "transcribe": true, "translate": true,
+	"workspaces": true, "agent-registry": true, "amplify": true, "appconfig": true,
+	"application-autoscaling": true, "auditmanager": true, "autoscaling-plans": true,
+	"backup": true, "budgets": true, "cleanrooms": true, "servicediscovery": true,
+	"cloudtrail-data": true, "codeartifact": true, "codebuild": true, "codecommit": true,
+	"codepipeline": true, "compute-optimizer": true, "cost-optimization-hub": true,
+	"events": true, "fms": true, "fis": true, "health": true, "rolesanywhere": true,
+	"kms": true, "refactor-spaces": true, "opensearch": true, "pricing": true,
+	"pca-connector-ad": true, "acm-pca": true, "resiliencehub": true, "resource-groups": true,
+	"secretsmanager": true, "ssm-incidents": true, "sts": true, "signin": true,
+	"signer": true, "support": true, "transfer": true, "notifications": true,
+	"wafv2": true, "xray": true,
+}
+
+// rcpCovers reports whether the RCP keyed by key covers a need of action on
+// resource, as RCP does. A key with a 12-digit account id covers the
+// resources of that account. An ARN pattern key covers the resources its
+// patterns share an ARN with (see policy.ARNOverlap). RCPs don't apply to
+// kms:RetireGrant, and a principal that is a service-linked role is not
+// limited by one; PermCheck assumes the mapped principal is not a
+// service-linked role.
+func rcpCovers(key, action, resource string) LimitMatch {
+	service, name, _ := strings.Cut(action, ":")
+	if !rcpServices[strings.ToLower(service)] {
+		return LimitNo
+	}
+	if strings.EqualFold(service, "kms") && strings.EqualFold(name, "retiregrant") {
+		return LimitNo
+	}
+	if resource == "" || resource == "*" {
+		return LimitNo
+	}
+	if len(key) == 12 && strings.Trim(key, "0123456789") == "" {
+		if arnAccount(resource) == key {
+			return LimitYes
+		}
+		return LimitNo
+	}
+	overlap, decidable := policy.ARNOverlap(resource, key)
+	switch {
+	case !overlap:
+		return LimitNo
+	case decidable:
+		return LimitYes
+	default:
+		return LimitMaybe
+	}
+}
+
 // Applied is a policy source that may apply to a checked need of a
 // principal.
 type Applied struct {
@@ -162,6 +344,11 @@ type Applied struct {
 	// is empty for a need without resources, which may act on any resource
 	// of the service.
 	Resource string
+	// Limit is the kind of limit policy that the source is (see Limit):
+	// "scp", "rcp", "session_policy" or "vpc_endpoint_policy". It is empty
+	// for every source of the plan. The json report gives it as the source's
+	// kind.
+	Limit string
 }
 
 // Result is the outcome of Check.
@@ -182,6 +369,10 @@ type Result struct {
 	// role. A user outside the plan never has it, since other stacks may
 	// add it to groups.
 	Complete bool
+	// LimitKinds are the kinds of limit policy the config supplies for the
+	// principal, in the order of its Limits: "scp", "rcp",
+	// "session_policy" and "vpc_endpoint_policy".
+	LimitKinds []string
 }
 
 // Check checks the needs of the principal against the policy sources of the
@@ -241,6 +432,27 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 		}
 		docs[i] = doc
 	}
+	// Parse the limit policy documents once, before the needs are checked.
+	// An endpoint policy is a resource-based policy, so its Principal and
+	// NotPrincipal elements decide which statements apply to the principal
+	// (see policy.Document.ForPrincipal). The other limit kinds are identity
+	// policy documents with no Principal element.
+	limits := make([]Limit, len(p.Limits))
+	copy(limits, p.Limits)
+	identity := p.Identity()
+	for i := range limits {
+		if limits[i].Source.Unknown {
+			continue
+		}
+		doc, err := policy.Parse([]byte(limits[i].Source.Text))
+		if err != nil {
+			return Result{}, fmt.Errorf("principals[%q]: parse the %s policy of %s: %w", p.Label, limits[i].Kind, limits[i].Source.Address, err)
+		}
+		if limits[i].Kind == KindVPCEndpointPolicy {
+			doc = doc.ForPrincipal(identity)
+		}
+		limits[i].Doc = doc
+	}
 
 	// The link of an identity or boundary source is the same for every
 	// action.
@@ -253,7 +465,6 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 	}
 	extra, complete := applyExclusives(p, sources, links, exclusives)
 
-	identity := p.Identity()
 	applied := make([]plan.LinkMatch, len(sources))
 	var outside []Applied
 	outsideSeen := map[string]bool{}
@@ -344,6 +555,15 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 			set.BoundaryName = strings.Join(boundaryNames, " or ")
 			set.BeyondBoundary = policy.Merge(beyond...)
 		}
+		for _, l := range limits {
+			switch l.match(action, resource) {
+			case LimitNo:
+				continue
+			case LimitMaybe:
+				l.Maybe = true
+			}
+			set.Limits = append(set.Limits, l)
+		}
 		return set
 	}
 
@@ -355,6 +575,14 @@ func Check(p Principal, needs []iam.Need, sources []plan.PolicySource, exclusive
 	for i, m := range applied {
 		if m != plan.LinkNo {
 			res.Sources = append(res.Sources, Applied{PolicySource: sources[i], Match: m, Group: groups[i]})
+		}
+	}
+	for _, l := range limits {
+		src := l.Source
+		src.Kind = plan.PolicyKind(l.Kind)
+		res.Sources = append(res.Sources, Applied{PolicySource: src, Match: plan.LinkYes, Limit: l.Kind})
+		if !slices.Contains(res.LimitKinds, l.Kind) {
+			res.LimitKinds = append(res.LimitKinds, l.Kind)
 		}
 	}
 	if len(needs) > 0 {
@@ -1049,6 +1277,11 @@ type Set struct {
 	Boundary       *policy.Document
 	BoundaryName   string
 	BeyondBoundary *policy.Document
+	// Limits are the limit policies that apply to the action and resource,
+	// each of which can only remove permissions: the verdict allows no more
+	// than any of them allows (see Limit and applyLimits). Check sets them
+	// for each action and resource of a need.
+	Limits []Limit
 }
 
 // Coverage reports whether the set grants action on a resource matching any
@@ -1056,7 +1289,7 @@ type Set struct {
 func (s Set) Coverage(action string, targets []string, conds policy.Conditions, strict bool) policy.Result {
 	return s.verdict(func(d *policy.Document) policy.Result {
 		return d.Coverage(action, targets, conds, strict)
-	})
+	}, strict)
 }
 
 // CoverageOfEveryResource reports whether the set grants action on every
@@ -1064,7 +1297,7 @@ func (s Set) Coverage(action string, targets []string, conds policy.Conditions, 
 func (s Set) CoverageOfEveryResource(action string, strict bool) policy.Result {
 	return s.verdict(func(d *policy.Document) policy.Result {
 		return d.CoverageOfEveryResource(action, strict)
-	})
+	}, strict)
 }
 
 // WorstVerdict reports whether the set grants action on every one of targets,
@@ -1086,7 +1319,7 @@ func (s Set) WorstVerdict(action string, targets [][]string, conds policy.Condit
 		res := s.Coverage(action, forms, conds, strict)
 		switch res.Verdict {
 		case policy.Missing:
-			if res.Boundary == "" {
+			if res.Boundary == "" && res.LimitKind == "" {
 				return res
 			}
 			if !missing {
@@ -1103,7 +1336,7 @@ func (s Set) WorstVerdict(action string, targets [][]string, conds policy.Condit
 
 // verdict combines the verdicts that coverage gives for each document of the
 // set, as Set describes.
-func (s Set) verdict(coverage func(*policy.Document) policy.Result) policy.Result {
+func (s Set) verdict(coverage func(*policy.Document) policy.Result, strict bool) policy.Result {
 	policies := coverage(s.Policies)
 	res := policies
 	if s.Boundary != nil {
@@ -1117,7 +1350,55 @@ func (s Set) verdict(coverage func(*policy.Document) policy.Result) policy.Resul
 	if s.ResourceSide != nil {
 		res = worst(res, coverage(s.ResourceSide))
 	}
+	return s.applyLimits(res, coverage, strict)
+}
+
+// applyLimits applies the limit policies of the set to res: a need must also
+// pass each limit that applies to it, so the verdict allows no more than any
+// limit allows (see Limit). A limit that makes the verdict missing while the
+// other policies allow the need is named, as the boundary is. A limit the
+// plan doesn't decide applies to the need is reported unverified with the
+// reason resource_scope under strict mode: it can't prove a gap.
+func (s Set) applyLimits(res policy.Result, coverage func(*policy.Document) policy.Result, strict bool) policy.Result {
+	for _, l := range s.Limits {
+		if l.Maybe {
+			if strict {
+				res = worst(res, policy.Result{Verdict: policy.Unverified, Reason: policy.ReasonResourceScope})
+			}
+			continue
+		}
+		doc := l.Doc
+		if l.Source.Unknown {
+			// The text of the limit is unknown: it may allow anything, so
+			// it covers the need by default and is unverified under strict
+			// mode.
+			doc = policy.UnknownSource()
+		}
+		if l.Session {
+			// A session policy limits the identity policies and a resource
+			// policy grant to the principal's ARN, as a permissions boundary
+			// does, and doesn't limit a resource policy grant to a session of
+			// the role. See the rule of Set.Boundary.
+			bounded := worst(res, coverage(doc))
+			beyond := coverage(policy.Merge(s.BeyondBoundary, s.Policies.Denies(), doc.Denies()))
+			res = namedLimit(res, best(bounded, beyond), l)
+			continue
+		}
+		// An SCP, an RCP and an endpoint policy are checked before the
+		// resource-based policy logic, so they limit every grant, including
+		// a resource policy grant to a session of the role.
+		res = namedLimit(res, worst(res, coverage(doc)), l)
+	}
 	return res
+}
+
+// namedLimit records the limit that makes after missing when before allowed
+// the need.
+func namedLimit(before, after policy.Result, l Limit) policy.Result {
+	if after.Verdict == policy.Missing && before.Verdict != policy.Missing && after.Boundary == "" && after.LimitKind == "" {
+		after.LimitKind, after.LimitName = l.Kind, l.Source.Address
+	}
+	return after
 }
 
 // GrantedResources lists the resources the merged policies grant action

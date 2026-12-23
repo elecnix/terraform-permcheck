@@ -148,6 +148,15 @@ type Result struct {
 	// empty for any other result. Document.Coverage never sets it: the
 	// policy set of a mapped principal does.
 	Boundary string
+	// LimitKind and LimitName name the limit policy that makes the verdict
+	// Missing while the other policies allow the action: a service control
+	// policy ("scp"), a resource control policy ("rcp"), a session policy
+	// ("session_policy") or a VPC endpoint policy ("vpc_endpoint_policy"),
+	// and the file path, policy address or endpoint address of its document.
+	// They are empty for any other result. Document.Coverage never sets
+	// them: Set.applyLimits does.
+	LimitKind string
+	LimitName string
 }
 
 // Coverage reports whether the policy grants action on a resource matching

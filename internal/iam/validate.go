@@ -127,6 +127,14 @@ type MissingAction struct {
 	// boundary, or the --boundary-file path of a plan check (see
 	// policy.Result.Boundary). It is empty for any other finding.
 	Boundary string
+	// LimitKind and LimitName name the limit policy that makes Action
+	// missing while the policies allow it (see policy.Result.LimitKind).
+	// LimitKind is "scp", "rcp", "session_policy" or
+	// "vpc_endpoint_policy", and LimitName is the file path, policy address
+	// or endpoint address of the document. They are empty for any other
+	// finding.
+	LimitKind string
+	LimitName string
 	// Unresolved marks a resource change whose type no schema source knows.
 	// The tool has no permission data for it, so Action is empty and the
 	// change was not checked.
@@ -453,7 +461,7 @@ func checkChangeCollecting(rc *plan.ResourceChange, reqs []targeted, doc Grants,
 			if verdict := paths.verdict(rc, doc, filter.StrictResources); verdict.Verdict != policy.Covered {
 				m := newFinding(action, class, verdict).on(rc)
 				m.ConditionAttribute = gateAttr
-				if verdict.Verdict == policy.Missing && verdict.Boundary == "" {
+				if verdict.Verdict == policy.Missing && verdict.Boundary == "" && verdict.LimitKind == "" {
 					m.GrantedOn = doc.GrantedResources(action)
 				}
 				missing = append(missing, m)
@@ -496,6 +504,7 @@ func newFinding(action string, class Class, res policy.Result) MissingAction {
 	}
 	if res.Verdict == policy.Missing {
 		m.Boundary = res.Boundary
+		m.LimitKind, m.LimitName = res.LimitKind, res.LimitName
 	}
 	switch res.Reason {
 	case policy.ReasonCondition:

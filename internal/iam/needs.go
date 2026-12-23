@@ -200,7 +200,7 @@ func CheckNeedsWith(needs []Need, grantsFor func(action, resource string) Grants
 				// A miss that a permissions boundary causes names the
 				// boundary instead (see newFinding), since the policies grant
 				// the action on the need's resource.
-				if res.Verdict == policy.Missing && resource != "" && res.Boundary == "" {
+				if res.Verdict == policy.Missing && resource != "" && res.Boundary == "" && res.LimitKind == "" {
 					m.GrantedOn = doc.GrantedResources(action)
 				}
 				missing = append(missing, m)

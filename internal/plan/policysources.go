@@ -588,6 +588,27 @@ func PolicySources(changes []*ResourceChange, data []DataSource) []PolicySource 
 	return out
 }
 
+// ManagedPolicyText finds the managed policy with the known ARN arn in the
+// plan: the aws_iam_policy that has it, or a data "aws_iam_policy" source
+// that reads it. It returns the address of that resource or data source, its
+// policy text (empty when terraform computes it at apply time, or when the
+// data source's read was deferred), and whether the plan holds the policy.
+// It reports false for a managed policy that the plan doesn't contain, such
+// as an AWS managed policy without a data source.
+func ManagedPolicyText(arn string, changes []*ResourceChange, data []DataSource) (address, text string, found bool) {
+	for _, rc := range changes {
+		if rc.Type == policyType && rc.Change != "delete" && rc.AttributeValues["arn"] == arn {
+			return rc.Address, rc.AttributeValues["policy"], true
+		}
+	}
+	for _, d := range data {
+		if d.Type == policyType && d.Values["arn"] == arn {
+			return d.Address, d.Values["policy"], true
+		}
+	}
+	return "", "", false
+}
+
 // inlinePolicyName returns the known name of the inline policy whose text is
 // at path in rc: the name of an aws_iam_role_policy, aws_iam_user_policy or
 // aws_iam_group_policy, or the name of an inline_policy block of an
