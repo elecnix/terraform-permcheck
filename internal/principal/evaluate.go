@@ -1388,9 +1388,20 @@ func (s Set) applyLimits(res policy.Result, coverage func(*policy.Document) poli
 			// A session policy limits the identity policies and a resource
 			// policy grant to the principal's ARN, as a permissions boundary
 			// does, and doesn't limit a resource policy grant to a session of
-			// the role. See the rule of Set.Boundary.
+			// the role. An explicit Deny in the permissions boundary or in any
+			// session policy still denies the need. See the rule of
+			// Set.Boundary.
+			docs := []*policy.Document{s.BeyondBoundary, s.Policies.Denies(), doc.Denies()}
+			if s.Boundary != nil {
+				docs = append(docs, s.Boundary.Denies())
+			}
+			for _, other := range s.Limits {
+				if other.Session && !other.Maybe && other.Doc != nil && !other.Source.Unknown {
+					docs = append(docs, other.Doc.Denies())
+				}
+			}
 			bounded := worst(res, coverage(doc))
-			beyond := coverage(policy.Merge(s.BeyondBoundary, s.Policies.Denies(), doc.Denies()))
+			beyond := coverage(policy.Merge(docs...))
 			res = namedLimit(res, best(bounded, beyond), l)
 			continue
 		}

@@ -89,6 +89,27 @@ entries = [
             "Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::app-worker-session/*",
             "Principal": {"AWS": f"arn:aws:sts::{ACCOUNT}:assumed-role/app-worker/session"}}])},
         expressions={"policy": {}, "bucket": {"references": ["aws_s3_bucket.worker_session.id", "aws_s3_bucket.worker_session"]}}),
+    # A permissions boundary that explicitly denies s3:GetObject on one
+    # bucket, and a bucket policy that grants a session of the role: neither a
+    # session policy nor the boundary's implicit deny limits the session grant,
+    # but the boundary's explicit Deny still denies it.
+    change("aws_iam_policy.deny_worker_session", "aws_iam_policy", "deny_worker_session", {
+        "name": "app-deny-worker-session", "path": "/", "arn": f"arn:aws:iam::{ACCOUNT}:policy/app-deny-worker-session",
+        "id": "app-deny-worker-session", "description": "",
+        "policy": doc([{"Effect": "Allow", "Action": "*", "Resource": "*"},
+                       {"Effect": "Deny", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::app-worker-denied-session/*"}])}),
+    change("aws_iam_role.worker_denied", "aws_iam_role", "worker_denied", {
+        "assume_role_policy": doc([{"Effect": "Allow", "Principal": {"Service": "ecs-tasks.amazonaws.com"}, "Action": "sts:AssumeRole"}]),
+        "name": "app-worker-denied", "path": "/", "permissions_boundary": f"arn:aws:iam::{ACCOUNT}:policy/app-deny-worker-session",
+        "arn": f"arn:aws:iam::{ACCOUNT}:role/app-worker-denied", "id": "app-worker-denied",
+        "inline_policy": [], "managed_policy_arns": []}),
+    change("aws_s3_bucket.worker_denied_session", "aws_s3_bucket", "worker_denied_session", {
+        "bucket": "app-worker-denied-session", "arn": "arn:aws:s3:::app-worker-denied-session", "id": "app-worker-denied-session", "force_destroy": False}),
+    change("aws_s3_bucket_policy.worker_denied_session", "aws_s3_bucket_policy", "worker_denied_session", {
+        "bucket": "app-worker-denied-session", "id": "app-worker-denied-session", "policy": doc([{
+            "Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::app-worker-denied-session/*",
+            "Principal": {"AWS": f"arn:aws:sts::{ACCOUNT}:assumed-role/app-worker-denied/session"}}])},
+        expressions={"policy": {}, "bucket": {"references": ["aws_s3_bucket.worker_denied_session.id", "aws_s3_bucket.worker_denied_session"]}}),
     # No policy is configured, so AWS attaches the default policy, which allows everything.
     change("aws_vpc_endpoint.s3_default", "aws_vpc_endpoint", "s3_default", {
         "service_name": "com.amazonaws.us-east-1.s3", "vpc_id": "vpc-0", "id": "vpce-2", "policy": None}),

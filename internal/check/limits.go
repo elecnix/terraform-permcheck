@@ -109,18 +109,38 @@ func rcpLimits(rcps map[string][]string) ([]principal.Limit, error) {
 	return out, nil
 }
 
+// endpointServicePrefixes maps the service label of the AWS VPC endpoint
+// service names whose action service prefix differs from their label: the
+// label is the rest of service_name after the region, before its first dot.
+// Each entry follows the service name that AWS PrivateLink documents and the
+// service prefix of the IAM action tables: CloudWatch's endpoint is
+// monitoring, Kinesis Data Streams is kinesis-streams, Data Firehose is
+// kinesis-firehose, CodeCommit is git-codecommit, Price List is api.pricing
+// and SES is email-smtp.
+var endpointServicePrefixes = map[string]string{
+	"monitoring":       "cloudwatch",
+	"kinesis-streams":  "kinesis",
+	"kinesis-firehose": "firehose",
+	"git-codecommit":   "codecommit",
+	"api.pricing":      "pricing",
+	"email-smtp":       "ses",
+}
+
 // endpointService returns the action service prefix of the AWS service that a
 // VPC endpoint's service_name names, and whether an endpoint policy applies
 // to it at all. It returns an error when the plan doesn't know the name or
 // it isn't an AWS service name. The name of an AWS service is
 // com.amazonaws.<region>.<service>, and the service part may hold several
 // labels: com.amazonaws.us-east-1.ecr.dkr is the ECR Docker endpoint, whose
-// needs are ecr actions, and com.amazonaws.us-east-1.monitoring is the
-// CloudWatch endpoint, whose needs are cloudwatch actions. An endpoint for an
-// endpoint service of another provider (com.amazonaws.vpce.<region>.<id>) has
-// no service prefix, and AWS allows full access through it whatever its
-// policy says
+// needs are ecr actions. A label in endpointServicePrefixes names its prefix,
+// such as cloudwatch for monitoring; any other label is its own prefix, as
+// sqs is. An endpoint for an endpoint service of another provider
+// (com.amazonaws.vpce.<region>.<id>) has no service prefix, and AWS allows
+// full access through it whatever its policy says
 // (https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html).
+// An AWS service whose endpoint name differs from its action prefix and isn't
+// listed in endpointServicePrefixes is not matched by its needs, so its
+// endpoint policy limits nothing; that leaves a need covered, never missing.
 func endpointService(serviceName string) (service string, applies bool, err error) {
 	name := strings.ToLower(strings.TrimSpace(serviceName))
 	if name == "" {
@@ -139,11 +159,12 @@ func endpointService(serviceName string) (service string, applies bool, err erro
 	if !found || svc == "" {
 		return "", false, fmt.Errorf("service_name %q is not an AWS service name, such as com.amazonaws.us-east-1.sqs", serviceName)
 	}
-	// The first label of the service part is the action service prefix, apart
-	// from CloudWatch, whose endpoint is named monitoring.
+	if prefix, ok := endpointServicePrefixes[svc]; ok {
+		return prefix, true, nil
+	}
 	first, _, _ := strings.Cut(svc, ".")
-	if first == "monitoring" {
-		return "cloudwatch", true, nil
+	if prefix, ok := endpointServicePrefixes[first]; ok {
+		return prefix, true, nil
 	}
 	return first, true, nil
 }

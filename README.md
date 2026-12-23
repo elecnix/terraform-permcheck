@@ -992,10 +992,15 @@ Each entry is the terraform address of an `aws_vpc_endpoint` of the plan.
 Its `policy` is the document, and its `service_name` gives the service whose
 needs go through the endpoint: `com.amazonaws.us-east-1.sqs` covers the `sqs`
 actions, `com.amazonaws.us-east-1.ecr.dkr` covers the `ecr` actions, and
-`com.amazonaws.us-east-1.monitoring` covers the `cloudwatch` actions. An
+`com.amazonaws.us-east-1.monitoring` covers the `cloudwatch` actions. The
+service part is the action service prefix, apart from the endpoint names
+whose prefix differs from it: `monitoring` is `cloudwatch`, `kinesis-streams`
+is `kinesis`, `kinesis-firehose` is `firehose`, `git-codecommit` is
+`codecommit`, `api.pricing` is `pricing` and `email-smtp` is `ses`. An
 endpoint for an endpoint service of another provider,
 `com.amazonaws.vpce.<region>.<id>`, has no endpoint policy effect, so it
-limits nothing. Each need of that service must pass the policy, read with its
+limits nothing. An AWS endpoint name whose prefix differs and isn't listed
+limits nothing either, which never turns a covered need into a missing one. Each need of that service must pass the policy, read with its
 `Principal` and `NotPrincipal` elements as a resource policy is. An endpoint
 whose configuration sets no policy has the default policy, which allows
 full access, so it limits nothing. An endpoint whose policy terraform

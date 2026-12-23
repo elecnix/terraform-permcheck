@@ -391,6 +391,26 @@ func TestSessionPolicy_DoesNotLimitSessionGrantWithoutBoundary(t *testing.T) {
 	checkLimitCase(t, noSP, nil, []string{"ReadSession s3:GetObject unverified condition"})
 }
 
+// An explicit Deny in the permissions boundary still denies a need that a
+// resource policy grants to a session ARN, whatever the session policy
+// allows. The worker_denied role's boundary denies s3:GetObject on
+// app-worker-denied-session, and the bucket policy grants a session of the
+// role. The finding names the boundary.
+func TestSessionPolicy_BoundaryDenyStillDenies(t *testing.T) {
+	dir := t.TempDir()
+	sp := writeLimitFile(t, dir, "logs-only.json", allowOnly("logs:PutLogEvents"))
+	readDenied := `"actions": ["s3:GetObject"], "resources": ["arn:aws:s3:::app-worker-denied-session/report.csv"]`
+	config := limitConfig(t, "worker_denied", `"session_policy_files": ["`+sp+`"]`, "", [2]string{"ReadDenied", readDenied})
+	got, _, _ := limitFindings(t, config, false)
+	if s := strings.Join(formatLimitFindings(got), "\n"); s != "ReadDenied s3:GetObject" {
+		t.Errorf("default findings = %q, want the need missing", s)
+	}
+	stdout, _, _ := runValidate(t, "--plan-file", limitsPlan, "--config", config, "--format", "json")
+	if !strings.Contains(stdout, `"boundary": "aws_iam_policy.deny_worker_session"`) {
+		t.Errorf("finding doesn't name the boundary:\n%s", stdout)
+	}
+}
+
 // The session policy is a boundary like the permissions boundary, so an
 // explicit Deny in it denies the need, and it limits a grant to the role's
 // ARN.
