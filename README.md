@@ -1086,7 +1086,21 @@ document's `json` attribute has the same shape whether it names the attribute
 directly or wraps it in `replace`, `trimspace` or a template. PermCheck
 therefore can't tell what the applied policy says, so it keeps the source
 unknown with its notice. The capture in
-`internal/plan/testdata/computed_document_capture` holds this evidence.
+`internal/plan/testdata/computed_document_capture` holds this evidence. Plans
+from Terraform 1.15.6 with the AWS provider 6.0.0 show what PermCheck can
+read when a role the plan creates holds a policy of one of these forms. An
+`aws_iam_policy_document` that spells the target ARN out in full is read. So
+is a heredoc `jsonencode` in an `aws_iam_role_policy` that builds the ARN from
+a value the plan knows, such as `"arn:aws:s3:::${aws_s3_bucket.b.bucket}"`,
+because terraform knows the bucket's name during the plan. A
+`data "aws_iam_policy_document"` with that same known-name ARN is deferred to
+the apply, because it depends on a resource the plan creates, so its text
+stays unknown. A bare `aws_s3_bucket.b.arn` or `"${aws_s3_bucket.b.arn}/*"`
+is unknown in both an `aws_iam_policy_document` and a heredoc, and PermCheck
+counts the need as covered by default and reports it unverified under
+`--strict-resources`. When the referenced resource already exists in state
+and the plan changes nothing on it, terraform knows its ARN, and PermCheck
+reads the heredoc and the `aws_iam_policy_document` alike.
 
 The `permissions_boundary` of an `aws_iam_role` or an `aws_iam_user` is a
 policy ARN. PermCheck finds its text as it finds the text of an attached
