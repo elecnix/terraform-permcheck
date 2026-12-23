@@ -28,6 +28,25 @@ var frameworkAnnotationRE = regexp.MustCompile(`@Framework(Resource|DataSource)\
 //	// @EphemeralResource( "aws_demo_thing", name="Thing")
 var ephemeralAnnotationRE = regexp.MustCompile(`@EphemeralResource\(\s*"?(aws_[A-Za-z0-9_]+)"?\s*[,)]`)
 
+// listResourceAnnotationRE matches the @SDKListResource and
+// @FrameworkListResource annotations of a terraform-provider-aws list
+// resource, which serves a terraform query list block. The provider spells the
+// type quoted or unquoted, as in:
+//
+//	// @SDKListResource("aws_flow_log")
+//	// @FrameworkListResource("aws_mailmanager_ingress_point")
+//	// @FrameworkListResource(aws_demo_thing, name="Thing")
+var listResourceAnnotationRE = regexp.MustCompile(`@(?:SDK|Framework)ListResource\(\s*"?(aws_[A-Za-z0-9_]+)"?\s*[,)]`)
+
+// listResourceType returns the resource type an @SDKListResource or
+// @FrameworkListResource annotation in src names, or "".
+func listResourceType(src string) string {
+	if m := listResourceAnnotationRE.FindStringSubmatch(src); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
 // actionAnnotationRE matches the @Action annotation of a Terraform Plugin
 // Framework action. The provider spells the type quoted or unquoted, as in:
 //
@@ -96,6 +115,14 @@ var frameworkActionOperations = []struct{ method, op string }{
 	{"Invoke", "invoke"},
 }
 
+// frameworkListOperations maps the method of a list resource type to the
+// operation it implements. A list resource lists, and does so through List
+// only; both @SDKListResource and @FrameworkListResource types implement that
+// method.
+var frameworkListOperations = []struct{ method, op string }{
+	{"List", "list"},
+}
+
 // frameworkResourceStruct returns the type a framework resource's annotated
 // constructor builds, as in
 //
@@ -132,6 +159,12 @@ func frameworkEphemeralStruct(f *ast.File) string {
 // the annotated constructor builds.
 func frameworkActionStruct(f *ast.File) string {
 	return frameworkStruct(f, frameworkActionType)
+}
+
+// frameworkListStruct is frameworkResourceStruct for a list resource: the type
+// the annotated constructor builds.
+func frameworkListStruct(f *ast.File) string {
+	return frameworkStruct(f, listResourceType)
 }
 
 // frameworkStruct returns the type an annotated constructor builds, for the
@@ -266,6 +299,12 @@ func (p *Package) frameworkEphemeralFuncs(typeName string) map[string][]string {
 // the Invoke method of its type.
 func (p *Package) frameworkActionFuncs(typeName string) map[string][]string {
 	return p.frameworkMethods(typeName, frameworkActionOperations)
+}
+
+// frameworkListFuncs binds the list operation of a list resource to the List
+// method of its type.
+func (p *Package) frameworkListFuncs(typeName string) map[string][]string {
+	return p.frameworkMethods(typeName, frameworkListOperations)
 }
 
 // frameworkMethods binds each operation of a framework type to the method

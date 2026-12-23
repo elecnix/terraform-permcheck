@@ -24,19 +24,23 @@ import (
 	"sync"
 )
 
-// ResourceBlock is a single resource, data, ephemeral, action or import block
-// extracted from a .tf file.
+// ResourceBlock is a single resource, data, ephemeral, action, list or import
+// block extracted from a terraform file.
 type ResourceBlock struct {
 	Type string // terraform resource type, e.g. "aws_backup_vault"
 	// Name is the terraform resource name, e.g. "this". An import block has no
 	// label of its own, so its name comes from the address in its to
 	// attribute, with any count or for_each index kept as terraform writes it
-	// (this[0], this["k"]).
+	// (this[0], this["k"]). A list block's label is its own.
 	Name       string
-	Mode       string   // "resource", "data", "ephemeral", "action" or "import"
-	Filename   string   // path to the .tf file (populated by ParseDir)
-	Line       int      // 1-based line number of the resource declaration
-	Attributes []string // top-level attribute names set in the resource body
+	Mode       string   // "resource", "data", "ephemeral", "action", "list" or "import"
+	Filename   string   // path to the file (populated by ParseDir)
+	Line       int      // 1-based line number of the block declaration
+	Attributes []string // top-level attribute names set in the block body
+	// IncludeResource is set on a list block that asks for the full resource
+	// of each result: include_resource = true, or an expression whose value
+	// the files do not settle, since it may be true.
+	IncludeResource bool
 	// DisplayPath is Filename relative to the directory ParseDir walked,
 	// for messages such as the reason a block is skipped. It is populated by
 	// ParseDir.
@@ -113,11 +117,12 @@ func readFileAt(path string) ([]byte, error) {
 	return read(path)
 }
 
-// ParseDir walks a directory recursively, parses all .tf files, and extracts
-// every resource, data and ephemeral block of known cloud types (aws_*). Modules that a
-// local module "source" names are parsed too, whether they sit inside the
-// walked tree or beside it, because a call is the only thing that decides
-// whether their resources are created.
+// ParseDir walks a directory recursively, parses all .tf files and the
+// .tfquery.hcl query files, and extracts every resource, data, ephemeral,
+// action and list block of known cloud types (aws_*). Modules that a local
+// module "source" names are parsed too, whether they sit inside the walked
+// tree or beside it, because a call is the only thing that decides whether
+// their resources are created.
 //
 // A variable of the root module is unknown: a -var, a tfvars file or TF_VAR
 // can set it. A block whose count or for_each is zero for every call that
@@ -150,7 +155,7 @@ func ParseDir(dir string) ([]ResourceBlock, error) {
 			}
 			return nil
 		}
-		if !strings.HasSuffix(path, ".tf") {
+		if !isTerraformFile(path) {
 			return nil
 		}
 
@@ -225,7 +230,7 @@ func resourcesOf(blocks []*bodyBlock) []ResourceBlock {
 			})
 			continue
 		}
-		if b.kind != "resource" && b.kind != "data" && b.kind != "ephemeral" && b.kind != "action" {
+		if b.kind != "resource" && b.kind != "data" && b.kind != "ephemeral" && b.kind != "action" && b.kind != "list" {
 			continue
 		}
 		if !strings.HasPrefix(b.typ, "aws_") {
@@ -236,13 +241,14 @@ func resourcesOf(blocks []*bodyBlock) []ResourceBlock {
 			attrs = append(attrs, a.name)
 		}
 		out = append(out, ResourceBlock{
-			Mode:       b.kind,
-			Type:       b.typ,
-			Name:       b.name,
-			Filename:   b.file,
-			Line:       b.line,
-			Attributes: attrs,
-			ActionRefs: b.actionRefs,
+			Mode:            b.kind,
+			Type:            b.typ,
+			Name:            b.name,
+			Filename:        b.file,
+			Line:            b.line,
+			Attributes:      attrs,
+			IncludeResource: b.kind == "list" && listIncludesResource(b),
+			ActionRefs:      b.actionRefs,
 		})
 	}
 	return out
@@ -288,6 +294,28 @@ func markUntriggeredActions(blocks []ResourceBlock, configs map[string]*dirConfi
 		}
 		b.Absent = "no resource action_trigger in this module invokes it, so applying this configuration runs no action; terraform plan -invoke or terraform apply -invoke can still run it"
 	}
+}
+
+// isTerraformFile reports whether a file name is one of the files terraform
+// reads configuration from: a .tf file, or a .tfquery.hcl file that holds
+// terraform query list blocks.
+func isTerraformFile(path string) bool {
+	return strings.HasSuffix(path, ".tf") || strings.HasSuffix(path, ".tfquery.hcl")
+}
+
+// listIncludesResource reports whether a list block asks for the full resource
+// of each result. An include_resource whose value the files do not settle may
+// be true, so it counts as asking for it.
+func listIncludesResource(b *bodyBlock) bool {
+	a, ok := b.attr("include_resource")
+	if !ok {
+		return false
+	}
+	v, _ := evalExpr(newEnv(), a)
+	if v.kind == kBool {
+		return v.b
+	}
+	return true
 }
 
 // keyOf keys a block by its position.
@@ -350,7 +378,7 @@ func readModuleDir(dir string) ([]*bodyBlock, error) {
 	}
 	var blocks []*bodyBlock
 	for _, e := range entries {
-		if e.IsDir() || strings.HasPrefix(e.Name(), ".") || !strings.HasSuffix(e.Name(), ".tf") {
+		if e.IsDir() || strings.HasPrefix(e.Name(), ".") || !isTerraformFile(e.Name()) {
 			continue
 		}
 		path := filepath.Join(dir, e.Name())

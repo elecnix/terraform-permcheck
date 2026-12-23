@@ -25,16 +25,20 @@ const (
 // aws_s3_bucket_object.
 // Every other S3 action either side emits is an optional bucket feature.
 var s3RequiredActions = map[string]bool{
-	"s3:CreateBucket":       true,
-	"s3:DeleteBucket":       true,
-	"s3:GetBucketLocation":  true,
-	"s3:ListBucket":         true,
-	"s3:ListAllMyBuckets":   true,
-	"s3:GetBucketAcl":       true,
-	"s3:PutBucketAcl":       true,
-	"iam:PassRole":          true,
-	"s3:PutObjectLegalHold": true,
-	"s3:PutObjectRetention": true,
+	"s3:CreateBucket":      true,
+	"s3:DeleteBucket":      true,
+	"s3:GetBucketLocation": true,
+	"s3:ListBucket":        true,
+	"s3:ListAllMyBuckets":  true,
+	// ListDirectoryBuckets lists S3 Express directory buckets, as
+	// ListAllMyBuckets lists general purpose ones; the directory bucket list
+	// resource and the lifecycle configuration list call it.
+	"s3:ListDirectoryBuckets": true,
+	"s3:GetBucketAcl":         true,
+	"s3:PutBucketAcl":         true,
+	"iam:PassRole":            true,
+	"s3:PutObjectLegalHold":   true,
+	"s3:PutObjectRetention":   true,
 }
 
 // cfnS3BucketHandlers returns the handler permissions of AWS::S3::Bucket,

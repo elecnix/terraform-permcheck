@@ -203,15 +203,31 @@ func Validate(changes []*plan.ResourceChange, doc *policy.Document, resolver Res
 		var reqs []Requirement
 		if err != nil {
 			missing = append(missing, MissingAction{Unresolved: true}.on(rc))
+		} else if rc.Change == plan.List {
+			if _, ok := schema.Requirements("list"); !ok {
+				// A type with no list operation says nothing about what a
+				// terraform query list block of it calls. No source fills in a
+				// list operation here, so the type is reported as unresolved.
+				missing = append(missing, MissingAction{Unresolved: true}.on(rc))
+				continue
+			}
+			reqs = operationRequirements(schema, rc.Change)
+			if rc.Attributes["include_resource"] {
+				// The block asks for the full resource of each result, which the
+				// provider's read function fills.
+				read, _ := schema.Requirements("read")
+				reqs = append(append([]Requirement(nil), reqs...), read...)
+			}
 		} else {
 			reqs = operationRequirements(schema, rc.Change)
 		}
 		paths := append(withTargets(reqs, actionTargets(rc, set), resourceConditions(rc), resourceEveryResource(rc)), impliedRequirements(rc, set)...)
 		// A data source exists to make the calls its read makes, an ephemeral
-		// resource to make the calls its open makes, and an action to make the
-		// calls its invoke makes, so on any of them an IAM action the rules
-		// class as data-plane or optional is the work, as on a dedicated
-		// resource (see isDedicated).
+		// resource to make the calls its open makes, an action to make the
+		// calls its invoke makes, and a query list block to make the calls its
+		// list makes, so on any of them an IAM action the rules class as
+		// data-plane or optional is the work, as on a dedicated resource (see
+		// isDedicated).
 		dedicated := isDedicated(schema) || isOwnWork(rc)
 		missing = append(missing, checkChange(rc, paths, doc, dedicated, inPlan, filter)...)
 	}
@@ -240,6 +256,13 @@ func operationRequirements(schema *Schema, op string) []Requirement {
 	}
 	if op == plan.Invoke {
 		reqs, _ := schema.Requirements("invoke")
+		return reqs
+	}
+	if op == plan.List {
+		// A list block never creates: without a list operation the schema
+		// says nothing about a query of the type, and Validate reports the
+		// change as unresolved rather than fall back to create.
+		reqs, _ := schema.Requirements("list")
 		return reqs
 	}
 	if op == plan.Import {
@@ -451,6 +474,8 @@ func isOwnWork(rc *plan.ResourceChange) bool {
 	case rc.Change == plan.Open && strings.HasPrefix(rc.Type, "ephemeral."):
 		return true
 	case rc.Change == plan.Invoke && strings.HasPrefix(rc.Type, "action."):
+		return true
+	case rc.Change == plan.List:
 		return true
 	}
 	return false

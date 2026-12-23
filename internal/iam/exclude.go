@@ -26,10 +26,11 @@ type Exclusion struct {
 	Resource string `json:"resource,omitempty"`
 	// Operations optionally limits the exclusion to matching terraform
 	// operations ("create", "update", "delete", "read", "import", "open",
-	// "invoke"), so a role can lack a permission for one operation only. "open"
-	// is the operation of an ephemeral resource, and "invoke" of an action.
-	// Empty means the exclusion applies to every operation, which is the
-	// meaning of an entry written before this field existed.
+	// "invoke", "list"), so a role can lack a permission for one operation
+	// only. "open" is the operation of an ephemeral resource, "invoke" of an
+	// action and "list" of a terraform query list block. Empty means the
+	// exclusion applies to every operation, which is the meaning of an entry
+	// written before this field existed.
 	Operations []string `json:"operations,omitempty"`
 	// Reason is an optional audit-trail note explaining why the permission is
 	// safe to suppress.
@@ -37,7 +38,7 @@ type Exclusion struct {
 }
 
 // knownOperations lists the terraform operations a MissingAction can carry.
-var knownOperations = map[string]bool{"create": true, "update": true, "delete": true, "read": true, "import": true, "open": true, "invoke": true}
+var knownOperations = map[string]bool{"create": true, "update": true, "delete": true, "read": true, "import": true, "open": true, "invoke": true, "list": true}
 
 // ExcludedAction is a MissingAction that a config exclusion suppressed, tagged
 // with the reason from the matching exclusion.

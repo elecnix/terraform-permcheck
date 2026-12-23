@@ -122,6 +122,13 @@ const Invoke = "invoke"
 // static HCL run does, for each ephemeral block.
 const Open = "open"
 
+// List is the Change of a `terraform query` list block, which static HCL mode
+// reads from .tfquery.hcl files. terraform query writes no plan, so plan mode
+// never yields a List change. The query calls the type's list resource, so
+// the change needs the type's list permissions, plus its read permissions
+// when the block sets include_resource.
+const List = "list"
+
 // Checked reports whether the change needs permissions checked: every change
 // but a no-op.
 func (rc *ResourceChange) Checked() bool {
