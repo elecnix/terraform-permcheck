@@ -79,7 +79,7 @@ func ValidateExclusions(exclusions []Exclusion) error {
 // preserved. With no exclusions, everything is kept.
 func ApplyExclusions(missing []MissingAction, exclusions []Exclusion) (kept []MissingAction, excluded []ExcludedAction) {
 	for _, m := range missing {
-		if e, ok := matchExclusion(m, exclusions); ok {
+		if e, ok := MatchExclusion(m, exclusions); ok {
 			excluded = append(excluded, ExcludedAction{MissingAction: m, Reason: e.Reason})
 			continue
 		}
@@ -88,10 +88,10 @@ func ApplyExclusions(missing []MissingAction, exclusions []Exclusion) (kept []Mi
 	return kept, excluded
 }
 
-// matchExclusion returns the first exclusion that suppresses m, if any. An
+// MatchExclusion returns the first exclusion that suppresses m, if any. An
 // unresolved finding has no action, and only a permission pattern that
 // matches every action, such as "*", matches its empty one.
-func matchExclusion(m MissingAction, exclusions []Exclusion) (Exclusion, bool) {
+func MatchExclusion(m MissingAction, exclusions []Exclusion) (Exclusion, bool) {
 	for _, e := range exclusions {
 		if ok, _ := path.Match(e.Permission, m.Action); !ok {
 			continue

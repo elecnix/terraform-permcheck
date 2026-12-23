@@ -31,6 +31,13 @@
 //	  --plan-file - --policy-file deploy_policy.json --cloud aws \
 //	  --format github-annotations --terraform-root . --exit-zero
 //
+// Print the policy the run needs, then check a deploy role against it:
+//
+//	terraform show -json plan.tfplan | terraform-permcheck validate \
+//	  --cloud aws --format policy > deploy_policy.json
+//	terraform-permcheck validate --plan-file plan.json \
+//	  --policy-file deploy_policy.json --cloud aws
+//
 // JSON output (machine-readable, for CI integration):
 //
 //	terraform show -json plan.tfplan | terraform-permcheck validate \
@@ -188,7 +195,7 @@ func validateCmd(args []string) error {
 	noFilter := fs.Bool("no-filter", false, "disable permission filtering (report all CFN schema permissions)")
 	onlyRequired := fs.Bool("only-required", false, "suppress conditional permissions (show only unconditional [required] actions)")
 	terraformRoot := fs.String("terraform-root", "", "root directory of terraform configuration for file/line annotations in github-annotations/json output; without --plan-file, also turns on static HCL mode")
-	format := fs.String("format", "text", "output format: text, github-annotations, json")
+	format := fs.String("format", "text", "output format: text, github-annotations, json, policy")
 	exitZero := fs.Bool("exit-zero", false, "exit with code 0 even when permission gaps are found")
 	configFile := fs.String("config", "", "path to permcheck config JSON (default: ./permcheck.json if present)")
 	showExcluded := fs.Bool("show-excluded", false, "list config-excluded permissions in the report (default: suppressed silently)")
@@ -205,6 +212,23 @@ func validateCmd(args []string) error {
 	outFormat, err := report.ParseFormat(*format)
 	if err != nil {
 		return err
+	}
+	policyFormat := outFormat == report.Policy
+	// The policy format prints a policy document instead of checking one, so
+	// a flag that names a policy to check contradicts it.
+	if policyFormat {
+		var conflict string
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "policy-file", "policy-from-plan-output", "policy-from-state-output", "boundary-file":
+				if conflict == "" {
+					conflict = f.Name
+				}
+			}
+		})
+		if conflict != "" {
+			return fmt.Errorf("--format policy prints a policy and checks none, so it takes no --%s", conflict)
+		}
 	}
 	source, err := check.ParseProviderSource(*providerSource)
 	if err != nil {
@@ -238,6 +262,11 @@ func validateCmd(args []string) error {
 			boundary = *boundaryFile
 		}
 	})
+	if policyFormat {
+		// The policy format reads no policy: the config's policy files and
+		// boundary have nothing to limit.
+		policyFiles, boundary = nil, ""
+	}
 	opts := check.Options{
 		Filter: check.Filter{
 			NoFilter:        *noFilter,
@@ -251,6 +280,7 @@ func validateCmd(args []string) error {
 		Principals: cfg.Principals,
 
 		AllowUnresolvedTypes: allowUnresolvedTypes,
+		RequirementsOnly:     policyFormat,
 	}
 	hints := check.VersionHints{Explicit: cfg.AWSProviderVersion, ExplicitFrom: check.ExplicitFromConfig}
 	if *awsProviderVersion != "" {
@@ -286,7 +316,7 @@ func validateCmd(args []string) error {
 			PlanOutput:   *policyFromPlanOutput,
 			StateOutput:  *policyFromStateOutput,
 			StateFile:    *stateFile,
-			Optional:     check.MappedOnly(opts),
+			Optional:     policyFormat || check.MappedOnly(opts),
 		},
 	}
 	stdin := processStdin()
@@ -340,7 +370,7 @@ func validateCmd(args []string) error {
 	// A run without a --policy-* source checks the needs of mapped
 	// principals only, so it has no policy to load.
 	var loadPolicy func() (check.Documents, error)
-	if sources.Policy.Given() {
+	if sources.Policy.Given() && !policyFormat {
 		docs, err := sources.Policy.Load(planRaw, stdin.Read)
 		if err != nil {
 			return err

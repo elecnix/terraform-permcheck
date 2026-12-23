@@ -1,0 +1,7 @@
+--- stdout ---
+{
+  "Version": "2012-10-17",
+  "Statement": []
+}
+--- stderr ---
+Note: no permission data for resource type aws_new_thing (module.app["eu"].aws_new_thing.a[0]); the document grants nothing for it.

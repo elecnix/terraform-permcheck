@@ -115,6 +115,23 @@ func goldenCases() []goldenCase {
 		}},
 	}
 
+	// The actions a run needs, which the policy format prints: a resource
+	// with a derivable target, one without, a role passed on, a dependent
+	// action, an every-resource action and a declared need.
+	need := func(sid, action string, resources ...string) iam.RequiredAction {
+		return iam.RequiredAction{MissingAction: iam.MissingAction{Need: sid, Action: action, Class: iam.ClassManagement}, Resources: resources}
+	}
+	required := []iam.RequiredAction{
+		{MissingAction: iam.MissingAction{ResourceType: "aws_iam_role", ResourceName: "app", Change: "create", Action: "iam:CreateRole", Class: iam.ClassManagement, ConditionAttribute: "tags"}, Resources: []string{"arn:*:iam::*:role/app"}},
+		{MissingAction: iam.MissingAction{ResourceType: "aws_lambda_function", ResourceName: "fn", Change: "create", Action: "lambda:CreateFunction", Class: iam.ClassManagement}},
+		{MissingAction: iam.MissingAction{ResourceType: "aws_lambda_function", ResourceName: "fn", Change: "create", Action: "iam:PassRole", Class: iam.ClassManagement}, Resources: []string{"arn:*:iam::*:role/app"}},
+		{MissingAction: iam.MissingAction{ResourceType: "aws_backup_vault", ResourceName: "v", Change: "read", Action: "backup:ListRecoveryPointsByBackupVault", Class: iam.ClassManagement, DependsOn: "backup:ListRecoveryPointsByResource"}},
+		{MissingAction: iam.MissingAction{ResourceType: "aws_lambda_event_source_mapping", ResourceName: "m", Change: "delete", Action: "lambda:GetEventSourceMapping", Class: iam.ClassManagement}, Resources: []string{"arn:*:lambda:*:*:function:fn"}, EveryResource: true},
+		need("EcrVerify", "ecr:DescribeImages", "arn:aws:ecr:us-east-1:111122223333:repository/app"),
+		need("EcrVerify", "ecr:DescribeImages", "arn:aws:ecr:us-east-1:111122223333:repository/app"),
+		need("Logs", "logs:CreateLogGroup"),
+	}
+
 	planLabel := "resource changes"
 	return []goldenCase{
 		{
@@ -318,6 +335,24 @@ func goldenCases() []goldenCase {
 			},
 		},
 		{
+			// The policy format prints one statement per source and target.
+			name: "policy_required",
+			res: check.Result{
+				Required: required,
+				Checked:  5, Label: planLabel, Needs: 2,
+			},
+		},
+		{
+			// A run with an unresolved type prints its document and names the
+			// type it grants nothing for on stderr.
+			name: "policy_unresolved",
+			res: check.Result{
+				Required:   required[:1],
+				Unresolved: []iam.MissingAction{newA, newB},
+				Checked:    1, Label: planLabel,
+			},
+		},
+		{
 			// More warning lines than GitHub shows in a step: the report
 			// says so with a ::notice after the summary line.
 			name: "over_cap",
@@ -333,7 +368,7 @@ func goldenCases() []goldenCase {
 // Run with -update to rewrite the golden files after an intended change.
 func TestReportGolden(t *testing.T) {
 	for _, c := range goldenCases() {
-		for _, format := range []report.Format{report.Text, report.GitHubAnnotations, report.JSON} {
+		for _, format := range []report.Format{report.Text, report.GitHubAnnotations, report.JSON, report.Policy} {
 			c, format := c, format
 			t.Run(c.name+"/"+string(format), func(t *testing.T) {
 				stdout, stderr := renderReport(t, c, format)

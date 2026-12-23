@@ -1,0 +1,77 @@
+--- stdout ---
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AwsBackupVaultV",
+      "Effect": "Allow",
+      "Action": [
+        "backup:ListRecoveryPointsByBackupVault"
+      ],
+      "Resource": [
+        "*"
+      ]
+    },
+    {
+      "Sid": "AwsIamRoleApp",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole"
+      ],
+      "Resource": [
+        "arn:*:iam::*:role/app"
+      ]
+    },
+    {
+      "Sid": "AwsLambdaEventSourceMappingM",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetEventSourceMapping"
+      ],
+      "Resource": [
+        "*"
+      ]
+    },
+    {
+      "Sid": "AwsLambdaFunctionFnOnAll",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateFunction"
+      ],
+      "Resource": [
+        "*"
+      ]
+    },
+    {
+      "Sid": "AwsLambdaFunctionFnOnIam",
+      "Effect": "Allow",
+      "Action": [
+        "iam:PassRole"
+      ],
+      "Resource": [
+        "arn:*:iam::*:role/app"
+      ]
+    },
+    {
+      "Sid": "NeedsEcrVerify",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:DescribeImages"
+      ],
+      "Resource": [
+        "arn:aws:ecr:us-east-1:111122223333:repository/app"
+      ]
+    },
+    {
+      "Sid": "NeedsLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup"
+      ],
+      "Resource": [
+        "*"
+      ]
+    }
+  ]
+}
+--- stderr ---
